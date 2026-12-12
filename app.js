@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.9";
+const APP_VERSION = "Version 2.10";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -57,7 +57,7 @@ function daten() {
   const d = state.daten, yes = v => v === "Ja";
   const zul = [1, 2].map(i => ({on: d["z" + i + "on"] ? yes(d["z" + i + "on"]) : num(d["z" + i + "b"]) > 0, name: d["z" + i + "n"], betrag: d["z" + i + "b"]})).filter(z => z.on && num(z.betrag) > 0);
   const azOn = d.azOn ? yes(d.azOn) : (d.amtszulage && d.amtszulage !== "keine");
-  return {geburt: d.geburt, eintritt: d.eintritt, jubStart: d.jubStart || [d.eintritt, d.bwVon, d.landVon, d.adVon].filter(Boolean).sort()[0], gruppe: d.gruppe, stufe: num(d.stufe) || 1, stufeSeit: d.stufeSeit,
+  return {geburt: d.geburt, eintritt: d.eintritt, jubStart: d.jubStart || jubBeginn(d), gruppe: d.gruppe, stufe: num(d.stufe) || 1, stufeSeit: d.stufeSeit,
     amtszulage: azOn ? "eigene" : "keine", amtszulageBetrag: zulBetrag("az"), amtSeit: d.amtSeit, gruppeVorher: d.gruppeVorher, amtszulageVorher: d.amtszulageVorher || "keine",
     fz1: yes(d.fz1), kinder: 0, kinderListe: d.kidsOn === "Nein" ? [] : (d.kids || []).filter(c => c.on !== "Nein").map(c => ({geb: c.geb, bis: c.bis, kez: c.kez === "Ja"})), beamtStart: [d.eintritt, d.landVon].filter(Boolean).sort()[0], sb: yes(d.sb), pz: yes(d.pz), pzVon: d.pzVon, pzBis: d.pzBis, pzVorher: num(d.pzVorher) || 0, pzBetrag: d.pzBetrag,
     mz: yes(d.mz), mzBetrag: zulBetrag("mz"), mzJahre: d.mzJahre, zulagen: zul, vorJahre: d.vorJahre, vorTage: d.vorTage, hochschuleTage: d.hochschuleTage, kindJahre: d.kindJahre, rvJahre: d.rvJahre, z45: d.z45 || [], kez45: d.kez45 !== "Nein",
@@ -144,7 +144,37 @@ function diffJMT(aIso, bIso) {
   if (m < 0) { j--; m += 12; }
   return {j, m, t};
 }
+// Kurze Erklärungen zu Kennzahlen und Meilensteinen
+function kText(k) {
+  const w = W(), H = de(w.hoechstsatz), S = String(w.steigerung).replace(".", ","), jM = de(num(w.hoechstsatz) / num(w.steigerung), 0);
+  return ({
+    satz: "Ruhegehaltssatz: Diesen Prozentsatz deiner ruhegehaltfähigen Bezüge bekommst du als Pension – " + S + " % je Dienstjahr, höchstens " + H + " %.",
+    jahre: "Ruhegehaltfähige Dienstjahre bis zum Ruhestand: Beamtenzeit plus Vordienstzeiten wie Bundeswehr. Ab " + jM + " Jahren ist der Höchstsatz erreicht, mehr Jahre erhöhen die Pension nicht.",
+    abs: "Versorgungsabschlag: " + de(num(w.abschlagJahr) / 12, 1) + " % je Monat, den du vor der Altersgrenze gehst (höchstens " + de(w.abschlagMaxAntrag, 1) + " %). Er gilt lebenslang. 0 % = keine Kürzung.",
+    hoechst: "Ab diesem Datum hast du " + jM + " ruhegehaltfähige Jahre und damit die maximalen " + H + " %. Länger arbeiten erhöht die Pension danach nicht mehr. Die 40 Jahre bestimmen also die Höhe – nicht verwechseln mit den 45 Jahren, die über den Zeitpunkt entscheiden.",
+    z45m: "Die 45 Jahre bestimmen den Zeitpunkt: Hast du mit " + w.frei45Alter + " mindestens " + w.frei45Jahre + " Jahre (Dienstzeit, Bundeswehr, Rentenpflichtbeiträge, Kindererziehung bis 10), darfst du ohne Abschlag gehen statt erst an der Altersgrenze. Die 40 Jahre beim Höchstsatz bestimmen dagegen die Höhe.",
+    pz: "Die Polizeizulage zählt für die Pension erst, wenn du sie mindestens 10 Jahre bekommen hast. Ab diesem Datum erhöht sie dein Ruhegehalt.",
+    stufe: "Erfahrungsstufe 8 ist die Endstufe deiner Besoldungsgruppe. Die Pension richtet sich nach der Stufe, die du am Ende hast.",
+    warte: "Einen Anspruch auf Pension gibt es erst nach " + (w.mindestJahre || 5) + " Jahren Dienstzeit (Wartezeit, § 4 BeamtVG).",
+    ohneAbs: "Zu diesem Termin gehst du ohne Versorgungsabschlag – die Pension wird nicht gekürzt.",
+    jub: "Dienstjubiläum: " + de(w.jub25, 0) + " € nach 25, " + de(w.jub40, 0) + " € nach 40, " + de(w.jub50, 0) + " € nach 50 Jahren und je 1 Tag Sonderurlaub. Bundeswehr und frühere Zeiten im öffentlichen Dienst zählen mit."
+  })[k] || "";
+}
+document.querySelector("main.wrap").addEventListener("click", e => {
+  const b = e.target.closest("[data-ki]"); if (!b) return; e.preventDefault(); e.stopPropagation();
+  const box = b.closest("section,details").querySelector(".kinfo"); if (!box) return;
+  if (!box.hidden && box.dataset.k === b.dataset.ki) { box.hidden = true; return; }
+  box.dataset.k = b.dataset.ki; box.textContent = kText(b.dataset.ki); box.hidden = false;
+});
 // Dienstzeit einzeln aufgeschlüsselt (App und PDF gleich)
+// Jubiläum (DJubV § 3): Bundeswehr, Beamtenzeit bei anderem Dienstherrn, Arbeitnehmer im öD und weitere anerkannte Zeiten
+// werden zur Bundeszeit addiert – der fiktive Beginn liegt um diese Tage vor dem Diensteintritt
+function jubBeginn(d) {
+  if (!d.eintritt) return d.eintritt;
+  const T = (a, b) => a && b && b >= a ? Math.round((P.D(b) - P.D(a)) / 86400000) + 1 : 0;
+  const tage = T(d.bwVon, d.bwBis) + T(d.landVon, d.landBis) + T(d.adVon, d.adBis) + (num(d.vorJahre) || 0) * 365 + (num(d.vorTage) || 0);
+  return P.iso(P.D(d.eintritt) - tage * 86400000);
+}
 function zeitRows(r, d, w) {
   const dz = r.dienst, J = t => de(t / 365, 2) + " J.", rows = [];
   rows.push({l: "Beamtenverhältnis Bund " + dat(d.eintritt) + " – " + dat(r.letzterTag), v: de(dz.kalTage, 0) + " T. = " + J(dz.kalTage)});
@@ -175,6 +205,7 @@ function renderTop(r) {
   // Ergebnis
   $("eBrutto").textContent = eur(r.brutto);
   $("eNetto").textContent = "netto " + eur(r.netto) + (r.st.modus === "Pauschal" ? " (pauschal geschätzt)" : " nach Steuern" + (r.pkv ? " und PKV" : ""));
+  $("kInfo").hidden = true;
   $("eSatz").textContent = de(r.satz) + " %"; $("eJahre").textContent = de(r.dienst.jahre); $("eAbs").textContent = de(r.abschlag.proz, 1) + " %";
   const chips = [`<span>${esc(r.gruppe)} St. ${r.stufe} · mit ${r.alter} J.</span>`, state.auswahl.max ? `<span class="ok">Höchstmöglich</span>` : ""];
   if (r.mindest.greift) chips.push(`<span class="warn">Mindestversorgung</span>`);
@@ -625,30 +656,32 @@ $("viewBtn").onclick = openView; $("viewBtn2").onclick = openView;
 // ---------- Meilensteine (Ampel)
 function renderMeilen(r) {
   const d = state.daten, w = W(), heute = todayIso(), M = [];
-  const ms = (cls, txt) => `<span class="ms ${cls}"><i aria-hidden="true"></i><span>${txt}</span></span>`;
+  const ms = (cls, txt, k) => `<span class="ms ${cls}"><i aria-hidden="true"></i><span>${txt}</span>${k ? `<button class="ib sm" data-ki="${k}" aria-label="Erklärung">i</button>` : ""}</span>`;
   const st = cls => ({ok: "erreicht", soon: "kommt", bad: "Achtung"})[cls];
   // Höchstsatz
   const jMax = num(w.hoechstsatz) / num(w.steigerung);
   if (r.satzNormal >= num(w.hoechstsatz) - 1e-9 || r.satz >= num(w.hoechstsatz) - 1e-9) {
     const tMax = P.iso(P.D(r.letzterTag) - Math.round((r.dienst.jahre - jMax) * 365) * 86400000);
-    M.push(tMax <= heute ? ms("ok", "<b>Höchstsatz " + de(w.hoechstsatz) + " %</b> erreicht") : ms("soon", "<b>Höchstsatz</b> ab " + dat(tMax)));
-  } else M.push(ms("bad", "<b>Höchstsatz</b> nicht erreicht: " + de(r.satz) + " %"));
+    M.push(tMax <= heute ? ms("ok", "<b>Höchstsatz " + de(w.hoechstsatz) + " %</b> erreicht", "hoechst") : ms("soon", "<b>Höchstsatz</b> ab " + dat(tMax), "hoechst"));
+  } else M.push(ms("bad", "<b>Höchstsatz</b> nicht erreicht: " + de(r.satz) + " %", "hoechst"));
   // Polizeizulage
-  if (r.pz) { const ab = r.pz.rgfAb; M.push(ab && ab <= heute ? ms("ok", "<b>Polizeizulage</b> zählt seit " + dat(ab)) : r.pz.rgf ? ms("soon", "<b>Polizeizulage</b> zählt ab " + dat(ab)) : ms("bad", "<b>Polizeizulage</b> zählt bis zum Ruhestand nicht")); }
+  if (r.pz) { const ab = r.pz.rgfAb; M.push(ab && ab <= heute ? ms("ok", "<b>Polizeizulage</b> zählt seit " + dat(ab), "pz") : r.pz.rgf ? ms("soon", "<b>Polizeizulage</b> zählt ab " + dat(ab), "pz") : ms("bad", "<b>Polizeizulage</b> zählt bis zum Ruhestand nicht", "pz")); }
   // Endstufe
   if (d.stufe && d.stufeSeit) { const pl = P.stufeAm(num(d.stufe), P.D(d.stufeSeit), P.D("2200-01-01")).wechsel; const e8 = pl.length ? P.iso(pl[pl.length - 1].ab) : null;
-    if (num(d.stufe) >= 8 || (e8 && e8 <= heute)) M.push(ms("ok", "<b>Stufe 8</b> erreicht")); else if (e8) M.push(ms(e8 < r.beginn ? "soon" : "bad", "<b>Stufe 8</b> ab " + dat(e8))); }
+    if (num(d.stufe) >= 8 || (e8 && e8 <= heute)) M.push(ms("ok", "<b>Stufe 8</b> erreicht", "stufe")); else if (e8) M.push(ms(e8 < r.beginn ? "soon" : "bad", "<b>Stufe 8</b> ab " + dat(e8), "stufe")); }
   // Wartezeit
-  if (d.eintritt) { const t5 = P.iso(P.addYears(P.D(d.eintritt), num(w.mindestJahre) || 5)); if (t5 > heute) M.push(ms("soon", "<b>Pensionsanspruch</b> (5 Jahre) ab " + dat(t5))); }
+  if (d.eintritt) { const t5 = P.iso(P.addYears(P.D(d.eintritt), num(w.mindestJahre) || 5)); if (t5 > heute) M.push(ms("soon", "<b>Pensionsanspruch</b> (5 Jahre) ab " + dat(t5), "warte")); }
   // Abschlag
-  if (r.abschlag.proz) M.push(ms("bad", "<b>Abschlag " + de(r.abschlag.proz, 1) + " %</b> – ohne Abschlag ab " + dat(r.grenzen.regel)));
-  else M.push(ms("ok", "<b>Ohne Abschlag</b> zum " + dat(r.beginn)));
+  if (r.abschlag.proz) M.push(ms("bad", "<b>Abschlag " + de(r.abschlag.proz, 1) + " %</b> – ohne Abschlag ab " + dat(r.grenzen.regel), "abs"));
+  else M.push(ms("ok", "<b>Ohne Abschlag</b> zum " + dat(r.beginn), "ohneAbs"));
+  // 45 Jahre: mit 65 ohne Abschlag (Zeitpunkt)
+  if (d.geburt && d.eintritt) { const R = pruef45(), A = w.frei45Alter, N = w.frei45Jahre; if (!R.sinnlos) M.push(R.ok ? ms("ok", "<b>" + N + " Jahre bis " + A + "</b>: schaffst du – ohne Abschlag ab " + dat(R.t65) + " (" + de(R.have, 1) + " J.)", "z45m") : R.ab ? ms("soon", "<b>" + N + " Jahre bis " + A + "</b>: nicht geschafft, es fehlen " + de(R.fehlt, 1) + " J. – ohne Abschlag erst ab " + dat(R.ab), "z45m") : ms("bad", "<b>" + N + " Jahre bis " + A + "</b>: nicht erreichbar, es fehlen " + de(R.fehlt, 1) + " J.", "z45m")); }
   // Nächstes Jubiläum
   const jub = P.zeitstrahl(datenEff(), w).find(x => x.k === "jub" && x.d >= heute);
-  if (jub) M.push(ms("soon", "<b>" + esc(jub.n.replace("-jähriges Dienstjubiläum", " Jahre Dienst")) + "</b> am " + dat(jub.d)));
-  $("meilen").innerHTML = M.join("");
+  if (jub) M.push(ms("soon", "<b>" + esc(jub.n.replace("-jähriges Dienstjubiläum", "-jähriges Dienstjubiläum")) + "</b> am " + dat(jub.d), "jub"));
+  $("meilen").innerHTML = M.join("") + `<p class="info kinfo" hidden></p>`;
   const nOk = M.filter(x => x.includes('ms ok')).length, nBad = M.filter(x => x.includes('ms bad')).length, next = M.find(x => x.includes('ms soon'));
-  $("meilenSum").innerHTML = nOk + " von " + M.length + " erreicht" + (nBad ? " · " + nBad + "× Achtung" : "") + (next ? " · nächster: " + next.replace(/<[^>]+>/g, "").trim() : "");
+  $("meilenSum").innerHTML = nOk + " von " + M.length + " erreicht" + (nBad ? " · " + nBad + "× Achtung" : "") + (next ? " · nächster: " + next.replace(/<button[^>]*>.*?<\/button>/g, "").replace(/<[^>]+>/g, "").trim() : "");
   $("meilen").setAttribute("aria-label", "Meilensteine: " + M.length);
 }
 

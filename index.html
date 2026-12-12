@@ -170,6 +170,7 @@ button{cursor:pointer}
 .ms i{width:10px;height:10px;border-radius:50%;flex:none;background:var(--mute)}
 .ms.ok i{background:var(--good)}.ms.soon i{background:var(--acc)}.ms.bad i{background:var(--bad)}
 .ms b{font-weight:700}
+.ib.sm{width:20px;height:20px;font-size:12px;line-height:20px;margin-left:5px}.ms .ib.sm{margin-left:2px}
 .sl{margin:12px 0 4px}
 .sl .lt{display:flex;justify-content:space-between;gap:8px;font-size:15px;align-items:baseline}
 .sl .lt b{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -233,7 +234,8 @@ a{color:var(--navy2)}
 
   <section class="konto" id="ergK" aria-label="Ergebnis">
     <div><div class="lbl">Ruhegehalt brutto / Monat</div><div class="big" id="eBrutto">–</div><div class="lbl" id="eNetto"></div></div>
-    <div class="mini"><div><span class="lbl">Satz</span><b id="eSatz">–</b></div><div><span class="lbl">Dienstjahre</span><b id="eJahre">–</b></div><div><span class="lbl">Abschlag</span><b id="eAbs">–</b></div></div>
+    <div class="mini"><div><span class="lbl">Satz<button class="ib sm" data-ki="satz" aria-label="Erklärung">i</button></span><b id="eSatz">–</b></div><div><span class="lbl">Dienstjahre<button class="ib sm" data-ki="jahre" aria-label="Erklärung">i</button></span><b id="eJahre">–</b></div><div><span class="lbl">Abschlag<button class="ib sm" data-ki="abs" aria-label="Erklärung">i</button></span><b id="eAbs">–</b></div></div>
+    <p class="info kinfo" id="kInfo" hidden style="grid-column:1/-1"></p>
     <div class="chips" id="eChips"></div>
   </section>
 
