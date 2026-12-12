@@ -85,6 +85,8 @@ const WERTE = {
   rentenwert: 42.52,      // aktueller Rentenwert ab 1. 7. 2026 (§ 68 SGB VI)
   kezEP: 0.0833,          // Entgeltpunkte je Monat Kindererziehung (§ 70 Abs. 2 SGB VI, § 50a BeamtVG)              // § 20 BeamtVG: Witwengeld 55 %
   jub25: 350, jub40: 500, jub50: 600, // § 2 Abs. 2 DJubV (unverändert seit 2014, geprüft 12/2026)
+  lzkMax: 1400, lzkZollJahr: 196, // § 7a Abs. 5–7 AZV: Langzeitkonto bis 1 400 Std., Zoll-Bereiche bis 196 Std. je Jahr
+  blockFreiMax: 1,        // § 9 Abs. 1 AZV: Freistellung am Ende der Teilzeit bis 1 Jahr zusammengefasst (Abs. 2: Blockmodell bis Ruhestand)
   jubUrlaub: 1,           // § 19 Abs. 1 Nr. 3 SUrlV: ein Arbeitstag Sonderurlaub zum 25-, 40-, 50-jährigen Jubiläum
   pkvZuschlag: 10,        // § 149 VAG: gesetzlicher Zuschlag 10 % bis zum 60. Lebensjahr, entfällt danach
   pkvSteigerung: 3,       // Mittelwert Beitragssteigerung PKV pro Jahr (Annahme; PKV-Verband 2017–2027: 5,1 %)

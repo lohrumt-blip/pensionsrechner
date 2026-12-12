@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.16";
+const APP_VERSION = "Version 2.17";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -494,6 +494,7 @@ function renderTools(r) {
   if (sichtbar("fristen")) renderFristen(r, rR);
   if (sichtbar("frei")) renderFrei(r);
   if (sichtbar("gegen")) renderGegen(r);
+  if ($("wegeD").open) renderWege(r);
   if (sichtbar("antr")) renderAntr(r);
   if (sichtbar("vst")) renderVst(r);
 }
@@ -758,6 +759,23 @@ function uebergangBox(gj) {
   const t = rows.map(([y, l]) => { const g = P.regelGrenze(P.D(y + "-06-15"), w); return `<tr${y === gj || (y === 1964 && gj > 1964) || (y === 1946 && gj < 1946) ? ' class="me"' : ""}><td>${l}</td><td>${g.jahre} Jahre${g.monate ? " + " + g.monate + (g.monate === 1 ? " Monat" : " Monate") : ""}</td></tr>`; }).join("");
   return `<div class="info" id="info-uebergang" hidden><b>Was ist die Übergangsregel?</b><br>Früher gingen Bundesbeamte mit 65 in Pension. Seit 2012 steigt die Grenze Schritt für Schritt auf 67 – je nachdem, wann du geboren bist: bis Jahrgang 1958 je Jahrgang 1 Monat mehr, ab 1959 je Jahrgang 2 Monate mehr. Wer 1964 oder später geboren ist, geht glatt mit 67 – für ihn gibt es keine Übergangsregel mehr (§ 51 BBG).<table class="ueb"><tr><th>Jahrgang</th><th>Altersgrenze</th></tr>${t}</table></div>`;
 }
+// ---------- Schnellinfo: Wege, früher zu Hause zu bleiben (persönlich ausgerechnet)
+function renderWege(r) {
+  const d = state.daten, w = W(), el = $("wege"); if (!el || !d.geburt || !d.eintritt) { if (el) el.innerHTML = `<p class="note">Erst die Stammdaten ausfüllen.</p>`; return; }
+  const geb = P.D(d.geburt), sg = P.sbGrenze(geb, w), R = pruef45(), xr = mit({}, null, () => rechne("regel")), xa = mit({}, null, () => rechne("antrag"));
+  const jMax = num(w.hoechstsatz) / num(w.steigerung), ueber = xr.dienst.jahre - jMax, A = w.frei45Alter, N = w.frei45Jahre;
+  const li = (t, s) => `<li>${t}${s ? `<small>${s}</small>` : ""}</li>`;
+  let h = `<ul class="wege">`;
+  h += li(`<b>${N} Jahre → mit ${A} ohne Abschlag:</b> ` + (R.sinnlos ? "bringt dir nichts (Altersgrenze nicht nach " + A + ")" : R.ok ? "schaffst du – ab " + dat(R.t65) : R.ab ? "mit " + A + " fehlen " + de(R.fehlt, 1) + " J., ohne Abschlag ab " + dat(R.ab) : "nicht erreichbar, es fehlen " + de(R.fehlt, 1) + " J."), `§ 52 Abs. 3 BBG, § 14 Abs. 3 BeamtVG – zählen auch Bundeswehr, Rentenpflichtzeiten, Kindererziehung. Genau prüfen unter „Früher ohne Abschlag?“`);
+  if (xa.ok) h += li(`<b>Antrag ab ${num(w.antragsalter) || 63}:</b> ab ${dat(xa.beginn)} mit ${de(xa.abschlag.proz, 1)} % Abschlag = ${eur(xr.brutto - xa.brutto).replace(",00", "")} weniger im Monat`, `${de(num(w.abschlagJahr), 1)} % je Jahr früher, höchstens ${de(w.abschlagMaxAntrag, 1)} %, lebenslang`);
+  h += li(`<b>Schwerbehinderung (GdB 50):</b> ab ${dat(P.iso(P.ruhestandNach(geb, sg.jahre, sg.monate)))}, Abschlag höchstens ${de(w.abschlagMax, 1)} %, ohne Abschlag ab ${w.refAlterSbDu || 65}`, "§ 52 Abs. 1 BBG");
+  h += li(`<b>Teilzeit im Blockmodell bis zum Ruhestand:</b> erst arbeiten, dann am Ende frei – z. B. 4 Jahre mit 75 %: 3 Jahre voll, 1 Jahr frei`, (ueber > 0 ? "Du hast bis zur Altersgrenze " + de(ueber, 1) + " Jahre mehr als für den Höchstsatz nötig – solange das reicht, kostet Teilzeit keinen Prozentpunkt Pension, nur weniger Gehalt in der Zeit. " : "Achtung: Teilzeit senkt deine Dienstjahre anteilig. ") + "§ 9 Abs. 2 AZV, auf Antrag");
+  h += li(`<b>Langzeitkonto:</b> bis ${de(num(w.lzkMax), 0)} Stunden ansparen und später als Freizeit nehmen`, `§ 7a AZV, in Zoll-Bereichen mit Schichtdienst bis ${de(num(w.lzkZollJahr), 0)} Std. je Jahr – nur wenn deine Behörde es anbietet (Dienstvereinbarung)`);
+  h += li(`<b>Resturlaub und Gleitzeit</b> vor dem letzten Diensttag abbauen`, "Urlaub verfällt sonst; ausgezahlt wird nur in Ausnahmefällen");
+  h += li(`<b>Gesetzliche Rente</b> füllt einen Abschlag meist nicht auf`, "§ 55 BeamtVG – die Grenze sinkt mit dem Abschlag. Details in „Gegenrechnung mit der Rente“");
+  el.innerHTML = h + `</ul>`;
+}
+$("wegeD").addEventListener("toggle", () => { if ($("wegeD").open) { const r = aktuell(); if (r.ok) renderWege(r); } });
 // ---------- Gegenrechnung: Pension mit Abschlag + gesetzliche Rente nach § 55 BeamtVG
 function renderGegen(r) {
   const d = state.daten, w = W(), el = $("tGegen"); if (!el || !d.geburt) return;

@@ -16,7 +16,8 @@
   "https://www.gesetze-im-internet.de/djubv/__2.html",
   "https://www.gesetze-im-internet.de/surlv_2016/__19.html",
   "https://www.gesetze-im-internet.de/beamtvg/__49.html",
-  "https://www.gesetze-im-internet.de/beamtvg/__14.html"
+  "https://www.gesetze-im-internet.de/beamtvg/__14.html",
+  "https://www.gesetze-im-internet.de/azv/"
  ],
  "werte": {
   "fz1": 181.36,
@@ -140,7 +141,10 @@
   "fristAuskunftAlter": 55,
   "fristAntragMon": 6,
   "fristRenteMon": 3,
-  "fristPkvMon": 3
+  "fristPkvMon": 3,
+  "lzkMax": 1400,
+  "lzkZollJahr": 196,
+  "blockFreiMax": 1
  },
  "tabellen": {
   "geltend": {
