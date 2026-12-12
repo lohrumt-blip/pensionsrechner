@@ -40,6 +40,8 @@ Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz
 - **Version 2.13:** Jedes ausgefüllte Eingabefeld hat ein ✕ zum Leeren (wichtig für Datumsfelder auf dem iPhone, z. B. Vordienstzeiten)
 - **Version 2.14:** Jedes Auswahlfeld hat eine leere Option „–“ (bei hinterlegten Werten „– (Standard: …)“); leere Felder zählen nicht mehr als ausgefüllt, der Zähler aktualisiert sich sofort
 - **Version 2.15:** Frist Versorgungsauskunft: jederzeit auf Antrag möglich (§ 49 Abs. 10 BeamtVG), Hinweis auf den fertigen Antrag
+
+📖 **Anleitung mit Bildern:** [docs/Anleitung.pdf](docs/Anleitung.pdf)
 - Alle Gesetzeswerte (auch die neuen) stehen in `werte.json` und werden mit „Werte aktualisieren“ übernommen
 
 **Zulagen per Haken**: Polizeizulage, Amtszulage, maritime Zulage und eigene Zulagen sind mit aktuellen Beträgen hinterlegt und frei änderbar. Pflichtfelder sind orange, hinterlegte Werte grün markiert.
