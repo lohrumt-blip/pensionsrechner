@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.6";
+const APP_VERSION = "Version 2.7";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -150,7 +150,9 @@ function renderTop(r) {
   const rest = Math.max(0, Math.round((P.D(r.letzterTag) - P.D(heute)) / 86400000));
   const jmt = diffJMT(heute, r.beginn);
   $("cTage").textContent = rest.toLocaleString("de-DE");
-  $("cDatum").textContent = "Letzter Diensttag " + dat(r.letzterTag) + " · Ruhestand ab " + dat(r.beginn);
+  const artN = (ARTEN.find(a => a[0] === state.auswahl.art) || ARTEN[0])[1].replace(/\u00ad/g, "");
+  $("cRuh").innerHTML = `Ruhestand ab <b>${dat(r.beginn)}</b> <small>· ${esc(artN)}${r.abschlag.proz > 0 ? ", " + de(r.abschlag.proz, 1) + " % Abschlag" : ", ohne Abschlag"}</small>`;
+  $("cDatum").textContent = "Letzter Diensttag " + dat(r.letzterTag);
   $("cJ").textContent = jmt.j; $("cM").textContent = jmt.m; $("cT").textContent = jmt.t;
   const ges = P.D(r.letzterTag) - P.D(d.eintritt), ver = P.D(heute) - P.D(d.eintritt);
   const prz = ges > 0 ? Math.max(0, Math.min(100, ver / ges * 100)) : 0;
@@ -302,6 +304,7 @@ $("artCh").addEventListener("click", e => {
   if ((b.dataset.art === "datum" || b.dataset.art === "du") && (!state.auswahl.wunsch || state.auswahl.wunsch > (rechne("regel").beginn || ""))) { const r = rechne("antrag"); if (r.ok) state.auswahl.wunsch = r.beginn; }
   if (b.dataset.art === "hinaus") { const r = rechne("regel"); if (r.ok && !(state.auswahl.wunsch > r.beginn)) state.auswahl.wunsch = P.iso(P.addYears(P.D(r.beginn), 1)); }
   if (b.dataset.art === "sb" && state.daten.sb !== "Ja") toast("Unter Meine Daten „Schwerbehindert: Ja“ wählen.");
+  if (["datum", "du", "hinaus"].includes(b.dataset.art)) $("optD").open = true;
   persist(); render();
 });
 $("maxBox").addEventListener("change", e => { if (e.target.id === "maxChk") { state.auswahl.max = e.target.checked; persist(); render(); } });

@@ -193,11 +193,13 @@ button{cursor:pointer}
 .z45.lbl{font-size:12px;color:var(--mute)}
 .res45{border:2px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}.res45.ok{border-color:var(--good)}.res45.bad{border-color:var(--bad)}.res45.soon{border-color:var(--acc)}
 .res45 .big2{display:block}
+[hidden]{display:none!important}
 .opt,.hinwD{margin-top:10px}
 .opt>summary,.hinwD>summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--navy2);list-style:none;padding:6px 0}
 .opt>summary::-webkit-details-marker,.hinwD>summary::-webkit-details-marker{display:none}
 .opt>summary::before,.hinwD>summary::before{content:"▸ ";}.opt[open]>summary::before,.hinwD[open]>summary::before{content:"▾ "}
 .hinwD>summary{color:var(--acc)}
+.cRuh{font-size:15px;margin-top:2px}.cRuh b{color:var(--navy2)}.cRuh small{color:var(--mute);font-size:12px}
 #meilen{display:flex;flex-wrap:wrap;gap:6px}
 #meilenD .ab{padding-top:10px}
 .more{border:0;background:none;color:var(--navy2);font:inherit;font-weight:700;padding:0 2px;cursor:pointer;text-decoration:underline}
@@ -223,7 +225,7 @@ a{color:var(--navy2)}
   </div>
 
   <section class="konto" id="countK" aria-label="Resttage bis zur Pension">
-    <div><div class="lbl">Resttage bis zur Pension</div><div class="big acc" id="cTage">–</div><div class="lbl" id="cDatum"></div></div>
+    <div><div class="lbl">Resttage bis zur Pension</div><div class="big acc" id="cTage">–</div><div class="cRuh" id="cRuh"></div><div class="lbl" id="cDatum"></div></div>
     <div class="mini"><div><span class="lbl">Jahre</span><b id="cJ">–</b></div><div><span class="lbl">Monate</span><b id="cM">–</b></div><div><span class="lbl">Tage</span><b id="cT">–</b></div></div>
     <div class="prog" aria-hidden="true"><i id="cProg" style="width:0"></i></div>
     <div class="lbl" id="cChips" style="grid-column:1/-1;margin-top:-4px"></div>
@@ -242,12 +244,15 @@ a{color:var(--navy2)}
     <div class="grid3" id="artCh"></div>
     <div id="alterSl"></div>
 
-    <div id="wunschBox" hidden style="margin-top:10px">
+    <div id="maxBox"></div>
+    <details class="opt" id="optD"><summary id="optSum">Weitere Einstellungen</summary>
+    <div id="wunschBox" hidden style="margin-top:4px">
       <div class="set"><div class="lt">Ruhestand ab (Datum)<small id="wunschInfo">Beginn des Ruhestands, meist der 1. eines Monats</small></div><input type="date" id="wunsch"></div>
       <div class="set" id="duBox" hidden><div class="lt">Dienstunfähigkeit durch Dienstunfall<small>dann kein Abschlag (§ 14 Abs. 3 BeamtVG nur „nicht auf Dienstunfall beruhend“)</small></div><select id="duDienst"><option>Nein</option><option>Ja</option></select></div>
       <div class="set" id="duQualBox" hidden><div class="lt">Qualifizierter Dienstunfall (§ 37)<small>besondere Lebensgefahr oder rechtswidriger Angriff, Minderung der Erwerbsfähigkeit mindestens 50 %</small></div><select id="duQual"><option>Nein</option><option>Ja</option></select></div>
     </div>
-    <details class="opt" id="optD"><summary>Weitere Optionen</summary><div id="maxBox"></div><button class="btn small" id="freiBtn" style="margin-top:8px;width:100%">Früher ohne Abschlag gehen? Prüfen</button></details>
+      <button class="btn small" id="freiBtn" style="margin-top:8px;width:100%">Früher ohne Abschlag gehen? Prüfen</button>
+    </details>
     <details class="hinwD" id="hinwD" hidden><summary id="hinwSum"></summary><div id="hinw"></div></details>
   </div>
 
