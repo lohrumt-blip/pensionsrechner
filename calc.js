@@ -84,7 +84,10 @@ const WERTE = {
   hgAlter: 17,            // § 55 Abs. 2: Höchstgrenze rechnet Dienstzeit ab dem 17. Lebensjahr
   rentenwert: 42.52,      // aktueller Rentenwert ab 1. 7. 2026 (§ 68 SGB VI)
   kezEP: 0.0833,          // Entgeltpunkte je Monat Kindererziehung (§ 70 Abs. 2 SGB VI, § 50a BeamtVG)              // § 20 BeamtVG: Witwengeld 55 %
-  jub25: 350, jub40: 500, jub50: 600, // § 2 Abs. 2 DJubV
+  jub25: 350, jub40: 500, jub50: 600, // § 2 Abs. 2 DJubV (unverändert seit 2014, geprüft 12/2026)
+  jubUrlaub: 1,           // § 19 Abs. 1 Nr. 3 SUrlV: ein Arbeitstag Sonderurlaub zum 25-, 40-, 50-jährigen Jubiläum
+  pkvZuschlag: 10,        // § 149 VAG: gesetzlicher Zuschlag 10 % bis zum 60. Lebensjahr, entfällt danach
+  pkvSteigerung: 3,       // Mittelwert Beitragssteigerung PKV pro Jahr (Annahme; PKV-Verband 2017–2027: 5,1 %)
   dynamik: 0,             // angenommene Besoldungserhöhung pro Jahr bis zum Ruhestand (%)
   steuer: 15,             // nur Modus „Pauschal“: Steuern in % vom Brutto
   pkv: 0,                 // Kranken-/Pflegeversicherung (€/Monat) im Ruhestand
@@ -287,13 +290,21 @@ function rechnePension(e, wIn, art, wunschDatum) {
   const dz = jahreTage(eintritt, ende);
   const tz = teilzeitAbzug(e.teilzeit, eintritt, ende);
   // Zeiten vor dem Beamtenverhältnis beim jetzigen Dienstherrn (§§ 6, 8–10, 12 BeamtVG)
-  const vorListe = [];
+  // Zeiten dürfen sich nicht überschneiden: jede Vordienstzeit zählt nur, soweit sie nicht in der Beamtenzeit beim Bund
+  // oder in einer schon gezählten anderen Zeit liegt (§ 14 Abs. 3: „Überschneidungen nur einmal“; Doppelanrechnung ausgeschlossen)
+  const vorListe = [], belegt = [[eintritt, ende]];
+  let pflichtTage = 0;
+  const minus = (a, b) => { let seg = [[a, b]]; belegt.forEach(([x, y]) => { const n = []; seg.forEach(([p, q]) => { if (y < p || x > q) n.push([p, q]); else { if (p < x) n.push([p, x - DAY]); if (q > y) n.push([y + DAY, q]); } }); seg = n; }); return seg; };
   (e.vorZeiten || []).forEach(z => {
-    const a = D(z.von), b = D(z.bis); if (a == null || b == null || b < a) return;
-    let tage = jahreTage(a, b).tage * (z.anteil == null ? 1 : z.anteil);
+    const a = D(z.von), b0 = D(z.bis); if (a == null || b0 == null || b0 < a) return;
+    const roh = jahreTage(a, b0).tage, seg = minus(a, b0);
+    const frei = seg.reduce((x, [p, q]) => x + jahreTage(p, q).tage, 0);
+    if (frei < roh - 0.5) out.hinweise.push(z.n.replace(/ \(.*\)| – .*/, "") + ": " + Math.round(roh - frei) + " Tage überschneiden sich mit der Beamtenzeit oder einer anderen Zeit und zählen nur einmal. Bitte die Daten prüfen.");
+    seg.forEach(x => belegt.push(x));
+    let tage = frei * (z.anteil == null ? 1 : z.anteil);
     if (z.max) tage = Math.min(tage, z.max);
-    if (z.zaehlt === false) { vorListe.push({n: z.n, tage: 0, roh: jahreTage(a, b).tage, nicht: true}); return; }
-    vorListe.push({n: z.n, tage, ausb: !!z.ausb});
+    if (z.zaehlt === false) { vorListe.push({n: z.n, tage: 0, roh: frei, nicht: true}); if (z.ausb) pflichtTage += frei; return; }
+    vorListe.push({n: z.n, tage, ausb: !!z.ausb, ueber: Math.round(roh - frei)});
   });
   const hs = Math.min(num(e.hochschuleTage) || 0, num(w.hochschuleMax) || 855);
   // Ausbildungszeiten nach § 12 zusammen höchstens 1 095 Tage
@@ -309,6 +320,7 @@ function rechnePension(e, wIn, art, wunschDatum) {
   }
   const tage = dz.tage - tz.abzug + vor + hs + zur;
   const jahre = r2(tage / 365);
+  if (geb != null && tage / 365 > jahreTage(vollendet(geb, 17) + DAY, ende).tage / 365 + 0.01 + zur / 365) out.hinweise.push("Mehr Dienstjahre als Lebensjahre seit dem 17. Geburtstag – bitte Vordienstzeiten und Weitere anerkannte Zeiten prüfen.");
   out.dienst = {kalJ: dz.j, kalT: dz.t, kalTage: dz.tage, tzAbzug: r2(tz.abzug), tzRows: tz.rows, vorTage: vor, vorListe, vorPausch: (num(e.vorJahre) || 0) * 365 + (num(e.vorTage) || 0), hsTage: hs, zurTage: r2(zur), jahre};
 
   // Ruhegehaltssatz § 14 Abs. 1
@@ -338,7 +350,7 @@ function rechnePension(e, wIn, art, wunschDatum) {
   // Versorgungsabschlag § 14 Abs. 3
   let ref = null, max = 0, frei = false, grund = "";
   // Jahre für 45/40-Jahres-Ausnahme: Kalenderzeit Beamtenverhältnis (Teilzeit voll) + Vordienst + Kindererziehung/Pflege
-  const anrJahre = (dz.tage + vor) / 365 + (num(e.kindJahre) || 0);
+  const anrJahre = (dz.tage - tz.abzug + vor + pflichtTage) / 365 + (num(e.kindJahre) || 0) + (num(e.rvJahre) || 0);
   out.anrJahre = r2(anrJahre);
   if (beginn < tRegel) {
     if (art === "du") {
@@ -548,7 +560,7 @@ function zeitstrahl(e, wIn) {
   if (ein != null) {
     list.push({t: ein, n: "Beginn Beamtenverhältnis", k: "start"});
     const jubStart = D(e.jubStart) ?? ein;
-    [[25, w.jub25], [40, w.jub40], [50, w.jub50]].forEach(([j, b]) => list.push({t: addYears(jubStart, j), n: j + "-jähriges Dienstjubiläum", z: "Jubiläumszuwendung " + fmt(num(b)) + " € (DJubV)", k: "jub"}));
+    [[25, w.jub25], [40, w.jub40], [50, w.jub50]].forEach(([j, b]) => list.push({t: addYears(jubStart, j), n: j + "-jähriges Dienstjubiläum", z: "Jubiläumszuwendung " + fmt(num(b)) + " € (§ 2 DJubV) und " + (num(w.jubUrlaub) === 1 ? "1 Tag" : fmt(num(w.jubUrlaub)) + " Tage") + " Sonderurlaub (§ 19 SUrlV)", k: "jub"}));
     const satzMax = num(w.hoechstsatz) / num(w.steigerung);
     list.push({t: ein + Math.round(satzMax * 365) * DAY, n: "Höchstsatz " + String(w.hoechstsatz).replace(".", ",") + " % erreicht", z: "bei Vollzeit ohne Lücken, ohne Vordienstzeiten (" + nf1(satzMax) + " Jahre)", k: "satz"});
   }

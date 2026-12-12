@@ -186,6 +186,9 @@ button{cursor:pointer}
 .stamm{background:var(--card);border:2px solid var(--acc);border-radius:16px;padding:12px 14px;margin-bottom:14px;box-shadow:0 2px 8px rgba(232,131,58,.18)}
 .stamm h3{margin:0 0 4px;font-size:18px;color:var(--ink);display:flex;align-items:center;gap:6px}
 .stamm .zul{background:var(--input)}
+.fbox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.fbox.ok{border-color:var(--good)}.fbox.soon{border-color:var(--acc)}.fbox.bad{border-color:var(--bad)}
+.fbox p{margin:4px 0 6px;font-size:14px}.fbox .ms b{font-size:15px}
 a{color:var(--navy2)}
 .src li{margin-bottom:6px;font-size:14px}
 @media(max-width:420px){.konto{grid-template-columns:1fr}.konto .big{font-size:36px}.set{grid-template-columns:minmax(0,1fr) 130px}.mrow{font-size:14px}}
@@ -231,10 +234,12 @@ a{color:var(--navy2)}
       <div class="set" id="duBox" hidden><div class="lt">Dienstunfähigkeit durch Dienstunfall<small>dann kein Abschlag (§ 14 Abs. 3 BeamtVG nur „nicht auf Dienstunfall beruhend“)</small></div><select id="duDienst"><option>Nein</option><option>Ja</option></select></div>
       <div class="set" id="duQualBox" hidden><div class="lt">Qualifizierter Dienstunfall (§ 37)<small>besondere Lebensgefahr oder rechtswidriger Angriff, Minderung der Erwerbsfähigkeit mindestens 50 %</small></div><select id="duQual"><option>Nein</option><option>Ja</option></select></div>
     </div>
+    <button class="btn small" id="freiBtn" style="margin-top:10px;width:100%">Früher ohne Abschlag gehen? Jetzt prüfen</button>
     <div id="hinw"></div>
   </div>
 
   <h2 class="grp">Ergebnis im Detail</h2>
+  <details class="acc" data-acc="frei"><summary><span class="ai">0 %</span><span class="at"><b>Früher ohne Abschlag?</b><small id="sum-frei">alle gesetzlichen Wege – automatisch geprüft</small></span></summary><div class="ab"><div id="tFrei"></div></div></details>
   <details class="acc" data-acc="vgl"><summary><span class="ai">⇆</span><span class="at"><b>Früher gehen? Vergleich nach Alter</b><small id="sum-vgl">Satz, Abschlag, brutto und netto je Alter</small></span></summary><div class="ab"><div class="mrow hd"><span>Alter</span><span>ab</span><span>Satz</span><span>Abschlag</span><span>Brutto</span><span>Netto</span></div><div id="vgl"></div><p class="note">Zeile antippen, um diesen Termin oben zu übernehmen. Jahre bis zur Altersgrenze sind weiter Dienstzeit, deshalb steigt der Satz bis zum Höchstsatz.</p></div></details>
   <details class="acc" data-acc="verlauf"><summary><span class="ai">▁▃▆</span><span class="at"><b>Verlauf als Grafik</b><small id="sum-verlauf">Ruhegehaltssatz je Dienstjahr bis 71,75 %</small></span></summary><div class="ab"><div id="verlauf"></div></div></details>
   <details class="acc" data-acc="ber"><summary><span class="ai">∑</span><span class="at"><b>Berechnung Schritt für Schritt</b><small id="sum-ber">Dienstbezüge, Dienstzeit, Abschlag, Steuern</small></span></summary><div class="ab"><h4 class="sub">Ruhegehaltfähige Dienstbezüge</h4><div id="dBez"></div><h4 class="sub">Ruhegehaltfähige Dienstzeit</h4><div id="dZeit"></div><h4 class="sub">Berechnung</h4><div id="dBer"></div></div></details>
@@ -248,6 +253,7 @@ a{color:var(--navy2)}
   <details class="acc" data-acc="inf"><summary><span class="ai">%</span><span class="at"><b>Kaufkraft (Inflation)</b><small id="sum-inf">Was ist die Pension in heutigen Euro wert?</small></span></summary><div class="ab"><div id="tInf"></div></div></details>
   <h2 class="grp">Vergleichen und Vorbereiten</h2>
   <details class="acc" data-acc="szen"><summary><span class="ai">▤</span><span class="at"><b>Szenarien speichern und vergleichen</b><small id="sum-szen">verschiedene Annahmen nebeneinander</small></span></summary><div class="ab"><div id="tSzen"></div></div></details>
+  <details class="acc" data-acc="antr"><summary><span class="ai">✎</span><span class="at"><b>Anträge und Vorlagen</b><small id="sum-antr">Musteranträge mit deinen Daten als PDF</small></span></summary><div class="ab"><div id="tAntr"></div></div></details>
   <details class="acc" data-acc="fristen"><summary><span class="ai">⏰</span><span class="at"><b>Fristen und Erinnerungen</b><small id="sum-fristen">Anträge rechtzeitig stellen – auch als Kalendertermine</small></span></summary><div class="ab"><div id="tFristen"></div></div></details>
   <details class="acc" data-acc="vst"><summary><span class="ai">📄</span><span class="at"><b>Gespräch mit der Versorgungsstelle</b><small id="sum-vst">PDF mit Daten, Zeiten und Fragen zum Mitnehmen</small></span></summary><div class="ab"><div id="tVst"></div></div></details>
   <button class="btn ghost small" id="viewBtn2" style="width:100%;margin-top:4px">Bereiche ein- und ausblenden</button>

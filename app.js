@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.3";
+const APP_VERSION = "Version 2.4";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -41,16 +41,26 @@ function W() {
   const d = state.daten;
   if (d.steuer !== undefined && d.steuer !== "") w.steuer = num(d.steuer);
   if (d.pkv !== undefined && d.pkv !== "") w.pkv = num(d.pkv);
+  else { const p = pkvSchaetzung(w); if (p) w.pkv = p.ruhe; }
   return w;
+}
+// PKV im Ruhestand aus dem heutigen Beitrag: Restkosten-Anteil (100 − Beihilfe) heute → im Ruhestand, gesetzlicher Zuschlag entfällt ab 60
+function pkvSchaetzung(w) {
+  const d = state.daten, heute = num(d.pkvHeute); if (!(heute > 0)) return null;
+  const nK = kinderHeute(), bhA = nK >= 2 ? num(w.bhAktivKinder) : num(w.bhAktiv), bhR = num(w.bhRuhe);
+  const alt = d.geburt ? (P.D(todayIso()) - P.D(d.geburt)) / (365.25 * 86400000) : 40;
+  const ohneZ = alt < 60 && d.pkvZ !== "Nein" ? 1 / (1 + num(w.pkvZuschlag) / 100) : 1;
+  const faktor = (100 - bhR) / Math.max(1, 100 - bhA) * ohneZ;
+  return {heute, bhA, bhR, nK, ohneZ, faktor, ruhe: Math.round(heute * faktor * 100) / 100};
 }
 function daten() {
   const d = state.daten, yes = v => v === "Ja";
   const zul = [1, 2].map(i => ({on: d["z" + i + "on"] ? yes(d["z" + i + "on"]) : num(d["z" + i + "b"]) > 0, name: d["z" + i + "n"], betrag: d["z" + i + "b"]})).filter(z => z.on && num(z.betrag) > 0);
   const azOn = d.azOn ? yes(d.azOn) : (d.amtszulage && d.amtszulage !== "keine");
-  return {geburt: d.geburt, eintritt: d.eintritt, jubStart: d.jubStart, gruppe: d.gruppe, stufe: num(d.stufe) || 1, stufeSeit: d.stufeSeit,
+  return {geburt: d.geburt, eintritt: d.eintritt, jubStart: d.jubStart || [d.eintritt, d.bwVon, d.landVon, d.adVon].filter(Boolean).sort()[0], gruppe: d.gruppe, stufe: num(d.stufe) || 1, stufeSeit: d.stufeSeit,
     amtszulage: azOn ? "eigene" : "keine", amtszulageBetrag: zulBetrag("az"), amtSeit: d.amtSeit, gruppeVorher: d.gruppeVorher, amtszulageVorher: d.amtszulageVorher || "keine",
     fz1: yes(d.fz1), kinder: 0, kinderListe: d.kidsOn === "Nein" ? [] : (d.kids || []).filter(c => c.on !== "Nein").map(c => ({geb: c.geb, bis: c.bis, kez: c.kez === "Ja"})), beamtStart: [d.eintritt, d.landVon].filter(Boolean).sort()[0], sb: yes(d.sb), pz: yes(d.pz), pzVon: d.pzVon, pzBis: d.pzBis, pzVorher: num(d.pzVorher) || 0, pzBetrag: d.pzBetrag,
-    mz: yes(d.mz), mzBetrag: zulBetrag("mz"), mzJahre: d.mzJahre, zulagen: zul, vorJahre: d.vorJahre, vorTage: d.vorTage, hochschuleTage: d.hochschuleTage, kindJahre: d.kindJahre,
+    mz: yes(d.mz), mzBetrag: zulBetrag("mz"), mzJahre: d.mzJahre, zulagen: zul, vorJahre: d.vorJahre, vorTage: d.vorTage, hochschuleTage: d.hochschuleTage, kindJahre: d.kindJahre, rvJahre: d.rvJahre,
     vorZeiten: [
       {n: "Berufsausbildung" + (yes(d.lehreVorg) ? " (für die Laufbahn vorgeschrieben, § 12)" : " – zählt nicht"), von: d.lehreVon, bis: d.lehreBis, zaehlt: yes(d.lehreVorg), ausb: true},
       {n: d.bwArt === "Soldat auf Zeit / Berufssoldat" ? "Bundeswehr, Soldat auf Zeit/Berufssoldat (§ 8)" : "Bundeswehr, Wehr-/Zivildienst (§ 9)", von: d.bwVon, bis: d.bwBis},
@@ -356,17 +366,22 @@ function renderTools(r) {
   $("hbSl").oninput = e => { state.daten.todAnnahme = P.iso(P.addMonths(mon0, +e.target.value)); const x = hbBlock(aktuell()); $("hbRes").innerHTML = x.res; $("hbSlV").textContent = dat(x.tod); setSum("hinterbl", x.sum); };
   $("hbSl").onchange = () => { persist(); render(); };
   // Beihilfe und PKV
-  const nK = kinderHeute(), bhA = nK >= 2 ? num(w.bhAktivKinder) : num(w.bhAktiv), bhR = num(w.bhRuhe);
-  const heuteB = num(d.pkvHeute), est = heuteB > 0 ? Math.round(heuteB * (100 - bhR) / Math.max(1, 100 - bhA) * 100) / 100 : NaN;
-  $("tBh").innerHTML = `<div class="tiles">${tile("Beihilfe heute", de(bhA, 0) + " %", nK >= 2 ? nK + " Kinder mit Kindergeld" : "ohne 2 Kinder")}${tile("Beihilfe im Ruhestand", de(bhR, 0) + " %", "§ 46 Abs. 2 BBhV")}${tile("Kinder", de(num(w.bhKind), 0) + " %", "Ehepartner " + de(num(w.bhPartner), 0) + " %")}</div>` +
-    tf("pkvHeute", "Dein PKV-Beitrag heute (€/Monat)", "Kranken- und Pflegeversicherung nur für dich, ohne Kinder/Partner", "z. B. 260") +
-    (heuteB > 0 ? `<div class="zrow"><span>Restkosten-Anteil heute → im Ruhestand<small>${de(100 - bhA, 0)} % → ${de(100 - bhR, 0)} % der Krankheitskosten</small></span><b>× ${de((100 - bhR) / Math.max(1, 100 - bhA), 2)}</b></div>
-      <div class="zrow sum"><span>Geschätzter PKV-Beitrag im Ruhestand</span><b>${eur(est)}</b></div>
-      <div class="zrow"><span>Bisher in der Rechnung</span><b>${num(d.pkv) > 0 ? eur(num(d.pkv)) : "noch nichts"}</b></div>
-      <button class="btn small" id="bhUse" style="margin-top:8px">${eur(est)} in die Netto-Rechnung übernehmen</button>` : `<p class="note">Trag deinen heutigen Beitrag ein, dann schätzt die App den Beitrag im Ruhestand.</p>`) +
-    `<p class="note">Faustformel: Der Tarif deckt nur den Teil, den die Beihilfe nicht zahlt. Steigt die Beihilfe von ${de(bhA, 0)} auf ${de(bhR, 0)} %, sinkt dieser Teil entsprechend. Den Tarif stellt die PKV auf Antrag zum Ruhestand um – frag rechtzeitig nach dem genauen Beitrag. Der gesetzliche Zuschlag von 10 % entfällt ab 60, Beitragserhöhungen kommen meist dazu. Ehepartner sind beihilfeberechtigt, wenn ihre Einkünfte höchstens ${de(num(w.bhPartnerGrenze), 0)} € im Jahr betragen (§ 6 BBhV).</p>`;
-  if ($("bhUse")) $("bhUse").onclick = () => { state.daten.pkv = String(est).replace(".", ","); persist(); render(); toast("PKV-Beitrag " + eur(est) + " übernommen."); };
-  setSum("bh", heuteB > 0 ? "PKV im Ruhestand ca. " + eur(est) + " statt " + eur(heuteB) : "Beihilfe " + de(bhA, 0) + " % → " + de(bhR, 0) + " %");
+  const PK = pkvSchaetzung(w), nK = kinderHeute(), bhA = PK ? PK.bhA : (nK >= 2 ? num(w.bhAktivKinder) : num(w.bhAktiv)), bhR = num(w.bhRuhe);
+  const eigen = num(d.pkv) > 0, jB = Math.max(0, jahreBis(r.beginn));
+  let bh = `<div class="tiles">${tile("Beihilfe heute", de(bhA, 0) + " %", nK >= 2 ? nK + " Kinder mit Kindergeld" : "")}${tile("Beihilfe im Ruhestand", de(bhR, 0) + " %", "§ 46 Abs. 2 BBhV")}${tile("Deine PKV zahlt dann", de(100 - bhR, 0) + " %", "der Krankheitskosten")}</div>` +
+    tf("pkvHeute", "Dein PKV-Beitrag heute (€/Monat)", "Kranken- und Pflegeversicherung nur für dich, ohne Kinder/Partner", "z. B. 260");
+  if (PK) {
+    const nom = PK.ruhe * Math.pow(1 + num(w.pkvSteigerung) / 100, jB);
+    bh += `<div class="zrow"><span>Beitrag heute</span><b>${eur(PK.heute)}</b></div>
+      <div class="zrow"><span>× Restkosten ${de(100 - bhA, 0)} % → ${de(100 - bhR, 0)} %<small>die PKV muss im Ruhestand nur noch ${de(100 - bhR, 0)} % statt ${de(100 - bhA, 0)} % abdecken</small></span><b>× ${de((100 - bhR) / Math.max(1, 100 - bhA), 2)}</b></div>
+      ${PK.ohneZ < 1 ? `<div class="zrow"><span>− gesetzlicher Zuschlag ${de(w.pkvZuschlag, 0)} %<small>wird ab 60 nicht mehr erhoben (§ 149 VAG)</small></span><b>× ${de(PK.ohneZ, 3)}</b></div>` : ""}
+      <div class="zrow sum"><span>PKV im Ruhestand${eigen ? " (Schätzung)" : ""}<small>in heutigem Geld – ${eigen ? "die Rechnung nutzt deinen eigenen Wert " + eur(num(d.pkv)) : "wird automatisch von der Netto-Pension abgezogen"}</small></span><b>${eur(PK.ruhe)}</b></div>
+      <div class="zrow"><span>Mit Beitragssteigerung bis ${r.beginn.slice(0, 4)}<small><b>Mittelwert</b> ${de(w.pkvSteigerung, 1)} % pro Jahr (Annahme; laut PKV-Verband 2017–2027 im Schnitt 5,1 %) – Besoldung und Pension steigen ebenfalls</small></span><b>${eur(nom)}</b></div>
+      <div class="zrow"><span>Netto-Pension nach Steuern und PKV</span><b>${eur(r.netto)}</b></div>`;
+  } else bh += `<p class="note">Trag deinen heutigen Beitrag ein – dann rechnet die App den Beitrag im Ruhestand aus und zieht ihn automatisch von der Netto-Pension ab.</p>`;
+  bh += `<p class="note">Faustformel: Der Tarif deckt nur den Teil, den die Beihilfe nicht zahlt. Die genaue Umstellung (Tarif auf ${de(bhR, 0)} % Beihilfe) macht die PKV auf Antrag zum Ruhestand – Altersrückstellungen und Beitragsentlastungstarife senken den Beitrag oft zusätzlich, Beitragserhöhungen kommen dazu. Ehepartner sind beihilfeberechtigt (${de(num(w.bhPartner), 0)} %), wenn ihre Einkünfte höchstens ${de(num(w.bhPartnerGrenze), 0)} € im Jahr betragen (§ 6 BBhV). Den heutigen Beitrag kannst du jederzeit anpassen, auch unter Meine Daten → Brutto–Netto.</p>`;
+  $("tBh").innerHTML = bh;
+  setSum("bh", PK ? "PKV im Ruhestand ca. " + eur(eigen ? num(d.pkv) : PK.ruhe) + " statt " + eur(PK.heute) + " – schon im Netto" : "Beihilfe " + de(bhA, 0) + " % → " + de(bhR, 0) + " %");
   const TZ = tzBlock(r);
   $("tTz").innerHTML = `<div class="sl"><div class="lt"><span>Wie viele Jahre?</span><b id="tzJV">${de(TZ.tzJ, 1)} Jahre</b></div><input type="range" id="tzJSl" min="0.5" max="10" step="0.5" value="${TZ.tzJ}"><div class="ends"><span>½ Jahr</span><span>10 Jahre</span></div></div>
     <div class="sl"><div class="lt"><span>Arbeitszeit${infoBtn("tzProz")}</span><b id="tzPV">${TZ.tzP ? de(TZ.tzP, 0) + " %" : "0 % (Elternzeit)"}</b></div>${infoBox("tzProz")}<input type="range" id="tzPSl" min="0" max="90" step="5" value="${TZ.tzP}"><div class="ends"><span>0 % Elternzeit</span><span>90 %</span></div></div>
@@ -413,6 +428,8 @@ function renderTools(r) {
   setSum("inf", "mit " + de(inf, 1) + " % Inflation: " + de(base * Math.pow(1 + anp / 100, y0) / Math.pow(1 + inf / 100, y0), 0) + " € in heutigem Geld");
   if (offenUndSichtbar("szen")) renderSzen(r); else setSum("szen", (state.szen || []).length ? state.szen.length + " gespeichert" : "verschiedene Annahmen nebeneinander");
   if (sichtbar("fristen")) renderFristen(r, rR);
+  if (sichtbar("frei")) renderFrei(r);
+  if (sichtbar("antr")) renderAntr(r);
   if (sichtbar("vst")) renderVst(r);
 }
 
@@ -546,12 +563,12 @@ document.querySelectorAll("details.acc").forEach(el => {
 });
 
 // ---------- Ansicht: Einfach/Experte, Bereiche, Dunkelmodus
-const ACC = [["vgl", "Früher gehen? Vergleich nach Alter"], ["verlauf", "Verlauf als Grafik"], ["ber", "Berechnung Schritt für Schritt"], ["tl", "Zeitstrahl: Jubiläen und Stufen"],
+const ACC = [["frei", "Früher ohne Abschlag?"], ["vgl", "Früher gehen? Vergleich nach Alter"], ["verlauf", "Verlauf als Grafik"], ["ber", "Berechnung Schritt für Schritt"], ["tl", "Zeitstrahl: Jubiläen und Stufen"],
   ["hinterbl", "Hinterbliebene"], ["bh", "Beihilfe und PKV im Ruhestand"], ["tz", "Teilzeit und Elternzeit"], ["hinaus", "Länger arbeiten und Altersteilzeit"], ["hzv", "Hinzuverdienst im Ruhestand"], ["inf", "Kaufkraft (Inflation)"],
-  ["szen", "Szenarien speichern und vergleichen"], ["fristen", "Fristen und Erinnerungen"], ["vst", "Gespräch mit der Versorgungsstelle"]];
-const EINFACH = ["vgl", "verlauf", "tl", "hinterbl", "fristen"];
+  ["szen", "Szenarien speichern und vergleichen"], ["antr", "Anträge und Vorlagen"], ["fristen", "Fristen und Erinnerungen"], ["vst", "Gespräch mit der Versorgungsstelle"]];
+const EINFACH = ["frei", "vgl", "verlauf", "tl", "hinterbl", "antr", "fristen"];
 const DG_EINFACH = ["Zur Person (steht auf dem PDF)", "Familie und Kinder"];
-const F_EXPERTE = ["jubStart", "amtSeit", "gruppeVorher", "amtszulageVorher", "amtsbez", "dienststelle"];
+const F_EXPERTE = ["jubStart", "amtSeit", "gruppeVorher", "amtszulageVorher"];
 const modus = () => state.modus === "experte" ? "experte" : "einfach";
 const sichtbar = k => !(state.hidden && state.hidden[k]) && (modus() === "experte" || EINFACH.includes(k));
 const offenUndSichtbar = k => sichtbar(k) && !!(state.offen && state.offen[k]);
@@ -655,6 +672,102 @@ function ladePdf() {
   return pdfLib;
 }
 
+// ---------- Früher ohne Abschlag: alle gesetzlichen Wege
+function renderFrei(r) {
+  const d = state.daten, w = W(); if (!d.geburt) return;
+  const geb = P.D(d.geburt), rg = P.regelGrenze(geb, w), tReg = P.ruhestandNach(geb, rg.jahre, rg.monate), sg = P.sbGrenze(geb, w);
+  const gj = +d.geburt.slice(0, 4), J = 365.25 * 86400000;
+  const box = (cls, titel, txt, btn) => `<div class="fbox ${cls}"><div class="ms ${cls}" style="background:none;padding:0"><i></i><b>${titel}</b></div><p>${txt}</p>${btn || ""}</div>`;
+  const take = (iso, art) => `<button class="btn small" data-take="${art || "datum"}|${iso}">Diesen Termin übernehmen</button>`;
+  let h = "";
+  // 1. Regelaltersgrenze
+  h += box("ok", "Altersgrenze: " + dat(P.iso(tReg)), "Jahrgang " + gj + ": Ruhestand mit " + rg.jahre + (rg.monate ? " Jahren und " + rg.monate + " Monaten" : " Jahren") + " (§ 51 BBG), immer ohne Abschlag." + (gj >= 1964 ? " Für Jahrgänge ab 1964 gilt 67 ohne Übergangsregel." : " Für deinen Jahrgang gilt eine Übergangsregel."));
+  // 2. Mit 65 nach 45 Jahren (§ 52 Abs. 3 BBG + § 14 Abs. 3 BeamtVG)
+  const t65 = P.ruhestandNach(geb, num(w.frei45Alter) || 65, 0);
+  if (t65 < tReg) {
+    const x = rechne("datum", P.iso(t65)), have = x.anrJahre, need = num(w.frei45Jahre) || 45;
+    if (have >= need - 1e-9) h += box("ok", "Mit " + w.frei45Alter + " ohne Abschlag: ab " + dat(P.iso(t65)), "Du hast dann " + de(have, 1) + " von " + need + " Jahren – das reicht. Ruhestand auf Antrag (§ 52 Abs. 3 BBG), kein Abschlag (§ 14 Abs. 3 Satz 5 BeamtVG). " + de((tReg - t65) / J * 12, 0) + " Monate früher als die Altersgrenze.", take(P.iso(t65)));
+    else { const t45 = P.D(P.iso(t65 + Math.ceil((need - have) * 365.25) * 86400000)), ab = P.iso(P.D(P.iso(new Date(Date.UTC(new Date(t45).getUTCFullYear(), new Date(t45).getUTCMonth() + 1, 1)).getTime())));
+      h += box(P.D(ab) < tReg ? "soon" : "bad", "Mit " + w.frei45Alter + " nach " + need + " Jahren", "Mit " + w.frei45Alter + " hast du erst " + de(have, 1) + " Jahre. " + (P.D(ab) < tReg ? "Die " + need + " Jahre hast du ab " + dat(ab) + " – dann ohne Abschlag möglich." : "Die " + need + " Jahre erreichst du nicht vor der Altersgrenze.") + " Es zählen Dienstzeit (Teilzeit anteilig), Wehrdienst, Vordienstzeiten, Rentenpflichtbeiträge (z. B. Ausbildung), Kindererziehung bis 10 und Pflege – Überschneidungen nur einmal.", P.D(ab) < tReg ? take(ab) : ""); }
+  }
+  // 3. Schwerbehinderung
+  const tSb = P.ruhestandNach(geb, sg.jahre, sg.monate), tSb0 = P.ruhestandNach(geb, num(w.refAlterSbDu) || 65, 0);
+  h += box(d.sb === "Ja" ? "ok" : "", "Schwerbehinderung (GdB ab 50)", "Antrag ab " + dat(P.iso(tSb)) + " (§ 52 Abs. 1 BBG) mit Abschlag 0,3 % je Monat, höchstens " + de(w.abschlagMax, 1) + " %; <b>ohne Abschlag ab " + dat(P.iso(tSb0)) + "</b> (mit " + w.refAlterSbDu + "). " + (d.sb === "Ja" ? "Bei dir eingetragen." : "Gilt nur mit Schwerbehindertenausweis – unter Meine Daten einschalten."), d.sb === "Ja" && tSb0 < tReg ? take(P.iso(tSb0)) : "");
+  // 4. Dienstunfähigkeit
+  const t63 = P.ruhestandNach(geb, num(w.frei40Alter) || 63, 0), x63 = rechne("datum", P.iso(t63));
+  h += box("", "Dienstunfähigkeit", "Ohne Abschlag, wenn du bei Ruhestandsbeginn mindestens " + w.frei40Alter + " bist und " + w.frei40Jahre + " Jahre hast (§ 14 Abs. 3 Satz 6) – mit " + w.frei40Alter + " hättest du " + de(x63.anrJahre, 1) + " Jahre. Sonst Abschlag bis 10,8 %. Beruht die Dienstunfähigkeit auf einem <b>Dienstunfall</b>, gibt es nie einen Abschlag und sogar Unfallruhegehalt (§ 36). Die Versetzung erfolgt nach amtsärztlicher Untersuchung, nicht auf Wunsch.");
+  // 5. Was es nicht gibt
+  h += `<p class="note">Andere Wege ohne Abschlag gibt es für Bundesbeamte beim Zoll nicht: Eine besondere Altersgrenze (z. B. 62 bei der Bundespolizei) gilt im Zoll nicht, Altersteilzeit kann seit 2023 nicht mehr neu beginnen (§ 93 BBG). Beim Antrag ab ${w.antragsalter} kostet jedes Jahr vor der Altersgrenze ${de(w.abschlagJahr, 1)} % (höchstens ${de(w.abschlagMaxAntrag, 1)} %).</p>`;
+  $("tFrei").innerHTML = h;
+  const best = [t65 < tReg && rechne("datum", P.iso(t65)).abschlag.proz === 0 ? t65 : null, d.sb === "Ja" ? tSb0 : null].filter(Boolean).sort((a, b) => a - b)[0];
+  setSum("frei", best ? "Ohne Abschlag schon ab " + dat(P.iso(best)) + " möglich" : "Ohne Abschlag ab " + dat(P.iso(tReg)) + " – Wege geprüft");
+}
+$("tFrei").addEventListener("click", e => { const b = e.target.closest("[data-take]"); if (!b) return; const [art, iso] = b.dataset.take.split("|"); state.auswahl.art = art; state.auswahl.wunsch = iso; persist(); render(); window.scrollTo({top: 0, behavior: "smooth"}); toast("Ruhestand ab " + dat(iso) + " übernommen."); });
+$("freiBtn").onclick = () => { const el = document.querySelector('details[data-acc="frei"]'); if (state.hidden) delete state.hidden.frei; el.hidden = false; el.open = true; el.scrollIntoView({behavior: "smooth", block: "start"}); };
+
+// ---------- Anträge und Vorlagen (vorausgefüllt)
+const ANTR = [
+  ["antrag", "Antrag auf Ruhestand ab " + "63", "§ 52 Abs. 3 BBG – mit Abschlag, oder ohne Abschlag mit 65 nach 45 Jahren"],
+  ["sb", "Antrag auf Ruhestand mit Schwerbehinderung", "§ 52 Abs. 1 BBG"],
+  ["hinaus", "Antrag auf Hinausschieben des Ruhestands", "§ 53 Abs. 1 BBG – spätestens 6 Monate vorher"],
+  ["auskunft", "Antrag auf Versorgungsauskunft", "§ 49 Abs. 10 BeamtVG"],
+  ["vorab", "Antrag auf Vorabentscheidung über Vordienstzeiten", "§ 49 Abs. 2 Satz 2 BeamtVG"]];
+function renderAntr(r) {
+  $("tAntr").innerHTML = `<p class="note" style="margin-top:0">Fertige Musteranträge mit deinen Daten und dem aktuellen Rechtsstand – ausdrucken, unterschreiben, auf dem Dienstweg abgeben. Die Paragrafen und Fristen kommen aus der Werte-Datei und sind damit immer aktuell.</p>` +
+    ANTR.map(([k, t, s]) => `<button class="vrow" data-antr="${k}" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left"><span><b>${esc(t)}</b><small>${esc(s)}</small></span><b style="color:var(--navy2)">PDF</b></button>`).join("") +
+    `<p class="note">Offizielle Vordrucke: Beim Zoll gibt es sie im Intranet bzw. bei deiner Personalstelle; die Musteranträge enthalten alle nötigen Angaben und können formlos eingereicht werden. Der Ruhestand zur Altersgrenze kommt automatisch – dafür ist kein Antrag nötig. Fehlende Angaben (Personalnummer, Stellenzeichen, Anschrift) unter Meine Daten ergänzen.</p>`;
+}
+$("tAntr").addEventListener("click", async e => { const b = e.target.closest("[data-antr]"); if (!b) return; try { await ladePdf(); const {blob, name} = makeAntrag(b.dataset.antr); deliver(blob, name, name.replace(".pdf", "")); } catch (err) { console.error(err); toast("PDF konnte nicht erstellt werden – Daten vollständig?"); } });
+function makeAntrag(typ) {
+  const d = state.daten, w = W(), {jsPDF} = window.jspdf, doc = new jsPDF({unit: "pt", format: "a4"}), M = 60, W0 = 595;
+  const pdfTxt = s => String(s).replace(/−/g, "-").replace(/–/g, "-").replace(/­/g, "");
+  let y = 70;
+  const t = (s, o = {}) => { doc.setFont("helvetica", o.b ? "bold" : "normal"); doc.setFontSize(o.s || 10.5); const L = doc.splitTextToSize(pdfTxt(s), o.w || W0 - 2 * M); doc.text(L, o.x || M, y, {align: o.a || "left"}); y += (o.lh || 14.5) * L.length + (o.gap || 0); };
+  const heute = todayIso(), geb = P.D(d.geburt), rg = P.regelGrenze(geb, w), tReg = P.iso(P.ruhestandNach(geb, rg.jahre, rg.monate));
+  // Absender
+  [d.name || "____________________", d.amtsbez, d.dienststelle, d.persNr ? "Personalnummer: " + d.persNr : "Personalnummer: __________", d.stellenz ? "Stellenzeichen: " + d.stellenz : null, d.anschrift].filter(Boolean).forEach(x => t(x, {lh: 13}));
+  y += 8; t((d.ort || "__________") + ", den " + dat(heute), {a: "right", x: W0 - M}); y += 10;
+  t("An die Dienststellenleitung", {lh: 13}); t((d.dienststelle || "__________") + " – auf dem Dienstweg –", {lh: 13}); y += 18;
+  const a = aktuell();
+  let betreff = "", text = [];
+  if (typ === "antrag") {
+    const t65 = P.ruhestandNach(geb, num(w.frei45Alter) || 65, 0), x65 = P.D(tReg) > t65 ? rechne("datum", P.iso(t65)) : null, frei = x65 && x65.anrJahre >= num(w.frei45Jahre);
+    const ab = state.auswahl.art === "datum" && state.auswahl.wunsch ? state.auswahl.wunsch : frei ? P.iso(t65) : rechne("antrag").beginn;
+    betreff = "Antrag auf Versetzung in den Ruhestand nach § 52 Abs. 3 BBG";
+    text = ["Sehr geehrte Damen und Herren,", "hiermit beantrage ich, mich mit Ablauf des " + dat(P.iso(P.D(ab) - 86400000)) + " nach § 52 Abs. 3 des Bundesbeamtengesetzes in den Ruhestand zu versetzen (Ruhestand ab " + dat(ab) + "). Ich habe zu diesem Zeitpunkt das " + rechne("datum", ab).alter + ". Lebensjahr vollendet.",
+      frei && ab >= P.iso(t65) ? "Zum Ruhestandsbeginn habe ich das " + w.frei45Alter + ". Lebensjahr vollendet und mindestens " + w.frei45Jahre + " Jahre berücksichtigungsfähige Zeiten (nach meiner Berechnung " + de(x65.anrJahre, 1) + " Jahre). Ich bitte daher, das Ruhegehalt nach § 14 Abs. 3 Satz 5 BeamtVG ohne Versorgungsabschlag festzusetzen." : "Mir ist bekannt, dass sich das Ruhegehalt um einen Versorgungsabschlag nach § 14 Abs. 3 BeamtVG vermindert.",
+      "Ich bitte um Bestätigung des Eingangs und um eine Versorgungsauskunft nach § 49 Abs. 10 BeamtVG zum genannten Termin."];
+  } else if (typ === "sb") {
+    const ab = state.auswahl.art === "sb" ? a.beginn : rechne("sb").beginn;
+    betreff = "Antrag auf Versetzung in den Ruhestand nach § 52 Abs. 1 BBG (Schwerbehinderung)";
+    text = ["Sehr geehrte Damen und Herren,", "hiermit beantrage ich, mich nach § 52 Abs. 1 des Bundesbeamtengesetzes mit Beginn des " + dat(ab) + " in den Ruhestand zu versetzen. Ich bin schwerbehindert im Sinne von § 2 Abs. 2 SGB IX; eine Kopie meines Schwerbehindertenausweises liegt bei.",
+      "Mir ist bekannt, dass sich das Ruhegehalt vor Vollendung des " + w.refAlterSbDu + ". Lebensjahres um einen Versorgungsabschlag von 0,3 % je Monat, höchstens " + de(w.abschlagMax, 1) + " %, vermindert (§ 14 Abs. 3 BeamtVG).", "Ich bitte um eine Versorgungsauskunft nach § 49 Abs. 10 BeamtVG zum genannten Termin."];
+  } else if (typ === "hinaus") {
+    const bis = state.auswahl.art === "hinaus" && state.auswahl.wunsch ? state.auswahl.wunsch : P.iso(P.addYears(P.D(tReg), 1));
+    const frist = P.iso(P.addMonths(P.D(tReg), -num(w.hinausAntragMon)));
+    betreff = "Antrag auf Hinausschieben des Eintritts in den Ruhestand nach § 53 Abs. 1 BBG";
+    text = ["Sehr geehrte Damen und Herren,", "ich erreiche die gesetzliche Altersgrenze mit Ablauf des " + dat(P.iso(P.D(tReg) - 86400000)) + ". Hiermit beantrage ich nach § 53 Abs. 1 des Bundesbeamtengesetzes, den Eintritt in den Ruhestand bis zum Ablauf des " + dat(P.iso(P.D(bis) - 86400000)) + " hinauszuschieben" + " (höchstens " + w.hinausMaxJahre + " Jahre).",
+      "Begründung (dienstliches Interesse): ______________________________________________________________ ______________________________________________________________________________________________ ______________________________________________________________________________________________",
+      "Für die Zeit nach Erreichen des Höchstruhegehaltssatzes bitte ich um Zahlung des Zuschlags nach § 7a BBesG (" + de(w.hinausZuschlag, 0) + " % des Grundgehalts).", "Der Antrag wird fristgerecht spätestens sechs Monate vor Erreichen der Altersgrenze gestellt (Frist: " + dat(frist) + ")."];
+  } else if (typ === "auskunft") {
+    betreff = "Antrag auf Erteilung einer Versorgungsauskunft nach § 49 Abs. 10 BeamtVG";
+    text = ["Sehr geehrte Damen und Herren,", "hiermit beantrage ich eine Auskunft über meinen Anspruch auf Versorgungsbezüge nach § 49 Abs. 10 BeamtVG.", "Bitte legen Sie folgende Ruhestandstermine zugrunde: Altersgrenze " + dat(tReg) + (a.beginn !== tReg ? " sowie " + dat(a.beginn) : "") + ".",
+      "Bitte berücksichtigen Sie dabei insbesondere: " + [d.pz === "Ja" ? "die Polizeizulage (Vorbem. Nr. 3a BBesO)" : "", d.azOn === "Ja" ? "die Amtszulage" : "", d.bwVon ? "Wehrdienst " + dat(d.bwVon) + " – " + dat(d.bwBis) : "", d.landVon ? "Beamtenzeit beim früheren Dienstherrn " + dat(d.landVon) + " – " + dat(d.landBis) : "", (d.kids || []).some(c => c.kez === "Ja") ? "Kindererziehungszuschläge (§ 50a BeamtVG)" : "", d.renteOn === "Ja" ? "meine gesetzliche Rente (§ 55 BeamtVG)" : ""].filter(Boolean).join("; ") + ".", "Vielen Dank."];
+  } else if (typ === "vorab") {
+    betreff = "Antrag auf Vorabentscheidung über die Berücksichtigung von Zeiten als ruhegehaltfähig (§ 49 Abs. 2 Satz 2 BeamtVG)";
+    const z = [d.lehreVon ? "Berufsausbildung " + dat(d.lehreVon) + " – " + dat(d.lehreBis) + " (§ 12 BeamtVG)" : "", d.bwVon ? (d.bwArt || "Wehrdienst") + " " + dat(d.bwVon) + " – " + dat(d.bwBis) + " (§§ 8, 9 BeamtVG)" : "", d.landVon ? "Beamtenverhältnis bei einem anderen Dienstherrn " + dat(d.landVon) + " – " + dat(d.landBis) + " (§ 6 BeamtVG)" : "", d.adVon ? "Tätigkeit als Arbeitnehmer im öffentlichen Dienst " + dat(d.adVon) + " – " + dat(d.adBis) + " (§ 10 BeamtVG)" : "", num(d.hochschuleTage) > 0 ? "Hochschul-/Fachschulausbildung, " + d.hochschuleTage + " Tage (§ 12 BeamtVG)" : ""].filter(Boolean);
+    text = ["Sehr geehrte Damen und Herren,", "hiermit beantrage ich nach § 49 Abs. 2 Satz 2 BeamtVG eine Vorabentscheidung darüber, welche der folgenden Zeiten als ruhegehaltfähige Dienstzeit berücksichtigt werden:", (z.length ? z.map(x => "– " + x).join("\n") : "– ____________________________________________"), "Nachweise (Zeugnisse, Dienstzeitbescheinigung, Wehrdienstbescheinigung) liegen bei bzw. werden nachgereicht."];
+  }
+  t(betreff, {b: true, s: 11.5, gap: 10});
+  text.forEach(x => t(x, {gap: 9}));
+  y += 6; t("Mit freundlichen Grüßen"); y += 40;
+  doc.setDrawColor(120); doc.line(M, y, M + 200, y); y += 13; t(d.name || "Unterschrift", {s: 9.5});
+  if (typ === "sb") { y += 10; t("Anlage: Kopie Schwerbehindertenausweis", {s: 9.5}); }
+  doc.setFontSize(7); doc.setTextColor(130); doc.text(pdfTxt("Musterantrag aus dem Pensionsrechner " + APP_VERSION + ", Rechtsstand " + dat(state.basis && state.basis.stand || WERTE_STAND) + " – bitte vor dem Absenden prüfen."), W0 / 2, 820, {align: "center"});
+  const n = {antrag: "Antrag Ruhestand", sb: "Antrag Ruhestand Schwerbehinderung", hinaus: "Antrag Hinausschieben", auskunft: "Antrag Versorgungsauskunft", vorab: "Antrag Vorabentscheidung"}[typ];
+  return {blob: doc.output("blob"), name: n + (d.name ? " " + d.name.replace(/[\\/:*?"<>|]/g, "") : "") + ".pdf", doc};
+}
+
 // ---------- Blätter
 function openSheet(id) { $(id).classList.add("open"); document.body.style.overflow = "hidden"; }
 function closeSheet(id) { $(id).classList.remove("open"); document.body.style.overflow = ""; render(); }
@@ -672,7 +785,7 @@ const JN = ["Nein", "Ja"], STUFEN = ["1", "2", "3", "4", "5", "6", "7", "8"];
 const AZ = [["keine", "keine"], ["A9", "A 9 + Amtszulage (mD)"], ["A13", "A 13 + Amtszulage (gD)"], ["eigene", "eigener Betrag"]];
 const LAENDER = ["Baden-Württemberg", "Bayern", "Berlin", "Brandenburg", "Bremen", "Hamburg", "Hessen", "Mecklenburg-Vorpommern", "Niedersachsen", "Nordrhein-Westfalen", "Rheinland-Pfalz", "Saarland", "Sachsen", "Sachsen-Anhalt", "Schleswig-Holstein", "Thüringen"];
 const DGROUPS = [
-  ["Zur Person (steht auf dem PDF)", [["name", "Name", "steht oben auf dem PDF", "text"], ["amtsbez", "Amtsbezeichnung", "z. B. Zollobersekretär", "text"], ["dienststelle", "Dienststelle", "z. B. HZA …, Kontrolleinheit", "text"],
+  ["Zur Person (steht auf dem PDF)", [["name", "Name", "steht oben auf dem PDF", "text"], ["persNr", "Personalnummer", "steht auf der Bezügemitteilung", "text"], ["stellenz", "Stellenzeichen", "z. B. Aktenzeichen deiner Personalakte/Stelle", "text"], ["anschrift", "Anschrift", "für die Musteranträge", "text"], ["ort", "Ort", "für Ort und Datum in den Anträgen", "text"], ["amtsbez", "Amtsbezeichnung", "z. B. Zollobersekretär", "text"], ["dienststelle", "Dienststelle", "z. B. HZA …, Kontrolleinheit", "text"],
     ["sb", "Schwerbehindert (GdB ab 50)", "Antrag ab 62, Abschlag höchstens 10,8 %", JN]]],
   ["Familie und Kinder", [["#Kinder", "kinder"], ["KIDS"]]],
   ["Dienst und Besoldung", [["jubStart", "Beginn Dienstzeit fürs Jubiläum", "leer = wie oben; frühere Zeiten im öffentlichen Dienst zählen mit (DJubV)", "date"],
@@ -685,7 +798,8 @@ const DGROUPS = [
     ["#Angestellter im öffentlichen Dienst", "ad"], ["adVon", "von", "", "date"], ["adBis", "bis", "", "date"], ["adProz", "Durchschnittliche Arbeitszeit (%)", "leer = Vollzeit", "num"],
     ["#Studium und Sonstiges", "hs"], ["hochschuleTage", "Hochschul-/Fachschulzeit (Tage)", "nur vorgeschriebene Ausbildung, höchstens 855 Tage Hochschule", "num"],
     ["vorJahre", "Weitere anerkannte Zeiten (Jahre)", "z. B. laut Vorabentscheidung der Versorgungsstelle", "num"], ["vorTage", "… und Tage", "", "num"],
-    ["kindJahre", "Kindererziehung/Pflege (Jahre)", "nur für die 45-/40-Jahre-Regel beim Abschlag", "num"]]],
+    ["kindJahre", "Kindererziehung bis 10 / Pflege (Jahre)", "nur für die 45-/40-Jahre-Regel beim Abschlag, ohne Überschneidung mit Dienstzeit", "num"],
+    ["rvJahre", "Weitere Pflichtbeitragsjahre Rente", "z. B. Arbeit vor dem öffentlichen Dienst – zählt nur für die 45-Jahre-Regel (§ 14 Abs. 3)", "num"]]],
   ["Teilzeit und Beurlaubung", "TZ"],
   ["Gesetzliche Rente", "RENTE"],
   ["Zuschläge und Versorgungsausgleich", [["kez", "Kindererziehungs-/Pflegezuschlag (€/Monat)", "nur wenn du ihn aus der Versorgungsauskunft kennst – ersetzt die Schätzung aus den Kindern", "num"],
@@ -694,7 +808,9 @@ const DGROUPS = [
     ["land", "Bundesland (Wohnsitz)", "für die Kirchensteuer: 8 % in Bayern und Baden-Württemberg, sonst 9 %", LAENDER], ["kirche", "Kirchensteuerpflichtig", "", JN],
     ["splitting", "Veranlagung", "Splitting bei Verheirateten", ["Einzeln", "Zusammen (Splitting)"]], ["partnerZve", "Zu versteuerndes Einkommen Partner (€/Jahr)", "nur bei Splitting, z. B. aus dem Steuerbescheid", "num"],
     ["sonstEink", "Weitere Einkünfte (€/Jahr)", "z. B. Rente, Mieteinnahmen (zu versteuern)", "num"],
-    ["pkv", "Private Kranken- und Pflegeversicherung (€/Monat)", "Beitrag im Ruhestand (Beihilfe meist 70 %)", "num"], ["pkvAbz", "davon steuerlich absetzbar (%)", "Basisabsicherung, steht in der Bescheinigung der PKV; Standard 80 %", "num"],
+    ["pkvHeute", "PKV-Beitrag heute (€/Monat)", "Kranken- und Pflegeversicherung nur für dich – daraus schätzt die App den Beitrag im Ruhestand", "num"],
+    ["pkvZ", "Enthält den gesetzlichen Zuschlag 10 %?", "steht auf der Beitragsrechnung; entfällt ab 60", JN.slice().reverse()],
+    ["pkv", "Beitrag im Ruhestand, falls bekannt (€/Monat)", "ersetzt die Schätzung, z. B. aus einem Angebot deiner PKV", "num"], ["pkvAbz", "davon steuerlich absetzbar (%)", "Basisabsicherung, steht in der Bescheinigung der PKV; Standard 80 %", "num"],
     ["steuer", "Nur bei „Pauschal“: Steuern (%)", "Standard 15 %", "num"]]]];
 
 const STAMM = [["geburt", "Geburtsdatum", "bestimmt die Altersgrenzen", "date"], ["eintritt", "Diensteintritt beim Bund", "erster Tag als Beamter beim jetzigen Dienstherrn, auch als Anwärter", "date"],
@@ -875,6 +991,8 @@ const VGROUPS = [
   ["Dienstunfall (§§ 36, 37 BeamtVG)", [["unfallPlus", "Erhöhung Ruhegehaltssatz (%-Punkte)", "§ 36 Abs. 3"], ["unfallMin", "Mindestsatz (%)", "§ 36 Abs. 3"], ["unfallMax", "Höchstsatz (%)", "§ 36 Abs. 3"], ["unfallA4Proz", "Mindestens … % aus A 4 Endstufe", "§ 36 Abs. 3 Satz 3"], ["unfallZurFaktor", "Anteil Zurechnungszeit", "§ 36 Abs. 2 (0,5 = Hälfte)"], ["unfallQual", "Erhöhtes Unfallruhegehalt (%)", "§ 37 Abs. 1"]]],
   ["Hinzuverdienst (§ 53 BeamtVG)", [["hzvA4Faktor", "Höchstgrenze mindestens … × A 4 Endstufe", "§ 53 Abs. 2 Nr. 1"], ["hzvMindest", "Mindestbelassung (%)", "§ 53 Abs. 5"], ["geringGrenze", "Geringfügigkeitsgrenze (€/Monat)", "§ 8 Abs. 1a SGB IV, 2026"], ["hzvGeringFaktor", "… davon × (14/12)", "§ 53 Abs. 2 Nr. 3"]]],
   ["Länger arbeiten (§ 53 BBG, § 7a BBesG)", [["hinausMaxJahre", "Hinausschieben höchstens (Jahre)", "§ 53 Abs. 1 BBG"], ["hinausZuschlag", "Zuschlag aufs Grundgehalt (%)", "§ 7a Abs. 1 BBesG"], ["hinausAntragMon", "Antrag spätestens … Monate vorher", "§ 53 Abs. 1 BBG"]]],
+  ["Dienstjubiläum (DJubV, SUrlV)", [["jub25", "Zuwendung 25 Jahre (€)", "§ 2 Abs. 2 DJubV"], ["jub40", "Zuwendung 40 Jahre (€)", "§ 2 Abs. 2 DJubV"], ["jub50", "Zuwendung 50 Jahre (€)", "§ 2 Abs. 2 DJubV"], ["jubUrlaub", "Sonderurlaub am Jubiläum (Arbeitstage)", "§ 19 Abs. 1 Nr. 3 SUrlV"]]],
+  ["Private Krankenversicherung", [["pkvZuschlag", "Gesetzlicher Zuschlag bis 60 (%)", "§ 149 VAG"], ["pkvSteigerung", "Beitragssteigerung pro Jahr (%) – Mittelwert", "Annahme; PKV-Verband 2017–2027: 5,1 %"]]],
   ["Fristen (Empfehlungen) und Annahmen", [["fristAuskunftAlter", "Versorgungsauskunft ab Alter", "Empfehlung"], ["fristAntragMon", "Ruhestandsantrag … Monate vorher", "Empfehlung"], ["fristRenteMon", "Rentenantrag … Monate vorher", "Empfehlung DRV"], ["fristPkvMon", "PKV-Umstellung … Monate vorher", "Empfehlung"], ["inflation", "Inflation pro Jahr (%)", "Annahme für die Kaufkraft"]]],
   ["Vorzeitiger Ruhestand", [["abschlagJahr", "Abschlag je Jahr (%)", "§ 14 Abs. 3 Satz 1"], ["abschlagMaxAntrag", "Höchstabschlag Antrag ab 63 (%)", "§ 14 Abs. 3 Satz 2"], ["abschlagMax", "Höchstabschlag Schwerbehinderung/Dienstunfähigkeit (%)", "§ 14 Abs. 3 Satz 2"],
     ["frei45Alter", "Kein Abschlag ab Alter …", "§ 14 Abs. 3 Satz 5"], ["frei45Jahre", "… mit Jahren", ""], ["frei40Alter", "Dienstunfähigkeit kein Abschlag ab Alter …", "§ 14 Abs. 3 Satz 6"], ["frei40Jahre", "… mit Jahren", ""]]],
@@ -1024,7 +1142,7 @@ function makePdf(gespraech) {
   t(gespraech ? "Unterlage für die Versorgungsstelle" : "Versorgungsübersicht", M, 34, {s: 18, b: true, c: WHITE}); t("Schätzung des Ruhegehalts nach BeamtVG (Bund)" + (state.auswahl.max ? " - höchstmöglich (Endamt, Stufe 8)" : ""), M, 52, {s: 9, c: [205, 218, 240]});
   if (d.name) t(d.name, W0 - M, 32, {s: 13, b: true, c: WHITE, a: "right"});
   t([d.amtsbez, d.dienststelle].filter(Boolean).join("  ·  "), W0 - M, 48, {s: 8.5, c: [205, 218, 240], a: "right"});
-  t("geb. " + dat(d.geburt) + "  ·  " + r.gruppe + " Stufe " + r.stufe, W0 - M, 61, {s: 8.5, c: [175, 195, 230], a: "right"});
+  t("geb. " + dat(d.geburt) + "  ·  " + r.gruppe + " Stufe " + r.stufe + (d.persNr ? "  ·  Pers.-Nr. " + d.persNr : "") + (d.stellenz ? "  ·  " + d.stellenz : ""), W0 - M, 61, {s: 8.5, c: [175, 195, 230], a: "right"});
   let y = 100;
   const box = (label, val, x, wd, hl) => { doc.setFillColor(...(hl ? NAVY : [238, 242, 248])); doc.roundedRect(x, y, wd, 44, 6, 6, "F"); t(label, x + 8, y + 15, {s: 7.5, c: hl ? [205, 218, 240] : GREY}); t(val, x + 8, y + 34, {s: 14, b: true, c: hl ? WHITE : INK}); };
   const bw = (W0 - 2 * M - 30) / 4;
@@ -1080,7 +1198,7 @@ function makePdf(gespraech) {
     const sec2 = s2 => { y += 8; need(40); sec(s2); };
     const row2 = (a, b) => { need(14); row(a, b); };
     sec2("Persönliche und dienstliche Daten");
-    row2("Name", d.name || "–"); row2("Amtsbezeichnung / Dienststelle", [d.amtsbez, d.dienststelle].filter(Boolean).join(", ") || "–");
+    row2("Name", d.name || "–"); row2("Personalnummer / Stellenzeichen", [d.persNr, d.stellenz].filter(Boolean).join(" / ") || "–"); row2("Amtsbezeichnung / Dienststelle", [d.amtsbez, d.dienststelle].filter(Boolean).join(", ") || "–");
     row2("Geburtsdatum", dat(d.geburt)); row2("Laufbahn", laufbahn()); row2("Besoldungsgruppe, Stufe heute", (d.gruppe || "–") + ", Stufe " + (d.stufe || "–") + (d.stufeSeit ? " seit " + dat(d.stufeSeit) : ""));
     row2("Diensteintritt beim Bund", dat(d.eintritt)); if (d.eintrittsamt) row2("Eintrittsamt", d.eintrittsamt.replace("A", "A "));
     if (d.azOn === "Ja") row2("Amtszulage" + (d.azSeit ? " seit " + dat(d.azSeit) : ""), eur(zulBetrag("az"))); if (d.amtSeit) row2("Im jetzigen Amt seit", dat(d.amtSeit));
@@ -1116,7 +1234,7 @@ $("pdfBtn").onclick = async () => {
   try { await ladePdf(); const {blob, name} = makePdf(); deliver(blob, name, "Versorgungsübersicht"); }
   catch (e) { console.error(e); toast(aktuell().ok ? "PDF konnte nicht erstellt werden." : "Bitte zuerst Meine Daten ausfüllen."); }
 };
-window.__pension = {makePdf, ladePdf, aktuell, state: () => state};
+window.__pension = {makePdf, makeAntrag, ladePdf, aktuell, state: () => state};
 
 // ---------- Start
 applyTheme();
