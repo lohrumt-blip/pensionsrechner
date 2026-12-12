@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.11";
+const APP_VERSION = "Version 2.12";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -18,6 +18,8 @@ const todayIso = () => { const n = new Date(); return n.getFullYear() + "-" + pa
 // ---------- Zustand
 let state = {daten: {teilzeit: []}, werte: {}, tab: {geltend: {}, entwurf: {}}, basis: null, auswahl: {art: "regel", wunsch: "", duDienst: "Nein", duQual: "Nein"}, szen: [], offen: {}, update: {auto: "Ja", url: "", last: 0}, t: 0};
 try { const raw = localStorage.getItem(LS); if (raw) state = Object.assign(state, JSON.parse(raw)); } catch (e) {}
+// Eine früher geholte Werte-Datei, die älter ist als die eingebauten Werte, darf neuere Werte nicht überdecken
+if (state.basis && !(state.basis.stand >= WERTE_STAND)) state.basis = null;
 ["daten", "werte", "tab", "auswahl", "update"].forEach(k => { if (!state[k]) state[k] = {}; });
 if (!state.tab.geltend) state.tab.geltend = {}; if (!state.tab.entwurf) state.tab.entwurf = {};
 if (!Array.isArray(state.daten.teilzeit)) state.daten.teilzeit = [];
@@ -144,6 +146,12 @@ function diffJMT(aIso, bIso) {
   if (m < 0) { j--; m += 12; }
   return {j, m, t};
 }
+// Datum, ab dem 71,75 % erreicht sind (inkl. Vordienstzeiten, Teilzeit anteilig, ohne Zurechnungszeit); "" = nicht erreicht
+function hoechstAb(r) {
+  const w = W(), jMax = num(w.hoechstsatz) / num(w.steigerung), j = r.dienst.jahre - (r.dienst.zurTage || 0) / 365;
+  if (j < jMax - 1e-9) return "";
+  return P.iso(P.D(r.letzterTag) - Math.round((j - jMax) * 365) * 86400000);
+}
 // Kurze Erklärungen zu Kennzahlen und Meilensteinen
 function kText(k) {
   const w = W(), H = de(w.hoechstsatz), S = String(w.steigerung).replace(".", ","), jM = de(num(w.hoechstsatz) / num(w.steigerung), 0);
@@ -267,7 +275,7 @@ function render() {
   if (r.unfall) b += `<div class="zrow"><span>Unfallruhegehalt<small>${r.unfall.qual ? "§ 37: " + de(r.satz) + " % aus Endstufe " + r.unfall.gruppe + " = " + eur(r.unfall.db) + " ruhegehaltfähig" : "§ 36: Satz " + de(r.satzNormal) + " % + " + de(w.unfallPlus, 0) + " Punkte, mindestens " + de(w.unfallMin) + " %, höchstens " + de(w.unfallMax) + " %; Zurechnungszeit nur zur Hälfte"}</small></span><b>${de(r.satz)} %</b></div>`;
   b += `<div class="zrow"><span>Ruhegehalt ${eur(r.unfall && r.unfall.qual ? r.unfall.db : r.rgfDb)} × ${de(r.satz)} %</span><b>${eur(r.ruhegehalt)}</b></div>`;
   if (r.abschlag.grund) b += `<div class="zrow"><span>− Versorgungsabschlag ${de(r.abschlag.proz, 2)} %<small>${esc(r.abschlag.grund)}${r.abschlag.monate ? " · " + r.abschlag.monate + " Monate × 0,3 % · höchstens " + de(r.abschlag.max, 1) + " %" : ""}</small></span><b>−${eur(r.abschlag.betrag)}</b></div>`;
-  b += `<div class="zrow"><span>Mindestversorgung<small>${de(w.mindestProz, 0)} % = ${eur(r.mindest.amtsabh)} oder ${de(w.mindestA4Proz, 0)} % aus A 4 Endstufe = ${eur(r.mindest.amtsunabh)}, + ${eur(r.mindest.erh)} (§ 14 Abs. 4)${r.mindest.gilt ? "" : " · gilt erst ab 5 Jahren"}</small></span><b>${eur(r.mindest.betrag)}</b></div>`;
+  b += `<div class="zrow"><span>Mindestversorgung<small>${de(w.mindestProz, 0)} % = ${eur(r.mindest.amtsabh)} oder ${de(w.mindestA4Proz, 0)} % aus A 4 Endstufe = ${eur(r.mindest.amtsunabh)} + ${eur(r.mindest.erh)} Erhöhungsbetrag (§ 14 Abs. 4)${r.mindest.gilt ? "" : " · gilt erst ab 5 Jahren"}</small></span><b>${eur(r.mindest.betrag)}</b></div>`;
   b += `<div class="zrow sum"><span>Ruhegehalt${r.mindest.greift ? " (Mindestversorgung)" : ""}</span><b>${eur(r.bruttoOhneKinder)}</b></div>`;
   if (r.va) b += `<div class="zrow"><span>− Versorgungsausgleich<small>Kürzung nach § 57 BeamtVG (eigener Wert)</small></span><b>−${eur(r.va)}</b></div>`;
   if (r.fzKinder) b += `<div class="zrow"><span>+ Familienzuschlag Kinder<small>wird zusätzlich gezahlt (§ 50 Abs. 1 BeamtVG)</small></span><b>+${eur(r.fzKinder)}</b></div>`;
@@ -312,7 +320,7 @@ function render() {
   }
   $("dBer").innerHTML = b;
   // Zeitstrahl
-  const tl = P.zeitstrahl(datenEff(), w);
+  const tl = P.zeitstrahl(Object.assign(datenEff(), {hoechstAb: hoechstAb(r)}), w);
   if (state.auswahl.art !== "regel") tl.push({d: r.beginn, n: "Dein gewählter Ruhestand", z: ARTEN.find(a => a[0] === state.auswahl.art)[1].replace(/­/g, ""), k: "ende"});
   tl.sort((a, b2) => a.d < b2.d ? -1 : a.d > b2.d ? 1 : 0);
   $("tl").innerHTML = tl.map(x => `<div class="tl ${x.k}${x.d < heute ? " past" : ""}"><span class="d">${dat(x.d)}</span><span class="n">${esc(x.n)}${x.z ? `<small>${esc(x.z)}</small>` : ""}</span></div>`).join("");
@@ -660,8 +668,8 @@ function renderMeilen(r) {
   const st = cls => ({ok: "erreicht", soon: "kommt", bad: "Achtung"})[cls];
   // Höchstsatz
   const jMax = num(w.hoechstsatz) / num(w.steigerung);
-  if (r.satzNormal >= num(w.hoechstsatz) - 1e-9 || r.satz >= num(w.hoechstsatz) - 1e-9) {
-    const tMax = P.iso(P.D(r.letzterTag) - Math.round((r.dienst.jahre - jMax) * 365) * 86400000);
+  const tMax = hoechstAb(r);
+  if (tMax) {
     M.push(tMax <= heute ? ms("ok", "<b>Höchstsatz " + de(w.hoechstsatz) + " %</b> erreicht", "hoechst") : ms("soon", "<b>Höchstsatz</b> ab " + dat(tMax), "hoechst"));
   } else M.push(ms("bad", "<b>Höchstsatz</b> nicht erreicht: " + de(r.satz) + " %", "hoechst"));
   // Polizeizulage
@@ -1243,7 +1251,7 @@ $("restoreIn").addEventListener("change", async () => {
   const f = $("restoreIn").files[0]; if (!f) return;
   try {
     const o = JSON.parse(await f.text()); if (o.app !== "pensionsrechner" || !o.state) throw 0;
-    confirmDlg("Sicherung laden? Deine Daten und eigenen Werte werden ersetzt.", "Laden", () => { state = Object.assign(state, o.state); persist(); render(); fillWerte(); toast("Sicherung geladen."); });
+    confirmDlg("Sicherung laden? Deine Daten und eigenen Werte werden ersetzt.", "Laden", () => { state = Object.assign(state, o.state); if (state.basis && !(state.basis.stand >= WERTE_STAND)) state.basis = null; persist(); render(); fillWerte(); toast("Sicherung geladen."); });
   } catch (e) { toast("Diese Datei ist keine Pension-Sicherung."); }
   $("restoreIn").value = "";
 });
@@ -1315,7 +1323,7 @@ function makePdf(gespraech) {
     y += 13; if (reg) break;
   }
   y += 6; sec("Termine");
-  const tl = P.zeitstrahl(datenEff(), w).filter(x => x.k !== "stufe" || x.d >= todayIso());
+  const tl = P.zeitstrahl(Object.assign(datenEff(), {hoechstAb: hoechstAb(r)}), w).filter(x => x.k !== "stufe" || x.d >= todayIso());
   tl.forEach(x => { if (y > 790) return; t(dat(x.d), M, y, {s: 8.5, c: x.k === "jub" ? ACC : INK, b: x.k === "jub" || x.k === "ende"}); t(x.n + (x.z ? "  (" + x.z + ")" : ""), M + 70, y, {s: 8.5, w: W0 - 2 * M - 70}); y += 12; });
   if (r.hinweise.length && y < 780) { y += 4; r.hinweise.forEach(hh => { if (y > 800) return; t("Hinweis: " + hh, M, y, {s: 7.5, c: ACC, w: W0 - 2 * M}); y += 11; }); }
   const n = new Date();

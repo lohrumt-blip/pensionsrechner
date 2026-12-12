@@ -377,7 +377,7 @@ function rechnePension(e, wIn, art, wunschDatum) {
   const a4 = r2((grundgehalt(w, "A4", 8) + (e.fz1 && !istEntwurf(w) ? num(w.fz1) : 0)) * dyn * faktor);
   const m1 = r2(rgfDb * num(w.mindestProz) / 100);
   const m2 = r2(a4 * num(w.mindestA4Proz) / 100);
-  let mindest = r2(Math.max(m1, m2) + num(w.mindestErh));
+  let mindest = r2(Math.max(m1, m2 + num(w.mindestErh))); // Erhöhungsbetrag nur zur amtsunabhängigen Mindestversorgung (§ 14 Abs. 4 Satz 3)
   if (unfall) mindest = Math.max(mindest, r2(a4 * num(w.unfallA4Proz) / 100 + num(w.mindestErh))); // § 36 Abs. 3 Satz 3
   const mindestGilt = jahre >= num(w.mindestJahre) || art === "du" && e.duDienst;
   out.mindest = {amtsabh: m1, amtsunabh: m2, a4, erh: num(w.mindestErh), betrag: mindest, gilt: mindestGilt, greift: false};
@@ -597,7 +597,8 @@ function zeitstrahl(e, wIn) {
     const jubStart = D(e.jubStart) ?? ein;
     [[25, w.jub25], [40, w.jub40], [50, w.jub50]].forEach(([j, b]) => list.push({t: addYears(jubStart, j), n: j + "-jähriges Dienstjubiläum", z: "Jubiläumszuwendung " + fmt(num(b)) + " € (§ 2 DJubV) und " + (num(w.jubUrlaub) === 1 ? "1 Tag" : fmt(num(w.jubUrlaub)) + " Tage") + " Sonderurlaub (§ 19 SUrlV)", k: "jub"}));
     const satzMax = num(w.hoechstsatz) / num(w.steigerung);
-    list.push({t: ein + Math.round(satzMax * 365) * DAY, n: "Höchstsatz " + String(w.hoechstsatz).replace(".", ",") + " % erreicht", z: "bei Vollzeit ohne Lücken, ohne Vordienstzeiten (" + nf1(satzMax) + " Jahre)", k: "satz"});
+    if (e.hoechstAb !== undefined) { if (e.hoechstAb) list.push({t: D(e.hoechstAb), n: "Höchstsatz " + String(w.hoechstsatz).replace(".", ",") + " % erreicht", z: nf1(satzMax) + " ruhegehaltfähige Jahre inkl. Vordienstzeiten, Teilzeit anteilig", k: "satz"}); }
+    else list.push({t: ein + Math.round(satzMax * 365) * DAY, n: "Höchstsatz " + String(w.hoechstsatz).replace(".", ",") + " % erreicht", z: "bei Vollzeit ohne Lücken, ohne Vordienstzeiten (" + nf1(satzMax) + " Jahre)", k: "satz"});
   }
   stufenPlan(num(e.stufe) || 1, D(e.stufeSeit)).forEach(s => list.push({t: s.ab, n: "Erfahrungsstufe " + s.stufe, z: e.gruppe ? e.gruppe + ": " + fmt(grundgehalt(w, e.gruppe, s.stufe)) + " €" : "", k: "stufe"}));
   (e.kinderListe || []).filter(c => D(c.geb) != null).forEach((c, i) => {

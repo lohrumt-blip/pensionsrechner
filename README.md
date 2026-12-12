@@ -36,6 +36,7 @@ Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz
 - **Version 2.9:** Vordienstzeiten (z. B. Bundeswehr) werden wieder immer voll dazugerechnet, Überschneidungen nur als Hinweis; Dienstzeit in App und PDF einzeln aufgeschlüsselt (Zeitraum, Tage, Jahre, Summe)
 - **Version 2.10:** Info-Knöpfe an Satz, Dienstjahre, Abschlag und jedem Meilenstein; neuer Meilenstein „45 Jahre bis 65“ (schaffst du / es fehlen …); Jubiläum zählt Bundeswehr und Vordienstzeiten als Summe mit
 - **Version 2.11:** Info-Knopf zur Übergangsregel der Altersgrenze (einfach erklärt, Tabelle nach Jahrgang)
+- **Version 2.12:** Fehlerprüfung: Mindestversorgung (Erhöhungsbetrag nur zur amtsunabhängigen, § 14 Abs. 4), Zeitstrahl-Höchstsatz mit Vordienstzeiten wie in den Meilensteinen, veraltete geholte Werte überdecken keine neueren eingebauten mehr, Offline-Speicher ohne Datei-Wildwuchs, Tabelle „Vergleich nach Alter“ lesbar, Testbilder aus dem Repo entfernt
 - Alle Gesetzeswerte (auch die neuen) stehen in `werte.json` und werden mit „Werte aktualisieren“ übernommen
 
 **Zulagen per Haken**: Polizeizulage, Amtszulage, maritime Zulage und eigene Zulagen sind mit aktuellen Beträgen hinterlegt und frei änderbar. Pflichtfelder sind orange, hinterlegte Werte grün markiert.
