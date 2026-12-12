@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.2";
+const APP_VERSION = "Version 2.3";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -550,7 +550,7 @@ const ACC = [["vgl", "Früher gehen? Vergleich nach Alter"], ["verlauf", "Verlau
   ["hinterbl", "Hinterbliebene"], ["bh", "Beihilfe und PKV im Ruhestand"], ["tz", "Teilzeit und Elternzeit"], ["hinaus", "Länger arbeiten und Altersteilzeit"], ["hzv", "Hinzuverdienst im Ruhestand"], ["inf", "Kaufkraft (Inflation)"],
   ["szen", "Szenarien speichern und vergleichen"], ["fristen", "Fristen und Erinnerungen"], ["vst", "Gespräch mit der Versorgungsstelle"]];
 const EINFACH = ["vgl", "verlauf", "tl", "hinterbl", "fristen"];
-const DG_EINFACH = ["Zur Person (steht auf dem PDF)", "Familie und Kinder", "Dienst und Besoldung", "Ruhegehaltfähige Zulagen"];
+const DG_EINFACH = ["Zur Person (steht auf dem PDF)", "Familie und Kinder"];
 const F_EXPERTE = ["jubStart", "amtSeit", "gruppeVorher", "amtszulageVorher", "amtsbez", "dienststelle"];
 const modus = () => state.modus === "experte" ? "experte" : "einfach";
 const sichtbar = k => !(state.hidden && state.hidden[k]) && (modus() === "experte" || EINFACH.includes(k));
@@ -623,9 +623,9 @@ function renderAlterSl(r) {
 // ---------- Einrichtungs-Assistent
 const wizSteps = () => [
   {t: "Wann bist du geboren?", s: "Daraus ergeben sich deine Altersgrenzen.", f: [["geburt", "Geburtsdatum", "", "date", true], ["name", "Dein Name", "steht oben auf dem PDF (freiwillig)", "text"]]},
-  {t: "Seit wann bist du Beamter beim Bund?", s: "Erster Tag beim jetzigen Dienstherrn, auch als Anwärter.", f: [["eintritt", "Beginn Beamtenverhältnis", "", "date", true]]},
-  {t: "Laufbahn und Besoldung", s: "Steht auf deiner Bezügemitteilung.", f: [["laufbahn", "Laufbahn", "", ["mittlerer Dienst", "gehobener Dienst"]], ["gruppe", "Besoldungsgruppe", "", "GRUPPE", true], ["stufe", "Erfahrungsstufe", "", STUFEN, true], ["stufeSeit", "In dieser Stufe seit", "für den automatischen Aufstieg", "date", true]]},
-  {t: "Bekommst du die Polizeizulage?", s: "Nach 10 Jahren zählt sie für die Pension.", f: [["pz", "Polizeizulage", "", JN], ["pzVon", "Polizeizulage seit", "nur wenn ja", "date"]]},
+  {t: "Seit wann bist du Beamter beim Bund?", s: "Erster Tag beim jetzigen Dienstherrn, auch als Anwärter.", f: [["eintritt", "Diensteintritt", "", "date", true]]},
+  {t: "Laufbahn und Besoldung", s: "Steht auf deiner Bezügemitteilung.", f: [["laufbahn", "Laufbahn", "", ["mittlerer Dienst", "gehobener Dienst"]], ["eintrittsamt", "Eintrittsamt", "Besoldungsgruppe bei der Einstellung", "GRUPPE", true], ["gruppe", "Besoldungsgruppe heute", "", "GRUPPE", true], ["stufe", "Erfahrungsstufe", "", STUFEN, true], ["stufeSeit", "In dieser Stufe seit", "für den automatischen Aufstieg", "date", true]]},
+  {t: "Welche Zulagen bekommst du?", s: "Polizeizulage zählt nach 10 Jahren für die Pension, die Amtszulage immer.", f: [["pz", "Polizeizulage", "", JN], ["pzVon", "Polizeizulage seit", "nur wenn ja", "date"], ["azOn", "Amtszulage (A 9 mD / A 13 gD)", "", JN]]},
   {t: "Familie und Steuern", s: "Für Familienzuschlag und die Netto-Rechnung.", f: [["fz1", "Verheiratet / Lebenspartnerschaft", "", JN], ["land", "Bundesland", "für die Kirchensteuer", LAENDER], ["kirche", "Kirchensteuerpflichtig", "", JN]]}];
 let wizI = 0;
 function openWiz(i) { wizI = i || 0; fillWiz(); openSheet("wizS"); }
@@ -673,13 +673,11 @@ const AZ = [["keine", "keine"], ["A9", "A 9 + Amtszulage (mD)"], ["A13", "A 13 +
 const LAENDER = ["Baden-Württemberg", "Bayern", "Berlin", "Brandenburg", "Bremen", "Hamburg", "Hessen", "Mecklenburg-Vorpommern", "Niedersachsen", "Nordrhein-Westfalen", "Rheinland-Pfalz", "Saarland", "Sachsen", "Sachsen-Anhalt", "Schleswig-Holstein", "Thüringen"];
 const DGROUPS = [
   ["Zur Person (steht auf dem PDF)", [["name", "Name", "steht oben auf dem PDF", "text"], ["amtsbez", "Amtsbezeichnung", "z. B. Zollobersekretär", "text"], ["dienststelle", "Dienststelle", "z. B. HZA …, Kontrolleinheit", "text"],
-    ["geburt", "Geburtsdatum", "bestimmt die Altersgrenzen", "date"], ["sb", "Schwerbehindert (GdB ab 50)", "Antrag ab 62, Abschlag höchstens 10,8 %", JN]]],
-  ["Familie und Kinder", [["fz1", "Verheiratet / eingetragene Lebenspartnerschaft", "Familienzuschlag Stufe 1 – zählt dauerhaft fürs Ruhegehalt", JN], ["#Kinder", "kinder"], ["KIDS"]]],
-  ["Dienst und Besoldung", [["eintritt", "Beginn Beamtenverhältnis beim Bund", "erster Tag beim jetzigen Dienstherrn, auch als Anwärter", "date"], ["jubStart", "Beginn Dienstzeit fürs Jubiläum", "leer = wie oben; frühere Zeiten im öffentlichen Dienst zählen mit (DJubV)", "date"],
-    ["laufbahn", "Laufbahn", "bestimmt die wählbaren Besoldungsgruppen und das Endamt", ["mittlerer Dienst", "gehobener Dienst"]],
-    ["gruppe", "Besoldungsgruppe", "", "GRUPPE"], ["stufe", "Erfahrungsstufe heute", "von der Bezügemitteilung", STUFEN], ["stufeSeit", "In dieser Stufe seit", "für den automatischen Stufenaufstieg (2/3/3/3/4/4/4 Jahre)", "date"],
+    ["sb", "Schwerbehindert (GdB ab 50)", "Antrag ab 62, Abschlag höchstens 10,8 %", JN]]],
+  ["Familie und Kinder", [["#Kinder", "kinder"], ["KIDS"]]],
+  ["Dienst und Besoldung", [["jubStart", "Beginn Dienstzeit fürs Jubiläum", "leer = wie oben; frühere Zeiten im öffentlichen Dienst zählen mit (DJubV)", "date"],
     ["amtSeit", "Im jetzigen Amt seit", "letzte Beförderung – Bezüge zählen erst nach 2 Jahren (§ 5 Abs. 3 BeamtVG)", "date"], ["gruppeVorher", "Besoldungsgruppe vorher", "falls Ruhestand vor Ablauf der 2 Jahre", "GRUPPE"], ["amtszulageVorher", "Amtszulage vorher", "", AZ]]],
-  ["Ruhegehaltfähige Zulagen", "ZULAGEN"],
+  ["Weitere Zulagen", "ZULAGEN"],
   ["Zeiten vor dem jetzigen Dienstherrn", [
     ["#Berufsausbildung / Lehre", "lehre"], ["lehreVon", "von", "", "date"], ["lehreBis", "bis", "", "date"], ["lehreVorg", "War sie Einstellungsvoraussetzung?", "nur dann zählt sie (§ 12 BeamtVG)", JN],
     ["#Bundeswehr", "bw"], ["bwArt", "Art", "", ["Wehrdienst / Zivildienst", "Soldat auf Zeit / Berufssoldat"]], ["bwVon", "von", "", "date"], ["bwBis", "bis", "", "date"],
@@ -699,16 +697,21 @@ const DGROUPS = [
     ["pkv", "Private Kranken- und Pflegeversicherung (€/Monat)", "Beitrag im Ruhestand (Beihilfe meist 70 %)", "num"], ["pkvAbz", "davon steuerlich absetzbar (%)", "Basisabsicherung, steht in der Bescheinigung der PKV; Standard 80 %", "num"],
     ["steuer", "Nur bei „Pauschal“: Steuern (%)", "Standard 15 %", "num"]]]];
 
+const STAMM = [["geburt", "Geburtsdatum", "bestimmt die Altersgrenzen", "date"], ["eintritt", "Diensteintritt beim Bund", "erster Tag als Beamter beim jetzigen Dienstherrn, auch als Anwärter", "date"],
+  ["laufbahn", "Laufbahn", "bestimmt Besoldungsgruppen und Endamt", ["mittlerer Dienst", "gehobener Dienst"]], ["eintrittsamt", "Eintrittsamt", "Besoldungsgruppe bei der Einstellung bzw. nach der Ausbildung", "GRUPPE"],
+  ["gruppe", "Besoldungsgruppe heute", "", "GRUPPE"], ["stufe", "Erfahrungsstufe heute", "von der Bezügemitteilung", STUFEN], ["stufeSeit", "In dieser Stufe seit", "für den automatischen Stufenaufstieg (2/3/3/3/4/4/4 Jahre)", "date"],
+  ["fz1", "Verheiratet / eingetragene Lebenspartnerschaft", "Familienzuschlag Stufe 1 – zählt fürs Ruhegehalt", JN]];
 function ctl(n, opts, v, ph) {
   if (Array.isArray(opts)) return `<select data-d="${n}">${opts.map(o => { const [val, lab] = Array.isArray(o) ? o : [o, o || "–"]; return `<option value="${esc(val)}"${String(val) === String(v == null ? "" : v) ? " selected" : ""}>${esc(lab)}</option>`; }).join("")}</select>`;
   const type = opts === "date" ? "date" : "text", im = opts === "num" ? ' inputmode="decimal"' : opts === "text" ? ' autocomplete="off"' : "";
   return `<input data-d="${n}" type="${type}"${im} value="${esc(v || "")}" placeholder="${esc(ph || "")}">`;
 }
-const REQ = ["geburt", "eintritt", "gruppe", "stufe", "stufeSeit"];
+const REQ = ["geburt", "eintritt", "eintrittsamt", "gruppe", "stufe", "stufeSeit", "fz1"];
 const DEFD = {laufbahn: "mittlerer Dienst", stModus: "Genau", land: "Nordrhein-Westfalen", splitting: "Einzeln", steuer: "15", pkvAbz: "80"};
 const TG_DEF = `<span class="tg def">Wert hinterlegt</span>`, TG_OWN = `<span class="tg own">eigener Wert</span>`, TG_REQ = `<span class="tg req">Pflichtfeld</span>`;
 function feld(n, l, info, opts, req) {
   if (opts === "GRUPPE") opts = [["", "–"]].concat(LB[laufbahn()].gr.map(g => [g, g.replace("A", "A ")])).concat(state.daten[n] && !LB[laufbahn()].gr.includes(state.daten[n]) ? [[state.daten[n], state.daten[n]]] : []);
+  if (req && Array.isArray(opts) && !opts.some(o => (Array.isArray(o) ? o[0] : o) === "")) opts = [["", "– bitte wählen –"]].concat(opts);
   const d = state.daten, has = d[n] !== undefined && d[n] !== "", def = DEFD[n];
   const tag = req ? TG_REQ : def !== undefined ? (has && String(d[n]) !== def ? TG_OWN : TG_DEF) : "";
   const cls = "set" + (opts === "text" ? " wide" : "") + (req ? " req" + (has ? "" : " leer") : "") + (def !== undefined && !(has && String(d[n]) !== def) ? " def" : "");
@@ -756,19 +759,21 @@ function renteHtml() {
   h += feld("renteAb", "Rente ab", "leer = mit deiner Altersgrenze", "date");
   return h;
 }
-function zulagenHtml() {
+function zulagenHtml(teil) {
   const d = state.daten, w = W();
   const chk = (k, on) => `<input type="checkbox" class="zchk" data-chk="${k}"${on ? " checked" : ""}>`;
   const betrag = k => { const key = ZKEY[k], has = num(d[key]) > 0, def = zulDefault(k);
     return `<div class="set${has ? "" : " def"}"><div class="lt">Betrag (€/Monat)${has ? TG_OWN : isNaN(def) ? TG_REQ : TG_DEF}<small>${isNaN(def) ? "bitte eintragen" : "hinterlegt: " + eur(def) + " – Feld leeren = hinterlegter Wert"}</small></div><input data-d="${key}" inputmode="decimal" value="${has ? esc(d[key]) : isNaN(def) ? "" : de(def)}"></div>`; };
   const azOn = d.azOn ? d.azOn === "Ja" : (d.amtszulage && d.amtszulage !== "keine");
   const z = (k, on, titel, info, inner) => `<div class="zul${on ? " on" : ""}"><label class="zh">${chk(k, on)}<span><b>${titel}</b><small>${info}</small></span></label>${on ? `<div class="zb">${inner}</div>` : ""}</div>`;
-  let h = `<p class="note" style="margin:0 0 8px">Haken setzen, was du bekommst. Die Beträge sind mit dem aktuellen Stand hinterlegt (Anlage IX BBesG, Besoldung ab 05/2026) und frei änderbar.</p>`;
-  h += z("pz", d.pz === "Ja", "Polizeizulage (Vorbem. Nr. 9)", "95 € nach 1 Jahr, " + de(w.pz2) + " € nach 2 Jahren · ruhegehaltfähig nach " + w.pzJahre + " Jahren Bezug",
+  let h = "";
+  if (teil === "stamm") { h += z("pz", d.pz === "Ja", "Polizeizulage (Vorbem. Nr. 9)", "95 € nach 1 Jahr, " + de(w.pz2) + " € nach 2 Jahren · ruhegehaltfähig nach " + w.pzJahre + " Jahren Bezug",
     betrag("pz") + feld("pzVon", "Polizeizulage seit", "Beginn der zulageberechtigenden Verwendung (Kontrolleinheit, FKS, Grenzabfertigung, Zollfahndung …)", "date", true) +
     feld("pzBis", "Polizeizulage bis", "leer = bis zum Ruhestand", "date") + feld("pzVorher", "Frühere Zeiten mit Polizeizulage (Jahre)", "z. B. 3,5 – auch andere Verwendungen oder Behörden", "num"));
   h += z("azOn", azOn, "Amtszulage", "A 9 mD " + eur(num(w.azA9)) + " · A 13 gD " + eur(num(w.azA13)) + " · immer ruhegehaltfähig (§ 42 Abs. 2 BBesG)",
-    `<div class="set"><div class="lt">Welche Amtszulage?</div>${ctl("amtszulage", AZTYP, d.amtszulage && d.amtszulage !== "keine" ? d.amtszulage : LB[laufbahn()].az)}</div>` + betrag("az"));
+    `<div class="set"><div class="lt">Welche Amtszulage?</div>${ctl("amtszulage", AZTYP, d.amtszulage && d.amtszulage !== "keine" ? d.amtszulage : LB[laufbahn()].az)}</div>` + betrag("az") + feld("azSeit", "Amtszulage seit", "Beginn (Beförderung ins Amt mit Zulage)", "date"));
+    return h; }
+  h += `<p class="note" style="margin:0 0 8px">Polizei- und Amtszulage stehen oben bei den Stammdaten. Haken setzen, was du sonst bekommst; Beträge sind hinterlegt und frei änderbar.</p>`;
   h += z("mz", d.mz === "Ja", "Zulage maritimer Bereich (Nr. 9a)", "z. B. Wasserzoll · 76 € bis 700 € · ruhegehaltfähig nach " + w.pzJahre + " Jahren",
     `<div class="set"><div class="lt">Art laut Bezügemitteilung</div>${ctl("mzArt", MZART.map(([v, l]) => [v, l + " – " + de(num(w["mz" + v]), 0) + " €"]), d.mzArt || "3")}</div>` + betrag("mz") + feld("mzJahre", "Bezogen (Jahre bis zum Ruhestand)", "", "num", true));
   [1, 2].forEach(i => { const on = d["z" + i + "on"] ? d["z" + i + "on"] === "Ja" : num(d["z" + i + "b"]) > 0;
@@ -789,7 +794,7 @@ function gruppenStatus(g, items) {
     if (items.some(x => x[0] === "KIDS")) { const k = (d.kids || []).length; return {cls: k || has("fz1") ? "done" : "", txt: (d.fz1 === "Ja" ? "verheiratet" : has("fz1") ? "nicht verheiratet" : "Familienstand") + " · " + (k ? k + (k === 1 ? " Kind" : " Kinder") + (d.kidsOn === "Nein" ? " (aus)" : "") : "keine Kinder")}; }
     return {cls: n ? "done" : "", txt: n ? n + " von " + keys.length + " ausgefüllt" : "optional, noch leer"};
   }
-  if (items === "ZULAGEN") { const on = [d.pz === "Ja" && "Polizeizulage", (d.azOn ? d.azOn === "Ja" : d.amtszulage && d.amtszulage !== "keine") && "Amtszulage", d.mz === "Ja" && "maritim", d.z1on === "Ja" && "Zulage 1", d.z2on === "Ja" && "Zulage 2"].filter(Boolean);
+  if (items === "ZULAGEN") { const on = [d.mz === "Ja" && "maritim", d.z1on === "Ja" && "Zulage 1", d.z2on === "Ja" && "Zulage 2"].filter(Boolean);
     return {cls: on.length ? "done" : "", txt: on.length ? on.join(", ") : "keine Zulage ausgewählt"}; }
   if (items === "RENTE") return {cls: d.renteOn === "Ja" ? "done" : "", txt: d.renteOn === "Ja" ? (num(d.renteBetrag) > 0 ? eur(num(d.renteBetrag)) + " Rente" : "Betrag fehlt") : "ausgeschaltet"};
   if (items === "TZ") { const n = (d.teilzeit || []).length; return {cls: n ? "done" : "", txt: n ? n + " Zeitraum" + (n > 1 ? "e" : "") : "Vollzeit, nichts eingetragen"}; }
@@ -798,10 +803,16 @@ function gruppenStatus(g, items) {
 function fillDaten() {
   const d = state.daten;
   let h = `<p class="hint"><span class="tg req">Pflichtfeld</span> muss ausgefüllt sein · <span class="tg def">Wert hinterlegt</span> ist schon mit aktuellem Wert vorbelegt · alle anderen Felder sind leer und freiwillig. Alles bleibt auf deinem Gerät. Die Daten aus der Bezügemitteilung und, wenn vorhanden, aus der Versorgungsauskunft machen die Schätzung genauer.</p>`;
+  const stOffen = STAMM.filter(x => REQ.includes(x[0]) && !(d[x[0]] !== undefined && d[x[0]] !== "")).length;
+  const stZul = [d.pz === "Ja" && !d.pzVon ? "Polizeizulage seit" : ""].filter(Boolean);
+  h += `<section class="stamm"><h3>Stammdaten <span class="tg ${stOffen + stZul.length ? "req" : "def"}">${stOffen + stZul.length ? (stOffen + stZul.length) + " offen" : "vollständig"}</span></h3><p class="note" style="margin:0 0 6px">Das braucht die Berechnung. Einmal ausfüllen – alles Weitere unten ist freiwillig.</p>`;
+  STAMM.forEach(([n, l, info, opts]) => h += feld(n, l, info, opts, REQ.includes(n)));
+  h += `<h4 class="sub">Zulagen, die für die Pension zählen</h4><p class="note" style="margin:0 0 6px">Schalter an, wenn du sie bekommst – dann erscheinen die Felder.</p>` + zulagenHtml("stamm") + `</section>`;
   if (modus() === "einfach") h += `<p class="note" style="margin:-4px 4px 10px">Modus Einfach: nur die wichtigsten Felder. Vordienstzeiten, Teilzeit, Rente und Steuern gibt es im Modus Experte (oben auf der Startseite umschalten).</p>`;
   DGROUPS.forEach(([g, items], gi) => {
     if (modus() === "einfach" && !DG_EINFACH.includes(g)) return;
     if (modus() === "einfach" && Array.isArray(items)) items = items.filter(x => !F_EXPERTE.includes(x[0]));
+    if (Array.isArray(items) && !items.length) return;
     const st = gruppenStatus(g, items);
     h += `<details class="acc dacc" data-dg="${gi}"${state.dOffen && state.dOffen[gi] ? " open" : ""}><summary><span class="at"><b>${esc(g)}</b><small class="${st.cls}">${esc(st.txt)}</small></span></summary><div class="ab">`;
     if (items === "ZULAGEN") h += zulagenHtml();
@@ -823,7 +834,7 @@ function fillDaten() {
   $("datBody").innerHTML = h;
   $("datBody").querySelectorAll("details[data-dg]").forEach(el => el.addEventListener("toggle", () => { if (!state.dOffen) state.dOffen = {}; state.dOffen[el.dataset.dg] = el.open; persist(); }));
   if ($("kidAdd")) $("kidAdd").onclick = () => { d.kids.push({geb: "", bis: "", kez: "Nein"}); persist(); fillDaten(); };
-  $("tzAdd").onclick = () => { d.teilzeit.push({von: "", bis: "", proz: "50"}); persist(); fillDaten(); };
+  if ($("tzAdd")) $("tzAdd").onclick = () => { d.teilzeit.push({von: "", bis: "", proz: "50"}); persist(); fillDaten(); };
 }
 $("datBody").addEventListener("change", e => {
   const c = e.target.closest("[data-chk]");
@@ -1071,7 +1082,8 @@ function makePdf(gespraech) {
     sec2("Persönliche und dienstliche Daten");
     row2("Name", d.name || "–"); row2("Amtsbezeichnung / Dienststelle", [d.amtsbez, d.dienststelle].filter(Boolean).join(", ") || "–");
     row2("Geburtsdatum", dat(d.geburt)); row2("Laufbahn", laufbahn()); row2("Besoldungsgruppe, Stufe heute", (d.gruppe || "–") + ", Stufe " + (d.stufe || "–") + (d.stufeSeit ? " seit " + dat(d.stufeSeit) : ""));
-    row2("Beginn Beamtenverhältnis beim Bund", dat(d.eintritt)); if (d.amtSeit) row2("Im jetzigen Amt seit", dat(d.amtSeit));
+    row2("Diensteintritt beim Bund", dat(d.eintritt)); if (d.eintrittsamt) row2("Eintrittsamt", d.eintrittsamt.replace("A", "A "));
+    if (d.azOn === "Ja") row2("Amtszulage" + (d.azSeit ? " seit " + dat(d.azSeit) : ""), eur(zulBetrag("az"))); if (d.amtSeit) row2("Im jetzigen Amt seit", dat(d.amtSeit));
     row2("Familienstand", d.fz1 === "Ja" ? "verheiratet / Lebenspartnerschaft" : "ledig / geschieden / verwitwet"); row2("Schwerbehindert", d.sb === "Ja" ? "ja" : "nein");
     (d.kids || []).forEach((c, i) => row2("Kind " + (i + 1), "geb. " + dat(c.geb) + (c.bis ? ", Kindergeld bis " + dat(c.bis) : "") + (c.kez === "Ja" ? ", Erziehung mir zugeordnet" : "")));
     sec2("Zeiten");
