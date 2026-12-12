@@ -77,7 +77,10 @@ const WERTE = {
   azA13: 398.37,          // Amtszulage A 13 (gehobener Dienst), Anlage IX, 376,24 € x 1,03 x 1,028
   amtsJahre: 2,           // § 5 Abs. 3 BeamtVG: Bezüge des letzten Amtes erst nach zwei Jahren
   hochschuleMax: 855,     // § 12 Abs. 1 BeamtVG: Hochschulzeit höchstens 855 Tage
-  witwe: 55,              // § 20 BeamtVG: Witwengeld 55 %
+  ausbildungMax: 1095,    // § 12 Abs. 1 BeamtVG: Ausbildungszeiten zusammen höchstens 1 095 Tage
+  witwe: 55,
+  rentenwert: 42.52,      // aktueller Rentenwert ab 1. 7. 2026 (§ 68 SGB VI)
+  kezEP: 0.0833,          // Entgeltpunkte je Monat Kindererziehung (§ 70 Abs. 2 SGB VI, § 50a BeamtVG)              // § 20 BeamtVG: Witwengeld 55 %
   jub25: 350, jub40: 500, jub50: 600, // § 2 Abs. 2 DJubV
   dynamik: 0,             // angenommene Besoldungserhöhung pro Jahr bis zum Ruhestand (%)
   steuer: 15,             // nur Modus „Pauschal“: Steuern in % vom Brutto
@@ -258,8 +261,21 @@ function rechnePension(e, wIn, art, wunschDatum) {
   // Ruhegehaltfähige Dienstzeit
   const dz = jahreTage(eintritt, ende);
   const tz = teilzeitAbzug(e.teilzeit, eintritt, ende);
-  const vor = (num(e.vorJahre) || 0) * 365 + (num(e.vorTage) || 0);
+  // Zeiten vor dem Beamtenverhältnis beim jetzigen Dienstherrn (§§ 6, 8–10, 12 BeamtVG)
+  const vorListe = [];
+  (e.vorZeiten || []).forEach(z => {
+    const a = D(z.von), b = D(z.bis); if (a == null || b == null || b < a) return;
+    let tage = jahreTage(a, b).tage * (z.anteil == null ? 1 : z.anteil);
+    if (z.max) tage = Math.min(tage, z.max);
+    if (z.zaehlt === false) { vorListe.push({n: z.n, tage: 0, roh: jahreTage(a, b).tage, nicht: true}); return; }
+    vorListe.push({n: z.n, tage, ausb: !!z.ausb});
+  });
   const hs = Math.min(num(e.hochschuleTage) || 0, num(w.hochschuleMax) || 855);
+  // Ausbildungszeiten nach § 12 zusammen höchstens 1 095 Tage
+  const ausbMax = num(w.ausbildungMax) || 1095;
+  const ausb = vorListe.filter(v => v.ausb).reduce((x, v) => x + v.tage, 0);
+  if (ausb + hs > ausbMax) { const k = ausbMax - hs; const f = ausb ? Math.max(0, k) / ausb : 0; vorListe.filter(v => v.ausb).forEach(v => { v.tage *= f; }); }
+  const vor = (num(e.vorJahre) || 0) * 365 + (num(e.vorTage) || 0) + vorListe.reduce((x, v) => x + v.tage, 0);
   let zur = 0;
   if (art === "du") {
     const bis60 = endOfMonth(vollendet(geb, num(w.zurechnungBis) || 60));
@@ -267,7 +283,7 @@ function rechnePension(e, wIn, art, wunschDatum) {
   }
   const tage = dz.tage - tz.abzug + vor + hs + zur;
   const jahre = r2(tage / 365);
-  out.dienst = {kalJ: dz.j, kalT: dz.t, kalTage: dz.tage, tzAbzug: r2(tz.abzug), tzRows: tz.rows, vorTage: vor, hsTage: hs, zurTage: r2(zur), jahre};
+  out.dienst = {kalJ: dz.j, kalT: dz.t, kalTage: dz.tage, tzAbzug: r2(tz.abzug), tzRows: tz.rows, vorTage: vor, vorListe, vorPausch: (num(e.vorJahre) || 0) * 365 + (num(e.vorTage) || 0), hsTage: hs, zurTage: r2(zur), jahre};
 
   // Ruhegehaltssatz § 14 Abs. 1
   const satzRoh = r2(jahre * num(w.steigerung));
@@ -315,10 +331,39 @@ function rechnePension(e, wIn, art, wunschDatum) {
   if (jahre < num(w.mindestJahre) && art !== "du") out.hinweise.push("Weniger als " + w.mindestJahre + " Jahre Dienstzeit: kein Anspruch auf Ruhegehalt (Wartezeit § 4 BeamtVG), sondern Nachversicherung in der Rentenversicherung.");
 
   // Familienzuschlag für Kinder wird zusätzlich gezahlt (§ 50 Abs. 1 BeamtVG)
-  const k = Math.max(0, num(e.kinder) || 0);
-  const fzK = r2((Math.min(k, 2) * num(w.fzKind12) + Math.max(0, k - 2) * num(w.fzKind3)) * dyn);
+  // Familienzuschlag Kinder: nur Kinder, für die bei Ruhestandsbeginn noch Kindergeld zusteht
+  let fzK = 0; out.kinder = [];
+  if (Array.isArray(e.kinderListe) && e.kinderListe.length) {
+    let rang = 0;
+    e.kinderListe.filter(c => D(c.geb) != null).sort((a, b) => D(a.geb) - D(b.geb)).forEach((c, i) => {
+      const bis = D(c.bis) ?? endOfMonth(addYears(D(c.geb), 18) - DAY);
+      const aktiv = bis >= beginn;
+      if (aktiv) { rang++; fzK += rang <= 2 ? num(w.fzKind12) : num(w.fzKind3); }
+      // Kindererziehungszuschlag § 50a: 36 Monate (vor 1992: 30) ab Folgemonat der Geburt, soweit im Beamtenverhältnis
+      let kez = 0, kezMon = 0;
+      if (c.kez) {
+        const mon = D(c.geb) > Date.UTC(1991, 11, 31) ? 36 : 30;
+        const ab = firstOfNextMonth(D(c.geb)), bStart = D(e.beamtStart) ?? eintritt;
+        for (let m = 0; m < mon; m++) { const t = addMonths(ab, m); if (t >= firstOfMonthOf(bStart) && t < beginn) kezMon++; }
+        kez = kezMon * num(w.kezEP) * num(w.rentenwert);
+      }
+      out.kinder.push({nr: i + 1, geb: c.geb, bis: iso(bis), aktiv, kezMon, kez: r2(kez)});
+    });
+    fzK = r2(fzK * dyn);
+  } else {
+    const k = Math.max(0, num(e.kinder) || 0);
+    fzK = r2((Math.min(k, 2) * num(w.fzKind12) + Math.max(0, k - 2) * num(w.fzKind3)) * dyn);
+  }
   out.fzKinder = fzK;
-  out.zuschlaege = r2(num(e.kez) || 0); // Kindererziehungs-/Pflegezuschlag, aus Versorgungsauskunft
+  let kezAuto = r2(out.kinder.reduce((x, c) => x + c.kez, 0));
+  // § 50a Abs. 6: Ruhegehalt + Zuschlag höchstens Höchstruhegehalt aus der Endstufe
+  if (kezAuto > 0) {
+    const cap = r2((rgfDb + (grundgehalt(w, gruppe, 8) - grundgehalt(w, gruppe, st.stufe)) * dyn * faktor) * num(w.hoechstsatz) / 100);
+    const frei = Math.max(0, cap - ruhegehalt);
+    if (kezAuto > frei) { out.hinweise.push("Kindererziehungszuschlag gekappt: Ruhegehalt und Zuschlag dürfen zusammen höchstens " + fmt(cap) + " € sein (§ 50a Abs. 6 BeamtVG)."); kezAuto = r2(frei); }
+  }
+  out.kezAuto = kezAuto;
+  out.zuschlaege = num(e.kez) > 0 ? r2(num(e.kez)) : kezAuto; // Versorgungsauskunft ersetzt die Schätzung
   out.brutto = r2(brutto + fzK + out.zuschlaege);
   out.bruttoOhneKinder = brutto;
   out.pkv = num(w.pkv) || 0;
@@ -380,6 +425,10 @@ function zeitstrahl(e, wIn) {
     list.push({t: ein + Math.round(satzMax * 365) * DAY, n: "Höchstsatz " + String(w.hoechstsatz).replace(".", ",") + " % erreicht", z: "bei Vollzeit ohne Lücken, ohne Vordienstzeiten (" + nf1(satzMax) + " Jahre)", k: "satz"});
   }
   stufenPlan(num(e.stufe) || 1, D(e.stufeSeit)).forEach(s => list.push({t: s.ab, n: "Erfahrungsstufe " + s.stufe, z: e.gruppe ? e.gruppe + ": " + fmt(grundgehalt(w, e.gruppe, s.stufe)) + " €" : "", k: "stufe"}));
+  (e.kinderListe || []).filter(c => D(c.geb) != null).forEach((c, i) => {
+    const bis = D(c.bis) ?? endOfMonth(addYears(D(c.geb), 18) - DAY);
+    list.push({t: bis + DAY, n: "Familienzuschlag für Kind " + (i + 1) + " endet", z: "Kindergeld bis " + iso(bis).split("-").reverse().join("."), k: "kind"});
+  });
   if (e.pz && D(e.pzVon) != null) {
     const rest = Math.max(0, num(w.pzJahre) - (num(e.pzVorher) || 0));
     list.push({t: addYears(D(e.pzVon), Math.floor(rest)) + Math.round((rest % 1) * 365) * DAY, n: "Polizeizulage wird ruhegehaltfähig", z: w.pzJahre + " Jahre zulageberechtigende Verwendung (Vorbem. Nr. 3a)", k: "pz"});

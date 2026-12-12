@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 1.2";
+const APP_VERSION = "Version 1.4";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -49,8 +49,13 @@ function daten() {
   const azOn = d.azOn ? yes(d.azOn) : (d.amtszulage && d.amtszulage !== "keine");
   return {geburt: d.geburt, eintritt: d.eintritt, jubStart: d.jubStart, gruppe: d.gruppe, stufe: num(d.stufe) || 1, stufeSeit: d.stufeSeit,
     amtszulage: azOn ? "eigene" : "keine", amtszulageBetrag: zulBetrag("az"), amtSeit: d.amtSeit, gruppeVorher: d.gruppeVorher, amtszulageVorher: d.amtszulageVorher || "keine",
-    fz1: yes(d.fz1), kinder: num(d.kinder) || 0, sb: yes(d.sb), pz: yes(d.pz), pzVon: d.pzVon, pzBis: d.pzBis, pzVorher: num(d.pzVorher) || 0, pzBetrag: d.pzBetrag,
+    fz1: yes(d.fz1), kinder: 0, kinderListe: (d.kids || []).map(c => ({geb: c.geb, bis: c.bis, kez: c.kez === "Ja"})), beamtStart: [d.eintritt, d.landVon].filter(Boolean).sort()[0], sb: yes(d.sb), pz: yes(d.pz), pzVon: d.pzVon, pzBis: d.pzBis, pzVorher: num(d.pzVorher) || 0, pzBetrag: d.pzBetrag,
     mz: yes(d.mz), mzBetrag: zulBetrag("mz"), mzJahre: d.mzJahre, zulagen: zul, vorJahre: d.vorJahre, vorTage: d.vorTage, hochschuleTage: d.hochschuleTage, kindJahre: d.kindJahre,
+    vorZeiten: [
+      {n: "Berufsausbildung" + (yes(d.lehreVorg) ? " (für die Laufbahn vorgeschrieben, § 12)" : " – zählt nicht"), von: d.lehreVon, bis: d.lehreBis, zaehlt: yes(d.lehreVorg), ausb: true},
+      {n: d.bwArt === "Soldat auf Zeit / Berufssoldat" ? "Bundeswehr, Soldat auf Zeit/Berufssoldat (§ 8)" : "Bundeswehr, Wehr-/Zivildienst (§ 9)", von: d.bwVon, bis: d.bwBis},
+      {n: "Beamter bei anderem Dienstherrn (§ 6)", von: d.landVon, bis: d.landBis, anteil: num(d.landProz) > 0 ? Math.min(100, num(d.landProz)) / 100 : 1},
+      {n: "Arbeitnehmer im öffentlichen Dienst (§ 10)", von: d.adVon, bis: d.adBis, anteil: num(d.adProz) > 0 ? Math.min(100, num(d.adProz)) / 100 : 1}],
     kez: d.kez, teilzeit: d.teilzeit, stModus: d.stModus || "Genau", land: d.land || "Nordrhein-Westfalen", kirche: yes(d.kirche), splitting: d.splitting === "Zusammen (Splitting)",
     partnerZve: d.partnerZve, sonstEink: d.sonstEink, pkv: d.pkv, pkvAbz: d.pkvAbz, duDienst: state.auswahl.duDienst === "Ja", heute: todayIso()};
 }
@@ -178,7 +183,8 @@ function render() {
   const dz = r.dienst;
   let z = `<div class="zrow"><span>Beamtenverhältnis ${dat(d.eintritt)} bis ${dat(r.letzterTag)}</span><b>${dz.kalJ} J. ${dz.kalT} T.</b></div>`;
   dz.tzRows.forEach(t => z += `<div class="zrow"><span>− Teilzeit/Beurlaubung ${dat(t.von)}–${dat(t.bis)} (${de(t.proz, 0)} %)</span><b>−${de(t.abzug, 0)} T.</b></div>`);
-  if (dz.vorTage) z += `<div class="zrow"><span>+ Vordienstzeiten (Wehrdienst, Arbeitnehmer öD …)</span><b>+${de(dz.vorTage, 0)} T.</b></div>`;
+  dz.vorListe.forEach(v => z += `<div class="zrow"><span>${v.nicht ? "" : "+ "}${esc(v.n)}</span><b>${v.nicht ? "0 T." : "+" + de(v.tage, 0) + " T."}</b></div>`);
+  if (dz.vorPausch) z += `<div class="zrow"><span>+ Weitere anerkannte Zeiten</span><b>+${de(dz.vorPausch, 0)} T.</b></div>`;
   if (dz.hsTage) z += `<div class="zrow"><span>+ Hochschulzeit (höchstens ${w.hochschuleMax} Tage)</span><b>+${de(dz.hsTage, 0)} T.</b></div>`;
   if (dz.zurTage) z += `<div class="zrow"><span>+ Zurechnungszeit (⅔ bis 60, § 13 BeamtVG)</span><b>+${de(dz.zurTage, 0)} T.</b></div>`;
   z += `<div class="zrow sum"><span>Ruhegehaltfähige Dienstjahre</span><b>${de(dz.jahre)}</b></div>`;
@@ -190,7 +196,8 @@ function render() {
   b += `<div class="zrow"><span>Mindestversorgung<small>${de(w.mindestProz, 0)} % = ${eur(r.mindest.amtsabh)} oder ${de(w.mindestA4Proz, 0)} % aus A 4 Endstufe = ${eur(r.mindest.amtsunabh)}, + ${eur(r.mindest.erh)} (§ 14 Abs. 4)${r.mindest.gilt ? "" : " · gilt erst ab 5 Jahren"}</small></span><b>${eur(r.mindest.betrag)}</b></div>`;
   b += `<div class="zrow sum"><span>Ruhegehalt${r.mindest.greift ? " (Mindestversorgung)" : ""}</span><b>${eur(r.bruttoOhneKinder)}</b></div>`;
   if (r.fzKinder) b += `<div class="zrow"><span>+ Familienzuschlag Kinder<small>wird zusätzlich gezahlt (§ 50 Abs. 1 BeamtVG)</small></span><b>+${eur(r.fzKinder)}</b></div>`;
-  if (r.zuschlaege) b += `<div class="zrow"><span>+ Kindererziehungs-/Pflegezuschläge<small>§§ 50a–50e BeamtVG, aus deiner Versorgungsauskunft</small></span><b>+${eur(r.zuschlaege)}</b></div>`;
+  if (r.zuschlaege) b += `<div class="zrow"><span>+ Kindererziehungszuschlag<small>${num(state.daten.kez) > 0 ? "aus deiner Versorgungsauskunft" : "§ 50a BeamtVG, " + r.kinder.filter(c => c.kezMon).map(c => "Kind " + c.nr + ": " + c.kezMon + " Mon.").join(", ") + " × " + de(num(w.kezEP), 4) + " × " + de(num(w.rentenwert)) + " €"}</small></span><b>+${eur(r.zuschlaege)}</b></div>`;
+  if (r.kinder && r.kinder.length) b += `<div class="zrow"><span>Familienzuschlag Kinder beim Ruhestand<small>${r.kinder.map(c => "Kind " + c.nr + (c.aktiv ? " ja" : " nein (Kindergeld bis " + dat(c.bis) + ")")).join(" · ")}</small></span><b>${eur(r.fzKinder)}</b></div>`;
   b += `<div class="zrow sum"><span>Brutto</span><b>${eur(r.brutto)}</b></div>`;
   const st = r.st;
   if (st.modus === "Pauschal") b += `<div class="zrow"><span>− Steuern (pauschal ${de(w.steuer, 1)} %)</span><b>−${eur(r.steuer)}</b></div>`;
@@ -255,14 +262,20 @@ const LAENDER = ["Baden-Württemberg", "Bayern", "Berlin", "Brandenburg", "Breme
 const DGROUPS = [
   ["Zur Person (steht auf dem PDF)", [["name", "Name", "steht oben auf dem PDF", "text"], ["amtsbez", "Amtsbezeichnung", "z. B. Zollobersekretär", "text"], ["dienststelle", "Dienststelle", "z. B. HZA …, Kontrolleinheit", "text"],
     ["geburt", "Geburtsdatum", "bestimmt die Altersgrenzen", "date"], ["sb", "Schwerbehindert (GdB ab 50)", "Antrag ab 62, Abschlag höchstens 10,8 %", JN],
-    ["fz1", "Familienzuschlag Stufe 1", "verheiratet / eingetragene Partnerschaft – ruhegehaltfähig", JN], ["kinder", "Kinder mit Familienzuschlag", "Anzahl, wird zusätzlich zum Ruhegehalt gezahlt", "num"]]],
-  ["Dienst und Besoldung", [["eintritt", "Beginn Beamtenverhältnis", "erster Tag, auch als Anwärter (Beamter auf Widerruf)", "date"], ["jubStart", "Beginn Dienstzeit fürs Jubiläum", "leer = wie oben; frühere Zeiten im öffentlichen Dienst zählen mit (DJubV)", "date"],
+    ["fz1", "Verheiratet / eingetragene Lebenspartnerschaft", "Familienzuschlag Stufe 1 – zählt dauerhaft fürs Ruhegehalt", JN], ["#Kinder", "kinder"], ["KIDS"]]],
+  ["Dienst und Besoldung", [["eintritt", "Beginn Beamtenverhältnis beim Bund", "erster Tag beim jetzigen Dienstherrn, auch als Anwärter", "date"], ["jubStart", "Beginn Dienstzeit fürs Jubiläum", "leer = wie oben; frühere Zeiten im öffentlichen Dienst zählen mit (DJubV)", "date"],
     ["gruppe", "Besoldungsgruppe", "", [""].concat(P.GRUPPEN)], ["stufe", "Erfahrungsstufe heute", "von der Bezügemitteilung", STUFEN], ["stufeSeit", "In dieser Stufe seit", "für den automatischen Stufenaufstieg (2/3/3/3/4/4/4 Jahre)", "date"],
     ["amtSeit", "Im jetzigen Amt seit", "letzte Beförderung – Bezüge zählen erst nach 2 Jahren (§ 5 Abs. 3 BeamtVG)", "date"], ["gruppeVorher", "Besoldungsgruppe vorher", "falls Ruhestand vor Ablauf der 2 Jahre", [""].concat(P.GRUPPEN)], ["amtszulageVorher", "Amtszulage vorher", "", AZ]]],
   ["Ruhegehaltfähige Zulagen", "ZULAGEN"],
-  ["Weitere Zeiten", [["vorJahre", "Vordienstzeiten (Jahre)", "Wehr-/Zivildienst, Arbeitnehmer im öffentlichen Dienst (§§ 8–10 BeamtVG) – laut Vorabentscheidung", "num"], ["vorTage", "Vordienstzeiten (Tage)", "", "num"],
-    ["hochschuleTage", "Hochschulzeit (Tage)", "höchstens 855 Tage (§ 12 BeamtVG)", "num"], ["kindJahre", "Kindererziehung/Pflege (Jahre)", "nur für die 45-/40-Jahre-Regel beim Abschlag", "num"]]],
-  ["Zuschläge", [["kez", "Kindererziehungs-/Pflegezuschlag (€)", "aus der Versorgungsauskunft (§§ 50a ff. BeamtVG)", "num"]]],
+  ["Zeiten vor dem jetzigen Dienstherrn", [
+    ["#Berufsausbildung / Lehre", "lehre"], ["lehreVon", "von", "", "date"], ["lehreBis", "bis", "", "date"], ["lehreVorg", "War sie Einstellungsvoraussetzung?", "nur dann zählt sie (§ 12 BeamtVG)", JN],
+    ["#Bundeswehr", "bw"], ["bwArt", "Art", "", ["Wehrdienst / Zivildienst", "Soldat auf Zeit / Berufssoldat"]], ["bwVon", "von", "", "date"], ["bwBis", "bis", "", "date"],
+    ["#Beamter bei Land, Kommune oder anderem Dienstherrn", "land"], ["landVon", "von", "", "date"], ["landBis", "bis", "", "date"], ["landProz", "Durchschnittliche Arbeitszeit (%)", "leer = Vollzeit", "num"],
+    ["#Angestellter im öffentlichen Dienst", "ad"], ["adVon", "von", "", "date"], ["adBis", "bis", "", "date"], ["adProz", "Durchschnittliche Arbeitszeit (%)", "leer = Vollzeit", "num"],
+    ["#Studium und Sonstiges", "hs"], ["hochschuleTage", "Hochschul-/Fachschulzeit (Tage)", "nur vorgeschriebene Ausbildung, höchstens 855 Tage Hochschule", "num"],
+    ["vorJahre", "Weitere anerkannte Zeiten (Jahre)", "z. B. laut Vorabentscheidung der Versorgungsstelle", "num"], ["vorTage", "… und Tage", "", "num"],
+    ["kindJahre", "Kindererziehung/Pflege (Jahre)", "nur für die 45-/40-Jahre-Regel beim Abschlag", "num"]]],
+  ["Zuschläge", [["kez", "Kindererziehungs-/Pflegezuschlag (€/Monat)", "nur wenn du ihn aus der Versorgungsauskunft kennst – ersetzt die Schätzung aus den Kindern", "num"]]],
   ["Brutto–Netto (Steuern und Versicherung)", [["stModus", "Steuer rechnen", "Genau = Einkommensteuer nach Tarif mit Versorgungsfreibetrag, Soli, Kirchensteuer", ["Genau", "Pauschal"]],
     ["land", "Bundesland (Wohnsitz)", "für die Kirchensteuer: 8 % in Bayern und Baden-Württemberg, sonst 9 %", LAENDER], ["kirche", "Kirchensteuerpflichtig", "", JN],
     ["splitting", "Veranlagung", "Splitting bei Verheirateten", ["Einzeln", "Zusammen (Splitting)"]], ["partnerZve", "Zu versteuerndes Einkommen Partner (€/Jahr)", "nur bei Splitting, z. B. aus dem Steuerbescheid", "num"],
@@ -282,7 +295,28 @@ function feld(n, l, info, opts, req) {
   const d = state.daten, has = d[n] !== undefined && d[n] !== "", def = DEFD[n];
   const tag = req ? TG_REQ : def !== undefined ? (has && String(d[n]) !== def ? TG_OWN : TG_DEF) : "";
   const cls = "set" + (opts === "text" ? " wide" : "") + (req ? " req" + (has ? "" : " leer") : "") + (def !== undefined && !(has && String(d[n]) !== def) ? " def" : "");
-  return `<div class="${cls}"><div class="lt">${esc(l)}${tag}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts, has ? d[n] : (def || ""), "")}</div>`;
+  return `<div class="${cls}"><div class="lt">${esc(l)}${tag}${infoBtn(n)}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts, has ? d[n] : (def || ""), "")}</div>${infoBox(n)}`;
+}
+const INFO = {
+  kinder: "Familienzuschlag fürs Kind gibt es nur, solange Kindergeld zusteht (meist bis 18, in Ausbildung oder Studium bis 25). Ältere Kinder trotzdem eintragen: Hast du sie als Beamter erzogen, gibt es den Kindererziehungszuschlag (§ 50a BeamtVG) – bis 36 Monate je Kind (vor 1992 geboren: 30), rund 127 € im Monat. Nur für den Elternteil, dem die Erziehung zugeordnet ist, und nur bis zum Höchstsatz.",
+  eintritt: "Erster Tag als Beamter beim jetzigen Dienstherrn (Bund/Zoll), auch als Anwärter. Frühere Beamtenzeit bei einem Land oder einer Kommune trägst du unten unter „Zeiten vor dem jetzigen Dienstherrn“ ein.",
+  lehre: "Zählt nur, wenn die Ausbildung für deine Laufbahn vorgeschrieben war (Einstellungsvoraussetzung, § 12 BeamtVG) – beim Zoll meist nicht. Kann-Regel, zusammen mit Studium höchstens 1 095 Tage. Sonst bringt sie dir Rentenpunkte bei der Rentenversicherung.",
+  bw: "Wehrpflicht oder Zivildienst zählen immer voll (§ 9). Soldat auf Zeit und Berufssoldat zählen ebenfalls voll (§ 8). Wurdest du für die Bundeswehrzeit in der Rentenversicherung nachversichert, kann die Rente daraus das Ruhegehalt kürzen (§ 55 BeamtVG) – das rechnet die App nicht.",
+  land: "Zeiten als Beamter bei jedem öffentlichen Dienstherrn zählen voll (§ 6), Teilzeit anteilig. Bei Versetzung zahlt das Land dem Bund einen Ausgleich (Versorgungslastenteilungs-Staatsvertrag) – für dich ändert sich nichts. Wurdest du beim Land entlassen und neu eingestellt, kann es eine Nachversicherung oder Altersgeld gegeben haben: dann bitte prüfen lassen.",
+  ad: "Zählt in der Regel (Soll-Regel, § 10), wenn die Tätigkeit hauptberuflich war, ohne selbst verschuldete Unterbrechung zur Verbeamtung geführt hat und typisch für Beamte oder für die Laufbahn förderlich war. Eine Rente aus dieser Zeit wird angerechnet (§ 55).",
+  hs: "Studium zählt nur, wenn es vorgeschrieben war (§ 12): Hochschule höchstens 855 Tage, Fachschule höchstens 1 095 Tage, alles zusammen höchstens 1 095 Tage. Das Studium an der Hochschule des Bundes als Anwärter ist schon Beamtenzeit. Verbindlich ist eine Vorabentscheidung der Versorgungsstelle (auf Antrag)."
+};
+const infoBtn = k => INFO[k] ? `<button class="ib" data-info="${k}" aria-label="Erklärung">i</button>` : "";
+const infoBox = k => INFO[k] ? `<p class="info" id="info-${k}" hidden>${esc(INFO[k])}</p>` : "";
+function kidsHtml() {
+  const d = state.daten; if (!Array.isArray(d.kids)) d.kids = [];
+  let h = d.kids.length ? `<div class="kid lbl"><span>Geburtsdatum</span><span>Kindergeld bis</span><span>Erziehung mir zugeordnet</span><span></span></div>` : `<p class="note" style="margin:0 0 6px">Noch keine Kinder eingetragen.</p>`;
+  d.kids.forEach((c, i) => {
+    const defBis = c.geb ? (() => { const [y, m, dd] = c.geb.split("-").map(Number); const t = new Date(Date.UTC(y + 18, m - 1, dd - 1)); return new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).toISOString().slice(0, 10); })() : "";
+    h += `<div class="kid"><input type="date" data-kid="${i}|geb" value="${esc(c.geb || "")}" class="${c.geb ? "" : "leer"}"><input type="date" data-kid="${i}|bis" value="${esc(c.bis || defBis)}" title="leer = bis 18"><select data-kid="${i}|kez"><option${c.kez !== "Ja" ? " selected" : ""}>Nein</option><option${c.kez === "Ja" ? " selected" : ""}>Ja</option></select><button data-kiddel="${i}" aria-label="Kind löschen">✕</button></div>`;
+  });
+  h += `<button class="btn small" id="kidAdd">+ Kind</button><p class="note">„Kindergeld bis“ ist mit dem 18. Geburtstag vorbelegt – bei Ausbildung oder Studium auf bis zu 25 Jahre ändern.</p>`;
+  return h;
 }
 function zulagenHtml() {
   const d = state.daten, w = W();
@@ -314,8 +348,12 @@ function fillDaten() {
   DGROUPS.forEach(([g, items]) => {
     h += `<div class="sec"><h3>${esc(g)}</h3>`;
     if (items === "ZULAGEN") h += zulagenHtml();
-    else items.forEach(([n, l, info, opts]) => h += feld(n, l, info, opts, REQ.includes(n)));
-    if (g === "Weitere Zeiten") {
+    else items.forEach(([n, l, info, opts]) => {
+      if (n === "KIDS") { h += kidsHtml(); return; }
+      if (n[0] === "#") { h += `<h4 class="sub">${esc(n.slice(1))}${infoBtn(l)}</h4>${infoBox(l)}`; return; }
+      h += feld(n, l, info, opts, REQ.includes(n));
+    });
+    if (g === "Zeiten vor dem jetzigen Dienstherrn") {
       h += `<h3 style="margin-top:12px">Teilzeit und Beurlaubung ohne Bezüge</h3><p class="note" style="margin:0 0 8px">Zählt nur anteilig (§ 6 BeamtVG). Beurlaubung ohne Bezüge = 0 %.</p>`;
       h += `<div class="tz lbl"><span>von</span><span>bis</span><span>%</span><span></span></div>`;
       d.teilzeit.forEach((t, i) => h += `<div class="tz"><input type="date" data-tz="${i}|von" value="${esc(t.von || "")}"><input type="date" data-tz="${i}|bis" value="${esc(t.bis || "")}"><input inputmode="decimal" data-tz="${i}|proz" value="${esc(t.proz || "")}" placeholder="50"><button data-tzdel="${i}" aria-label="Zeile löschen">✕</button></div>`);
@@ -324,6 +362,7 @@ function fillDaten() {
     h += `</div>`;
   });
   $("datBody").innerHTML = h;
+  $("kidAdd").onclick = () => { d.kids.push({geb: "", bis: "", kez: "Nein"}); persist(); fillDaten(); };
   $("tzAdd").onclick = () => { d.teilzeit.push({von: "", bis: "", proz: "50"}); persist(); fillDaten(); };
 }
 $("datBody").addEventListener("change", e => {
@@ -339,10 +378,14 @@ $("datBody").addEventListener("change", e => {
     if (zk || DEFD[n] !== undefined || REQ.includes(n) || n === "amtszulage" || n === "mzArt") { const sc = $("datBody").scrollTop; fillDaten(); $("datBody").scrollTop = sc; }
     return;
   }
+  const kd = e.target.closest("[data-kid]");
+  if (kd) { const [k, f] = kd.dataset.kid.split("|"); state.daten.kids[+k][f] = kd.value.trim(); persist(); render(); if (f === "geb") { const sc = $("datBody").scrollTop; fillDaten(); $("datBody").scrollTop = sc; } return; }
   const t = e.target.closest("[data-tz]");
   if (t) { const [k, f] = t.dataset.tz.split("|"); state.daten.teilzeit[+k][f] = t.value.trim(); persist(); render(); }
 });
-$("datBody").addEventListener("click", e => { const b = e.target.closest("[data-tzdel]"); if (b) { state.daten.teilzeit.splice(+b.dataset.tzdel, 1); persist(); fillDaten(); } });
+$("datBody").addEventListener("click", e => {
+  const kdel = e.target.closest("[data-kiddel]"); if (kdel) { state.daten.kids.splice(+kdel.dataset.kiddel, 1); persist(); fillDaten(); render(); return; }
+  const ib = e.target.closest("[data-info]"); if (ib) { e.preventDefault(); const p = $("info-" + ib.dataset.info); if (p) p.hidden = !p.hidden; return; } const b = e.target.closest("[data-tzdel]"); if (b) { state.daten.teilzeit.splice(+b.dataset.tzdel, 1); persist(); fillDaten(); } });
 const openDaten = () => { fillDaten(); openSheet("datS"); };
 $("datBtn").onclick = openDaten; $("datBtnTop").onclick = openDaten; $("startBtn").onclick = openDaten;
 
@@ -353,7 +396,7 @@ const VGROUPS = [
   ["Ruhegehalt (§§ 5, 14 BeamtVG)", [["faktor", "Faktor ruhegehaltfähige Dienstbezüge", "§ 5 Abs. 1 Satz 2"], ["steigerung", "Steigerung je Dienstjahr (%)", "§ 14 Abs. 1"], ["hoechstsatz", "Höchstsatz (%)", "§ 14 Abs. 1"],
     ["mindestProz", "Mindestversorgung amtsabhängig (%)", "§ 14 Abs. 4 Satz 1"], ["mindestA4Proz", "Mindestversorgung aus A 4 Endstufe (%)", "§ 14 Abs. 4 Satz 2"], ["mindestErh", "Erhöhungsbetrag Mindestversorgung (€)", "§ 14 Abs. 4 Satz 3"],
     ["mindestJahre", "Wartezeit (Jahre)", "§ 4 Abs. 1"], ["amtsJahre", "Mindestzeit im letzten Amt (Jahre)", "§ 5 Abs. 3"], ["hochschuleMax", "Hochschulzeit höchstens (Tage)", "§ 12 Abs. 1"],
-    ["zurechnungBis", "Zurechnungszeit bis Alter", "§ 13 Abs. 1 (zu zwei Dritteln)"], ["witwe", "Witwengeld (%)", "§ 20"]]],
+    ["zurechnungBis", "Zurechnungszeit bis Alter", "§ 13 Abs. 1 (zu zwei Dritteln)"], ["witwe", "Witwengeld (%)", "§ 20"], ["rentenwert", "Aktueller Rentenwert (€)", "ab 1. 7. 2026, für den Kindererziehungszuschlag"], ["kezEP", "Entgeltpunkte je Erziehungsmonat", "§ 70 Abs. 2 SGB VI"]]],
   ["Vorzeitiger Ruhestand", [["abschlagJahr", "Abschlag je Jahr (%)", "§ 14 Abs. 3 Satz 1"], ["abschlagMaxAntrag", "Höchstabschlag Antrag ab 63 (%)", "§ 14 Abs. 3 Satz 2"], ["abschlagMax", "Höchstabschlag Schwerbehinderung/Dienstunfähigkeit (%)", "§ 14 Abs. 3 Satz 2"],
     ["frei45Alter", "Kein Abschlag ab Alter …", "§ 14 Abs. 3 Satz 5"], ["frei45Jahre", "… mit Jahren", ""], ["frei40Alter", "Dienstunfähigkeit kein Abschlag ab Alter …", "§ 14 Abs. 3 Satz 6"], ["frei40Jahre", "… mit Jahren", ""]]],
   ["Altersgrenzen (BBG)", [["regelalter", "Regelaltersgrenze", "§ 51 Abs. 1; Jahrgänge bis 1963 automatisch gestaffelt"], ["besondereAlter", "Besondere Altersgrenze", "0 = keine (Zoll); z. B. 62 bei Bundespolizei"], ["antragsalter", "Antragsaltersgrenze", "§ 52 Abs. 3"], ["sbAlter", "Antrag mit Schwerbehinderung", "§ 52 Abs. 1"], ["refAlterSbDu", "Abschlagsfrei ab (Schwerbeh./Dienstunf.)", "§ 14 Abs. 3 Satz 1 Nr. 1 und 3"]]],
@@ -506,7 +549,7 @@ function makePdf() {
   y += 6; sec("Ruhegehaltfähige Dienstzeit");
   row("Beamtenverhältnis " + dat(d.eintritt) + " bis " + dat(r.letzterTag), r.dienst.kalJ + " J. " + r.dienst.kalT + " T.");
   r.dienst.tzRows.forEach(x => row("Teilzeit/Beurlaubung " + dat(x.von) + " - " + dat(x.bis) + " (" + de(x.proz, 0) + " %)", "-" + de(x.abzug, 0) + " T."));
-  if (r.dienst.vorTage) row("Vordienstzeiten", "+" + de(r.dienst.vorTage, 0) + " T."); if (r.dienst.hsTage) row("Hochschulzeit", "+" + de(r.dienst.hsTage, 0) + " T."); if (r.dienst.zurTage) row("Zurechnungszeit (2/3 bis 60)", "+" + de(r.dienst.zurTage, 0) + " T.");
+  r.dienst.vorListe.forEach(v => row(v.n, v.nicht ? "0 T." : "+" + de(v.tage, 0) + " T.")); if (r.dienst.vorPausch) row("Weitere anerkannte Zeiten", "+" + de(r.dienst.vorPausch, 0) + " T."); if (r.dienst.hsTage) row("Hochschulzeit", "+" + de(r.dienst.hsTage, 0) + " T."); if (r.dienst.zurTage) row("Zurechnungszeit (2/3 bis 60)", "+" + de(r.dienst.zurTage, 0) + " T.");
   row("Ruhegehaltfähige Dienstjahre", de(r.dienst.jahre), {b: true});
   y += 6; sec("Berechnung");
   row("Ruhegehaltssatz " + de(r.dienst.jahre) + " x " + String(w.steigerung).replace(".", ",") + " % (höchstens " + de(w.hoechstsatz) + " %)", de(r.satz) + " %");
