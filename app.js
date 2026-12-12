@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.13";
+const APP_VERSION = "Version 2.14";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -364,7 +364,7 @@ $("vgl").addEventListener("click", e => {
 });
 
 // ---------- Werkzeuge in den aufklappbaren Bereichen
-const tf = (n, l, info, ph, opts) => `<div class="set"><div class="lt">${esc(l)}${infoBtn(n)}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts || "num", state.daten[n], ph, state.daten[n] !== undefined && state.daten[n] !== "")}</div>${infoBox(n)}`;
+const tf = (n, l, info, ph, opts) => (Array.isArray(opts) && !opts.some(o => (Array.isArray(o) ? o[0] : o) === "") && (opts = [["", "–"]].concat(opts)), `<div class="set"><div class="lt">${esc(l)}${infoBtn(n)}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts || "num", state.daten[n], ph, state.daten[n] !== undefined && state.daten[n] !== "")}</div>${infoBox(n)}`);
 const tile = (l, v, sub) => `<div><span>${esc(l)}</span><b>${v}</b>${sub ? `<span>${esc(sub)}</span>` : ""}</div>`;
 const setSum = (k, t) => { const el = $("sum-" + k); if (el) el.textContent = t; };
 function mit(patch, auswahl, fn) {
@@ -404,7 +404,7 @@ function hbBlock(r) {
   });
   if (!H.kinder.length) hb += `<p class="note">Kinder trägst du unter Meine Daten → Familie und Kinder ein, dann steht hier für jedes Kind, bis wann Waisengeld gezahlt wird.</p>`;
   hb += H.hinweise.map(x => `<p class="note warn">${esc(x)}</p>`).join("");
-  let ang = `<h4 class="sub">Angaben</h4>` + tf("todAnnahme", "Angenommener Todestag", "leer = Beginn des Ruhestands", "", "date") + tf("partnerGeb", "Geburtsdatum Ehepartner", "nur für die Kürzung bei mehr als " + w.witweDiff + " Jahren Altersunterschied", "", "date") + tf("eheSeit", "Verheiratet seit", "für Mindestehedauer und Kürzung", "", "date") + tf("kindAusEhe", "Gemeinsames Kind aus der Ehe?", "dann keine Kürzung wegen Altersunterschied", "", kae ? ["Ja", "Nein"] : ["Nein", "Ja"]);
+  let ang = `<h4 class="sub">Angaben</h4>` + tf("todAnnahme", "Angenommener Todestag", "leer = Beginn des Ruhestands", "", "date") + tf("partnerGeb", "Geburtsdatum Ehepartner", "nur für die Kürzung bei mehr als " + w.witweDiff + " Jahren Altersunterschied", "", "date") + tf("eheSeit", "Verheiratet seit", "für Mindestehedauer und Kürzung", "", "date") + tf("kindAusEhe", "Gemeinsames Kind aus der Ehe?", "dann keine Kürzung wegen Altersunterschied", "", [["", "automatisch (" + (kae ? "Ja" : "Nein") + ")"], "Ja", "Nein"]);
   ang += `<p class="note">Witwen- und Waisengeld zusammen höchstens so viel wie das Ruhegehalt (§ 25). Stirbt der Beamte vor dem Ruhestand, wird mit dem Ruhegehalt gerechnet, das er am Todestag bekommen hätte. Nach einem Dienstunfall gelten höhere Sätze (§ 39: Witwengeld 60 %, Waisengeld 30 %).</p>`;
   return {res: hb, ang, tod: todT, sum: (H.anspruch ? "Witwengeld " + eur(H.witwe) + " lebenslang" : "kein Witwengeld") + (H.kinder.some(k => k.aktiv) ? " · Waisengeld bis " + H.kinder.filter(k => k.aktiv).map(k => (k.jetzt18 ? k.bis18 : k.bis27).slice(0, 4)).join("/") : "")};
 }
@@ -976,12 +976,13 @@ const TG_DEF = `<span class="tg def">Wert hinterlegt</span>`, TG_OWN = `<span cl
 function feld(n, l, info, opts, req) {
   if (opts === "GRUPPE") opts = [["", "–"]].concat(LB[laufbahn()].gr.map(g => [g, g.replace("A", "A ")])).concat(state.daten[n] && !LB[laufbahn()].gr.includes(state.daten[n]) ? [[state.daten[n], state.daten[n]]] : []);
   if (req && Array.isArray(opts) && !opts.some(o => (Array.isArray(o) ? o[0] : o) === "")) opts = [["", "– bitte wählen –"]].concat(opts);
+  else if (Array.isArray(opts) && !opts.some(o => (Array.isArray(o) ? o[0] : o) === "")) opts = [["", ({pkvZ: "– (Standard: Ja)"})[n] || (DEFD[n] !== undefined ? "– (Standard: " + DEFD[n] + ")" : "–")]].concat(opts); // jedes Auswahlfeld lässt sich wieder leeren
   const d = state.daten, has = d[n] !== undefined && d[n] !== "", def = DEFD[n];
   const tag = req ? TG_REQ : def !== undefined ? (has && String(d[n]) !== def ? TG_OWN : TG_DEF) : "";
   const cls = "set" + (opts === "text" ? " wide" : "") + (req ? " req" + (has ? "" : " leer") : "") + (def !== undefined && !(has && String(d[n]) !== def) ? " def" : "");
   if (info && info.length > 48) { if (!INFO[n]) INFO[n] = info; else if (!INFO[n].startsWith(info)) INFO[n] = info + " " + INFO[n]; info = ""; }
   const ib2 = infoBtn(n), ibx = infoBox(n);
-  return `<div class="${cls}"><div class="lt">${esc(l)}${tag}${ib2}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts, has ? d[n] : (def || ""), "", has)}</div>${ibx}`;
+  return `<div class="${cls}"><div class="lt">${esc(l)}${tag}${ib2}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts, has ? d[n] : (Array.isArray(opts) ? "" : (def || "")), "", has)}</div>${ibx}`;
 }
 const INFO = {
   rente: "Neben der Pension wird eine gesetzliche Rente nicht einfach dazugezahlt: Pension und Rente zusammen dürfen eine Höchstgrenze nicht übersteigen (§ 55 BeamtVG). Die Grenze ist die Pension, die du hättest, wenn du ab 17 durchgehend Beamter gewesen wärst (Endstufe, höchstens 71,75 %, Abschlag wird übernommen). Was darüber liegt, wird von der Pension abgezogen – die Rente selbst bekommst du voll. Rente aus freiwilligen Beiträgen bleibt frei. Bei vollem Höchstsatz bringt die Rente unterm Strich also meist nichts zusätzlich.",
@@ -1113,7 +1114,7 @@ $("datBody").addEventListener("change", e => {
     if (zk && !isNaN(zulDefault(zk)) && Math.abs(num(v) - zulDefault(zk)) < 0.005) v = "";
     if (DEFD[n] !== undefined && v === DEFD[n]) v = "";
     state.daten[n] = v; persist(); render();
-    if (zk || DEFD[n] !== undefined || REQ.includes(n) || n === "amtszulage" || n === "mzArt" || n === "laufbahn") { const sc = $("datBody").scrollTop; fillDaten(); $("datBody").scrollTop = sc; }
+    { const sc = $("datBody").scrollTop; fillDaten(); $("datBody").scrollTop = sc; } // Zähler „x von y ausgefüllt“ und ✕ sofort aktualisieren
     return;
   }
   const ko = e.target.closest("[data-kidon]");
