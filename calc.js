@@ -94,7 +94,21 @@ const WERTE = {
   soliSatz: 5.5, soliFrei: 20350, soliMild: 11.9, // § 3, § 4 SolZG 1995, Freigrenze 2026 (Zusammenveranlagung doppelt)
   wkVers: 102, saPausch: 36, // § 9a Satz 1 Nr. 1 b, § 10c EStG
   vfbBasisJahr: 2023, vfbProz: 14.0, vfbMax: 1050, vfbZus: 315, vfbSchrittProz: 0.4, vfbSchrittMax: 30, vfbSchrittZus: 9, // § 19 Abs. 2 EStG
-  kistSatz8: 8, kistSatz9: 9
+  kistSatz8: 8, kistSatz9: 9,
+  // Hinterbliebene §§ 20, 24 BeamtVG
+  waiseHalb: 12, waiseVoll: 20, sterbegeld: 2, // § 18 BeamtVG: Sterbegeld = zweifache Monatsbezüge
+  // Beihilfe § 46 BBhV (Bemessungssätze in %)
+  bhAktiv: 50, bhAktivKinder: 70, bhRuhe: 70, bhKind: 80, bhPartner: 70, bhPartnerGrenze: 20000, // § 6 Abs. 2 BBhV Einkünftegrenze Ehepartner
+  // Unfallruhegehalt §§ 36, 37 BeamtVG
+  unfallPlus: 20, unfallMin: 66.67, unfallMax: 75, unfallA4Proz: 75, unfallZurFaktor: 0.5, unfallQual: 80,
+  // Hinzuverdienst § 53 BeamtVG
+  hzvA4Faktor: 1.5, hzvMindest: 20, geringGrenze: 603, hzvGeringFaktor: 14 / 12,
+  // Hinausschieben § 53 BBG, Zuschlag § 7a BBesG
+  hinausMaxJahre: 3, hinausZuschlag: 10, hinausAntragMon: 6,
+  // Fristen (Empfehlungen, keine gesetzlichen Fristen außer Hinausschieben)
+  fristAuskunftAlter: 55, fristAntragMon: 6, fristRenteMon: 3, fristPkvMon: 3,
+  // Annahme Kaufkraft (keine Rechtsgröße)
+  inflation: 2
 };
 
 // ---------- Datum
@@ -196,6 +210,7 @@ function rechnePension(e, wIn, art, wunschDatum) {
   if (art === "regel") beginn = tRegel;
   else if (art === "antrag") beginn = Math.min(tAntrag, tRegel);
   else if (art === "sb") beginn = Math.min(tSb, tRegel);
+  else if (art === "hinaus") { const maxT = addYears(tRegel, num(w.hinausMaxJahre) || 3); beginn = Math.min(Math.max(D(wunschDatum) ?? addYears(tRegel, 1), tRegel), maxT); }
   else beginn = D(wunschDatum) ?? tRegel;
   if (art === "datum" && beginn > tRegel) { beginn = tRegel; out.hinweise.push("Wunschtermin liegt nach der Altersgrenze – gerechnet mit der Altersgrenze."); }
   if (art === "datum" && beginn < tAntrag && !e.sb) out.hinweise.push("Vor dem " + (num(w.antragsalter) || 63) + ". Lebensjahr ist ein Ruhestand auf Antrag nur mit Schwerbehinderung möglich, sonst nur bei Dienstunfähigkeit.");
@@ -203,6 +218,8 @@ function rechnePension(e, wIn, art, wunschDatum) {
   const ende = beginn - DAY; // letzter Diensttag
   out.beginn = iso(beginn); out.letzterTag = iso(ende); out.alter = alterAm(geb, ende);
   out.art = art;
+  const unfall = art === "du" && !!e.duDienst, qual = unfall && !!e.duQual;
+  out.unfall = unfall ? {qual} : null;
 
   // Erfahrungsstufe und Amt (§ 5 Abs. 3 BeamtVG)
   const st = stufeAm(num(e.stufe) || 1, D(e.stufeSeit), ende);
@@ -283,6 +300,7 @@ function rechnePension(e, wIn, art, wunschDatum) {
   if (art === "du") {
     const bis60 = endOfMonth(vollendet(geb, num(w.zurechnungBis) || 60));
     if (bis60 >= beginn) zur = jahreTage(beginn, bis60).tage * (num(w.zurechnungAnteil) || 0);
+    if (unfall) zur *= num(w.unfallZurFaktor); // § 36 Abs. 2: nur die Hälfte der Zurechnungszeit
   }
   const tage = dz.tage - tz.abzug + vor + hs + zur;
   const jahre = r2(tage / 365);
@@ -290,10 +308,26 @@ function rechnePension(e, wIn, art, wunschDatum) {
 
   // Ruhegehaltssatz § 14 Abs. 1
   const satzRoh = r2(jahre * num(w.steigerung));
-  const satz = Math.min(satzRoh, num(w.hoechstsatz));
+  let satz = Math.min(satzRoh, num(w.hoechstsatz));
+  out.satzNormal = satz;
+  // Unfallruhegehalt § 36 Abs. 3: +20 Prozentpunkte, mindestens 66,67 %, höchstens 75 %; § 37: 80 % aus der Endstufe der übernächsten Besoldungsgruppe
+  let basisDb = rgfDb;
+  if (unfall) {
+    satz = Math.min(num(w.unfallMax), Math.max(num(w.unfallMin), r2(satz + num(w.unfallPlus))));
+    if (qual) {
+      const gi = GRUPPEN.indexOf(gruppe);
+      let g2 = GRUPPEN[Math.min(GRUPPEN.length - 1, gi + 2)];
+      const mg = e.duQualMin; // mD mindestens A 9, gD mindestens A 12 (§ 37 Abs. 1 Satz 2)
+      if (mg && GRUPPEN.indexOf(mg) > GRUPPEN.indexOf(g2)) g2 = mg;
+      basisDb = r2((grundgehalt(w, g2, 8) + (e.fz1 && !istEntwurf(w) ? num(w.fz1) : 0)) * dyn * faktor);
+      satz = num(w.unfallQual);
+      out.unfall.gruppe = g2; out.unfall.db = basisDb;
+      out.hinweise.push("Erhöhtes Unfallruhegehalt § 37 BeamtVG: " + nf1(satz) + " % aus der Endstufe " + g2 + " (Näherung: Grundgehalt und Familienzuschlag Stufe 1). Voraussetzung: besondere Lebensgefahr oder rechtswidriger Angriff und Minderung der Erwerbsfähigkeit um mindestens 50 %.");
+    }
+  }
   out.satzRoh = satzRoh; out.satz = satz;
   out.jahreFuerMax = num(w.hoechstsatz) / num(w.steigerung);
-  const ruhegehalt = r2(rgfDb * satz / 100);
+  const ruhegehalt = r2(basisDb * satz / 100);
   out.ruhegehalt = ruhegehalt;
 
   // Versorgungsabschlag § 14 Abs. 3
@@ -326,7 +360,8 @@ function rechnePension(e, wIn, art, wunschDatum) {
   const a4 = r2((grundgehalt(w, "A4", 8) + (e.fz1 && !istEntwurf(w) ? num(w.fz1) : 0)) * dyn * faktor);
   const m1 = r2(rgfDb * num(w.mindestProz) / 100);
   const m2 = r2(a4 * num(w.mindestA4Proz) / 100);
-  const mindest = r2(Math.max(m1, m2) + num(w.mindestErh));
+  let mindest = r2(Math.max(m1, m2) + num(w.mindestErh));
+  if (unfall) mindest = Math.max(mindest, r2(a4 * num(w.unfallA4Proz) / 100 + num(w.mindestErh))); // § 36 Abs. 3 Satz 3
   const mindestGilt = jahre >= num(w.mindestJahre) || art === "du" && e.duDienst;
   out.mindest = {amtsabh: m1, amtsunabh: m2, a4, erh: num(w.mindestErh), betrag: mindest, gilt: mindestGilt, greift: false};
   let brutto = nachAbschlag;
@@ -367,8 +402,11 @@ function rechnePension(e, wIn, art, wunschDatum) {
   }
   out.kezAuto = kezAuto;
   out.zuschlaege = num(e.kez) > 0 ? r2(num(e.kez)) : kezAuto; // Versorgungsauskunft ersetzt die Schätzung
-  out.brutto = r2(brutto + fzK + out.zuschlaege);
+  // Versorgungsausgleich (§ 57 BeamtVG): Kürzungsbetrag laut Familiengericht/Versorgungsstelle
+  out.va = Math.min(brutto, Math.max(0, num(e.vaKuerzung) || 0));
+  out.brutto = r2(brutto - out.va + fzK + out.zuschlaege);
   out.bruttoOhneKinder = brutto;
+  if (out.va) out.hinweise.push("Versorgungsausgleich: Ruhegehalt um " + fmt(out.va) + " € gekürzt (§ 57 BeamtVG). Der Kürzungsbetrag steigt mit jeder Versorgungsanpassung mit.");
   out.pkv = num(w.pkv) || 0;
   out.st = steuerRechnen(out.brutto, ymd(beginn)[0], e, w);
   out.steuer = out.st.monat;
@@ -401,6 +439,21 @@ function rechnePension(e, wIn, art, wunschDatum) {
       gesamt, steuer: st2.monat, netto: r2(gesamt - st2.monat - out.pkv), abRuhestand: rAb <= beginn};
   }
   out.witwe = r2(brutto * num(w.witwe) / 100);
+  // Hinterbliebene: Witwengeld § 20 (55 %), Waisengeld § 24 (12 % / 20 %) vom Ruhegehalt; Familienzuschlag Kinder läuft weiter
+  out.hinterbl = {basis: brutto, witwe: out.witwe, halb: r2(brutto * num(w.waiseHalb) / 100), voll: r2(brutto * num(w.waiseVoll) / 100), fzK};
+  // Hinzuverdienst § 53 BeamtVG: Höchstgrenzen
+  {
+    const hgDb = r2((rgfDb + (grundgehalt(w, gruppe, 8) - grundgehalt(w, gruppe, st.stufe)) * dyn * faktor));
+    const base = Math.max(hgDb, r2(a4 * num(w.hzvA4Faktor)));
+    const nr3 = (art === "du" && !unfall) || (art === "sb" || (art === "datum" && e.sb && beginn >= tSb && beginn < tAntrag));
+    const hg1 = r2(base + fzK);
+    const hg3 = r2(base * num(w.hoechstsatz) / 100 + fzK + num(w.geringGrenze) * num(w.hzvGeringFaktor));
+    out.hzv = {hgDb, base, hg1, hg3, nr3, hg: nr3 && beginn < tRegel ? hg3 : hg1, regel: iso(tRegel), vorRegel: beginn < tRegel};
+  }
+  if (art === "hinaus") {
+    out.hinaus = {monate: (ymd(beginn)[0] - ymd(tRegel)[0]) * 12 + ymd(beginn)[1] - ymd(tRegel)[1], gg: r2(grundgehalt(w, gruppe, st.stufe) * dyn)};
+    out.hinaus.zuschlag = r2(out.hinaus.gg * num(w.hinausZuschlag) / 100);
+  }
   out.ok = true;
   return out;
 }
@@ -444,6 +497,14 @@ function steuerRechnen(bruttoMonat, jahr, e, wIn) {
 const nf1 = x => (Math.round(x * 10) / 10).toFixed(1).replace(".", ",");
 
 // ---------- Zeitstrahl: Jubiläen, Stufen, Polizeizulage, Altersgrenzen
+// § 53 BeamtVG: Ruhensbetrag bei Erwerbseinkommen (Monat)
+function hinzuverdienst(r, eink, hg, w) {
+  const mind = w && !isNaN(num(w.hzvMindest)) ? num(w.hzvMindest) : 20;
+  const v = r.brutto, grenze = hg != null ? hg : r.hzv.hg;
+  const ueber = Math.max(0, v + eink - grenze);
+  const ruhen = r2(Math.min(ueber, v * (1 - mind / 100)));
+  return {grenze, ruhen, zahlbar: r2(v - ruhen), frei: r2(Math.max(0, grenze - v))};
+}
 function zeitstrahl(e, wIn) {
   const w = Object.assign({}, WERTE, wIn || {});
   const geb = D(e.geburt), ein = D(e.eintritt), list = [];
@@ -473,6 +534,6 @@ function zeitstrahl(e, wIn) {
 }
 const fmt = x => (Math.round(x * 100) / 100).toLocaleString("de-DE", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
-const API = {tarif, versorgungsfreibetrag, steuerRechnen, TAB_GELTEND, TAB_ENTWURF, GRUPPEN, WERTE, rechnePension, zeitstrahl, regelGrenze, sbGrenze, stufeAm, jahreTage, ruhestandNach, num, D, iso};
+const API = {hinzuverdienst, addYears, addMonths, tarif, versorgungsfreibetrag, steuerRechnen, TAB_GELTEND, TAB_ENTWURF, GRUPPEN, WERTE, rechnePension, zeitstrahl, regelGrenze, sbGrenze, stufeAm, jahreTage, ruhestandNach, num, D, iso};
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Pension = API;
 })(this);

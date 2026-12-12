@@ -1,11 +1,17 @@
 {
  "app": "pensionsrechner",
  "stand": "2026-12-12",
- "hinweis": "Besoldung Bund ab 1. 5. 2026 (Abschlag unter Vorbehalt: +3,0 % ab 4/2025, +2,8 % ab 5/2026). Steuertarif 2026. Anpassungs-/Alimentationsgesetz noch nicht beschlossen.",
+ "hinweis": "Neu in Version 2.0: Hinterbliebene, Beihilfe, Dienstunfall, Hinzuverdienst, Hinausschieben, Fristen. Besoldung 3,0 % (4/2025) und 2,8 % (5/2026) als Abschlag.",
  "quellen": [
   "https://www.gesetze-im-internet.de/beamtvg/",
   "https://www.gesetze-im-internet.de/bbesg/anlage_i.html",
-  "https://www.dbb.de/fileadmin/user_upload/globale_elemente/pdfs/2026/Besoldungstabellen/260526__Entwurf_Bund.pdf"
+  "https://www.dbb.de/fileadmin/user_upload/globale_elemente/pdfs/2026/Besoldungstabellen/260526__Entwurf_Bund.pdf",
+  "https://www.gesetze-im-internet.de/beamtvg/__53.html",
+  "https://www.gesetze-im-internet.de/beamtvg/__36.html",
+  "https://www.gesetze-im-internet.de/beamtvg/__37.html",
+  "https://www.gesetze-im-internet.de/bbesg/__7a.html",
+  "https://www.gesetze-im-internet.de/bbg_2009/__93.html",
+  "https://www.gesetze-im-internet.de/bbhv/__46.html"
  ],
  "werte": {
   "fz1": 181.36,
@@ -31,7 +37,7 @@
   "frei40Alter": 63,
   "frei40Jahre": 40,
   "zurechnungBis": 60,
-  "zurechnungAnteil": 0.666667,
+  "zurechnungAnteil": 0.6666666666666666,
   "pz1": 95,
   "pz2": 228,
   "mz1": 350,
@@ -92,7 +98,33 @@
   "vfbSchrittMax": 30,
   "vfbSchrittZus": 9,
   "kistSatz8": 8,
-  "kistSatz9": 9
+  "kistSatz9": 9,
+  "waiseHalb": 12,
+  "waiseVoll": 20,
+  "sterbegeld": 2,
+  "bhAktiv": 50,
+  "bhAktivKinder": 70,
+  "bhRuhe": 70,
+  "bhKind": 80,
+  "bhPartner": 70,
+  "bhPartnerGrenze": 20000,
+  "unfallPlus": 20,
+  "unfallMin": 66.67,
+  "unfallMax": 75,
+  "unfallA4Proz": 75,
+  "unfallZurFaktor": 0.5,
+  "unfallQual": 80,
+  "hzvA4Faktor": 1.5,
+  "hzvMindest": 20,
+  "geringGrenze": 603,
+  "hzvGeringFaktor": 1.1666666666666667,
+  "hinausMaxJahre": 3,
+  "hinausZuschlag": 10,
+  "hinausAntragMon": 6,
+  "fristAuskunftAlter": 55,
+  "fristAntragMon": 6,
+  "fristRenteMon": 3,
+  "fristPkvMon": 3
  },
  "tabellen": {
   "geltend": {

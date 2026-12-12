@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 1.7";
+const APP_VERSION = "Version 2.0";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -16,7 +16,7 @@ const dat = s => { if (!s) return ""; const [y, m, d] = String(s).split("-"); re
 const todayIso = () => { const n = new Date(); return n.getFullYear() + "-" + pad2(n.getMonth() + 1) + "-" + pad2(n.getDate()); };
 
 // ---------- Zustand
-let state = {daten: {teilzeit: []}, werte: {}, tab: {geltend: {}, entwurf: {}}, basis: null, auswahl: {art: "regel", wunsch: "", duDienst: "Nein"}, update: {auto: "Ja", url: "", last: 0}, t: 0};
+let state = {daten: {teilzeit: []}, werte: {}, tab: {geltend: {}, entwurf: {}}, basis: null, auswahl: {art: "regel", wunsch: "", duDienst: "Nein", duQual: "Nein"}, szen: [], offen: {}, update: {auto: "Ja", url: "", last: 0}, t: 0};
 try { const raw = localStorage.getItem(LS); if (raw) state = Object.assign(state, JSON.parse(raw)); } catch (e) {}
 ["daten", "werte", "tab", "auswahl", "update"].forEach(k => { if (!state[k]) state[k] = {}; });
 if (!state.tab.geltend) state.tab.geltend = {}; if (!state.tab.entwurf) state.tab.entwurf = {};
@@ -58,7 +58,7 @@ function daten() {
       {n: "Arbeitnehmer im öffentlichen Dienst (§ 10)", von: d.adVon, bis: d.adBis, anteil: num(d.adProz) > 0 ? Math.min(100, num(d.adProz)) / 100 : 1}],
     rente: yes(d.renteOn), renteBetrag: d.renteBetrag, renteFrei: d.renteFrei, renteAb: d.renteAb,
     kez: d.kez, teilzeit: d.teilzeit, stModus: d.stModus || "Genau", land: d.land || "Nordrhein-Westfalen", kirche: yes(d.kirche), splitting: d.splitting === "Zusammen (Splitting)",
-    partnerZve: d.partnerZve, sonstEink: d.sonstEink, pkv: d.pkv, pkvAbz: d.pkvAbz, duDienst: state.auswahl.duDienst === "Ja", heute: todayIso()};
+    partnerZve: d.partnerZve, sonstEink: d.sonstEink, pkv: d.pkv, pkvAbz: d.pkvAbz, duDienst: state.auswahl.duDienst === "Ja", duQual: state.auswahl.duQual === "Ja", duQualMin: laufbahn() === "gehobener Dienst" ? "A12" : "A9", vaKuerzung: d.vaKuerzung, heute: todayIso()};
 }
 // Hinterlegter Betrag einer Zulage (aus den Werten) und wirksamer Betrag (eigener Wert, sonst hinterlegt)
 const AZTYP = [["A9", "A 9 + Amtszulage (mittlerer Dienst)"], ["A13", "A 13 + Amtszulage (gehobener Dienst)"], ["eigene", "andere Amtszulage"]];
@@ -113,7 +113,7 @@ async function connectDb() {
 }
 
 // ---------- Hauptansicht
-const ARTEN = [["regel", "Altersgrenze", "ohne Abschlag"], ["antrag", "Antrag ab 63", "mit Abschlag"], ["sb", "Schwer­behindert", "ab 62"], ["datum", "Wunsch­termin", "Datum wählen"], ["du", "Dienst­unfähig", "Datum wählen"]];
+const ARTEN = [["regel", "Altersgrenze", "ohne Abschlag"], ["antrag", "Antrag ab 63", "mit Abschlag"], ["sb", "Schwer­behindert", "ab 62"], ["datum", "Wunsch­termin", "Datum wählen"], ["du", "Dienst­unfähig", "auch Dienstunfall"], ["hinaus", "Länger arbeiten", "bis 3 Jahre"]];
 function arbeitstage(vonIso, bisIso) {
   const a = P.D(vonIso), b = P.D(bisIso); if (a == null || b == null || b < a) return 0;
   const hol = new Set();
@@ -139,16 +139,18 @@ function render() {
   $("mSub").textContent = d.name ? d.name : "Pensionsrechner Bund";
   $("maxBox").innerHTML = `<label class="sw" style="margin:10px 0 0"><input type="checkbox" class="zchk" id="maxChk"${state.auswahl.max ? " checked" : ""}><span><b>Höchstmöglich rechnen</b><small>${laufbahn() === "gehobener Dienst" ? "A 13 + Amtszulage" : "A 9 + Amtszulage"}, Erfahrungsstufe 8 (Endstufe), Polizeizulage ruhegehaltfähig – ${esc(laufbahn())}</small></span></label>`;
   $("artCh").innerHTML = ARTEN.map(([k, l, s]) => `<button class="ch${state.auswahl.art === k ? " on" : ""}" data-art="${k}">${l}<small>${s}</small></button>`).join("");
-  const showW = state.auswahl.art === "datum" || state.auswahl.art === "du";
-  $("wunschBox").hidden = !showW; $("duBox").hidden = state.auswahl.art !== "du";
-  $("wunsch").value = state.auswahl.wunsch || ""; $("duDienst").value = state.auswahl.duDienst || "Nein";
+  const showW = ["datum", "du", "hinaus"].includes(state.auswahl.art);
+  $("wunschBox").hidden = !showW; $("duBox").hidden = state.auswahl.art !== "du"; $("duQualBox").hidden = state.auswahl.art !== "du" || state.auswahl.duDienst !== "Ja";
+  $("wunschInfo").textContent = state.auswahl.art === "hinaus" ? "Ruhestand nach der Altersgrenze, höchstens 3 Jahre später (§ 53 BBG, Antrag spätestens 6 Monate vorher)" : "Beginn des Ruhestands, meist der 1. eines Monats";
+  $("wunsch").value = state.auswahl.wunsch || ""; $("duDienst").value = state.auswahl.duDienst || "Nein"; $("duQual").value = state.auswahl.duQual || "Nein";
   $("stand").textContent = "Werte-Stand " + dat(state.basis && state.basis.stand || WERTE_STAND) + " · Tabelle: " + w.tabelle + " · " + APP_VERSION + " · Schätzung ohne Gewähr. Verbindlich ist die Versorgungsauskunft deiner Versorgungsdienststelle.";
   const r = aktuell();
   $("start").hidden = r.ok;
   if (!r.ok) {
     ["cTage", "cJ", "cM", "cT", "eBrutto", "eSatz", "eJahre", "eAbs"].forEach(id => $(id).textContent = "–");
     $("cDatum").textContent = "Es fehlt: " + r.fehler.join(", "); $("eNetto").textContent = ""; $("cChips").innerHTML = ""; $("eChips").innerHTML = "";
-    ["vgl", "dBez", "dZeit", "dBer", "tl", "hinw"].forEach(id => $(id).innerHTML = "");
+    ["vgl", "dBez", "dZeit", "dBer", "tl", "hinw", "verlauf", "tHinterbl", "tBh", "tTz", "tHinaus", "tHzv", "tInf", "tFristen", "tVst"].forEach(id => $(id).innerHTML = "");
+    renderSzen();
     return;
   }
   // Countdown
@@ -171,6 +173,9 @@ function render() {
   if (r.mindest.greift) chips.push(`<span class="warn">Mindestversorgung</span>`);
   if (r.pz) chips.push(r.pz.rgf ? `<span class="ok">Polizeizulage ruhegehaltfähig</span>` : `<span class="warn">Polizeizulage noch nicht ruhegehaltfähig</span>`);
   if (r.satz >= num(w.hoechstsatz)) chips.push(`<span class="ok">Höchstsatz</span>`);
+  if (r.unfall) chips.push(`<span class="warn">${r.unfall.qual ? "Erhöhtes Unfallruhegehalt § 37" : "Unfallruhegehalt § 36"}</span>`);
+  if (r.va) chips.push(`<span class="warn">Versorgungsausgleich −${de(r.va, 0)} €</span>`);
+  if (r.hinaus) chips.push(`<span class="ok">${r.hinaus.monate} Monate länger · Zuschlag ${de(r.hinaus.zuschlag, 0)} €</span>`);
   if (r.rente) chips.push(`<span class="warn">mit Rente: ${de(r.rente.gesamt, 0)} € brutto · ${de(r.rente.netto, 0)} € netto</span>`);
   $("eChips").innerHTML = chips.join("");
   $("hinw").innerHTML = r.hinweise.map(h => `<p class="note warn">${esc(h)}</p>`).join("");
@@ -205,10 +210,12 @@ function render() {
   $("dZeit").innerHTML = z;
   // Berechnung
   let b = `<div class="zrow"><span>Ruhegehaltssatz ${de(dz.jahre)} × ${String(w.steigerung).replace(".", ",")} %<small>höchstens ${de(w.hoechstsatz)} % (§ 14 Abs. 1 BeamtVG)</small></span><b>${de(r.satz)} %</b></div>`;
-  b += `<div class="zrow"><span>Ruhegehalt ${eur(r.rgfDb)} × ${de(r.satz)} %</span><b>${eur(r.ruhegehalt)}</b></div>`;
+  if (r.unfall) b += `<div class="zrow"><span>Unfallruhegehalt<small>${r.unfall.qual ? "§ 37: " + de(r.satz) + " % aus Endstufe " + r.unfall.gruppe + " = " + eur(r.unfall.db) + " ruhegehaltfähig" : "§ 36: Satz " + de(r.satzNormal) + " % + " + de(w.unfallPlus, 0) + " Punkte, mindestens " + de(w.unfallMin) + " %, höchstens " + de(w.unfallMax) + " %; Zurechnungszeit nur zur Hälfte"}</small></span><b>${de(r.satz)} %</b></div>`;
+  b += `<div class="zrow"><span>Ruhegehalt ${eur(r.unfall && r.unfall.qual ? r.unfall.db : r.rgfDb)} × ${de(r.satz)} %</span><b>${eur(r.ruhegehalt)}</b></div>`;
   if (r.abschlag.grund) b += `<div class="zrow"><span>− Versorgungsabschlag ${de(r.abschlag.proz, 2)} %<small>${esc(r.abschlag.grund)}${r.abschlag.monate ? " · " + r.abschlag.monate + " Monate × 0,3 % · höchstens " + de(r.abschlag.max, 1) + " %" : ""}</small></span><b>−${eur(r.abschlag.betrag)}</b></div>`;
   b += `<div class="zrow"><span>Mindestversorgung<small>${de(w.mindestProz, 0)} % = ${eur(r.mindest.amtsabh)} oder ${de(w.mindestA4Proz, 0)} % aus A 4 Endstufe = ${eur(r.mindest.amtsunabh)}, + ${eur(r.mindest.erh)} (§ 14 Abs. 4)${r.mindest.gilt ? "" : " · gilt erst ab 5 Jahren"}</small></span><b>${eur(r.mindest.betrag)}</b></div>`;
   b += `<div class="zrow sum"><span>Ruhegehalt${r.mindest.greift ? " (Mindestversorgung)" : ""}</span><b>${eur(r.bruttoOhneKinder)}</b></div>`;
+  if (r.va) b += `<div class="zrow"><span>− Versorgungsausgleich<small>Kürzung nach § 57 BeamtVG (eigener Wert)</small></span><b>−${eur(r.va)}</b></div>`;
   if (r.fzKinder) b += `<div class="zrow"><span>+ Familienzuschlag Kinder<small>wird zusätzlich gezahlt (§ 50 Abs. 1 BeamtVG)</small></span><b>+${eur(r.fzKinder)}</b></div>`;
   if (r.zuschlaege) b += `<div class="zrow"><span>+ Kindererziehungszuschlag<small>${num(state.daten.kez) > 0 ? "aus deiner Versorgungsauskunft" : "§ 50a BeamtVG, " + r.kinder.filter(c => c.kezMon).map(c => "Kind " + c.nr + ": " + c.kezMon + " Mon.").join(", ") + " × " + de(num(w.kezEP), 4) + " × " + de(num(w.rentenwert)) + " €"}</small></span><b>+${eur(r.zuschlaege)}</b></div>`;
   if (r.kinder && r.kinder.length) b += `<div class="zrow"><span>Familienzuschlag Kinder beim Ruhestand<small>${r.kinder.map(c => "Kind " + c.nr + (c.aktiv ? " ja" : " nein (Kindergeld bis " + dat(c.bis) + ")")).join(" · ")}</small></span><b>${eur(r.fzKinder)}</b></div>`;
@@ -249,28 +256,241 @@ function render() {
       <div class="zrow sum"><span>Gesamt netto</span><b>${eur(R.netto)}</b></div>
       <p class="note">${R.ruhen >= R.betrag - 0.01 ? "Die Rente wird voll angerechnet – zusammen bekommst du nicht mehr als ohne Rente." : "Unterm Strich hast du mit Rente " + eur(R.netto - r.netto) + " netto im Monat mehr."}${R.abRuhestand ? "" : " Bis zum Rentenbeginn gilt die Pension oben ohne Anrechnung."}</p>`;
   }
-  b += `<div class="zrow"><span>Witwen-/Witwergeld ${de(w.witwe, 0)} %<small>§ 20 BeamtVG, zur Info</small></span><b>${eur(r.witwe)}</b></div>`;
   $("dBer").innerHTML = b;
   // Zeitstrahl
   const tl = P.zeitstrahl(datenEff(), w);
   if (state.auswahl.art !== "regel") tl.push({d: r.beginn, n: "Dein gewählter Ruhestand", z: ARTEN.find(a => a[0] === state.auswahl.art)[1].replace(/­/g, ""), k: "ende"});
   tl.sort((a, b2) => a.d < b2.d ? -1 : a.d > b2.d ? 1 : 0);
   $("tl").innerHTML = tl.map(x => `<div class="tl ${x.k}${x.d < heute ? " past" : ""}"><span class="d">${dat(x.d)}</span><span class="n">${esc(x.n)}${x.z ? `<small>${esc(x.z)}</small>` : ""}</span></div>`).join("");
+  renderTools(r);
 }
 $("artCh").addEventListener("click", e => {
   const b = e.target.closest("[data-art]"); if (!b) return;
   state.auswahl.art = b.dataset.art;
-  if ((b.dataset.art === "datum" || b.dataset.art === "du") && !state.auswahl.wunsch) { const r = rechne("antrag"); if (r.ok) state.auswahl.wunsch = r.beginn; }
+  if ((b.dataset.art === "datum" || b.dataset.art === "du") && (!state.auswahl.wunsch || state.auswahl.wunsch > (rechne("regel").beginn || ""))) { const r = rechne("antrag"); if (r.ok) state.auswahl.wunsch = r.beginn; }
+  if (b.dataset.art === "hinaus") { const r = rechne("regel"); if (r.ok && !(state.auswahl.wunsch > r.beginn)) state.auswahl.wunsch = P.iso(P.addYears(P.D(r.beginn), 1)); }
   if (b.dataset.art === "sb" && state.daten.sb !== "Ja") toast("Unter Meine Daten „Schwerbehindert: Ja“ wählen.");
   persist(); render();
 });
 $("maxBox").addEventListener("change", e => { if (e.target.id === "maxChk") { state.auswahl.max = e.target.checked; persist(); render(); } });
 $("wunsch").addEventListener("change", () => { state.auswahl.wunsch = $("wunsch").value; persist(); render(); });
 $("duDienst").addEventListener("change", () => { state.auswahl.duDienst = $("duDienst").value; persist(); render(); });
+$("duQual").addEventListener("change", () => { state.auswahl.duQual = $("duQual").value; persist(); render(); });
 $("vgl").addEventListener("click", e => {
   const b = e.target.closest("[data-vgl]"); if (!b) return;
   if (b.dataset.vgl === "regel") state.auswahl.art = "regel"; else { state.auswahl.art = "datum"; state.auswahl.wunsch = b.dataset.vgl; }
   persist(); render(); window.scrollTo({top: 0, behavior: "smooth"});
+});
+
+// ---------- Werkzeuge in den aufklappbaren Bereichen
+const tf = (n, l, info, ph, opts) => `<div class="set"><div class="lt">${esc(l)}${infoBtn(n)}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts || "num", state.daten[n], ph)}</div>${infoBox(n)}`;
+const tile = (l, v, sub) => `<div><span>${esc(l)}</span><b>${v}</b>${sub ? `<span>${esc(sub)}</span>` : ""}</div>`;
+const setSum = (k, t) => { const el = $("sum-" + k); if (el) el.textContent = t; };
+function mit(patch, auswahl, fn) {
+  const od = state.daten, oa = state.auswahl;
+  state.daten = Object.assign({}, od, patch || {}); state.auswahl = Object.assign({}, oa, auswahl || {});
+  try { return fn(); } finally { state.daten = od; state.auswahl = oa; }
+}
+const jahreBis = iso => Math.max(0, (P.D(iso) - P.D(todayIso())) / (365.25 * 86400000));
+function kinderHeute() { const d = state.daten, h = todayIso(); if (d.kidsOn === "Nein") return 0; return (d.kids || []).filter(c => c.on !== "Nein" && c.geb && c.geb <= h && (c.bis || P.iso(P.addYears(P.D(c.geb), 18))) >= h).length; }
+
+function renderTools(r) {
+  const w = W(), d = state.daten, heute = todayIso();
+  renderVerlauf(r);
+  // Hinterbliebene
+  const H = r.hinterbl;
+  $("tHinterbl").innerHTML = `<div class="tiles">${tile("Witwen-/Witwergeld " + de(w.witwe, 0) + " %", eur(H.witwe), H.fzK ? "+ Familienzuschlag Kinder " + eur(H.fzK) : "")}${tile("Halbwaisengeld " + de(w.waiseHalb, 0) + " %", eur(H.halb), "je Kind")}${tile("Vollwaisengeld " + de(w.waiseVoll, 0) + " %", eur(H.voll), "je Kind")}${tile("Sterbegeld", eur(r.brutto * num(w.sterbegeld)), de(w.sterbegeld, 0) + " Monatsbezüge, einmalig")}</div>
+    <p class="note">Gerechnet vom Ruhegehalt ${eur(H.basis)} (§§ 18, 20, 24 BeamtVG). Witwen- und Waisengeld zusammen höchstens so viel wie das Ruhegehalt (§ 25). Kein Witwengeld, wenn die Ehe weniger als ein Jahr bestand oder erst nach dem Ruhestand und nach der Altersgrenze geschlossen wurde (§ 19). Waisengeld bis 18, in Ausbildung bis 27. Nach einem Dienstunfall gelten höhere Sätze (§ 39: Witwengeld 60 %, Waisengeld 30 %).</p>`;
+  setSum("hinterbl", "Witwengeld " + eur(H.witwe) + " · Halbwaise " + eur(H.halb));
+  // Beihilfe und PKV
+  const nK = kinderHeute(), bhA = nK >= 2 ? num(w.bhAktivKinder) : num(w.bhAktiv), bhR = num(w.bhRuhe);
+  const heuteB = num(d.pkvHeute), est = heuteB > 0 ? Math.round(heuteB * (100 - bhR) / Math.max(1, 100 - bhA) * 100) / 100 : NaN;
+  $("tBh").innerHTML = `<div class="tiles">${tile("Beihilfe heute", de(bhA, 0) + " %", nK >= 2 ? nK + " Kinder mit Kindergeld" : "ohne 2 Kinder")}${tile("Beihilfe im Ruhestand", de(bhR, 0) + " %", "§ 46 Abs. 2 BBhV")}${tile("Kinder", de(num(w.bhKind), 0) + " %", "Ehepartner " + de(num(w.bhPartner), 0) + " %")}</div>` +
+    tf("pkvHeute", "Dein PKV-Beitrag heute (€/Monat)", "Kranken- und Pflegeversicherung nur für dich, ohne Kinder/Partner", "z. B. 260") +
+    (heuteB > 0 ? `<div class="zrow"><span>Restkosten-Anteil heute → im Ruhestand<small>${de(100 - bhA, 0)} % → ${de(100 - bhR, 0)} % der Krankheitskosten</small></span><b>× ${de((100 - bhR) / Math.max(1, 100 - bhA), 2)}</b></div>
+      <div class="zrow sum"><span>Geschätzter PKV-Beitrag im Ruhestand</span><b>${eur(est)}</b></div>
+      <div class="zrow"><span>Bisher in der Rechnung</span><b>${num(d.pkv) > 0 ? eur(num(d.pkv)) : "noch nichts"}</b></div>
+      <button class="btn small" id="bhUse" style="margin-top:8px">${eur(est)} in die Netto-Rechnung übernehmen</button>` : `<p class="note">Trag deinen heutigen Beitrag ein, dann schätzt die App den Beitrag im Ruhestand.</p>`) +
+    `<p class="note">Faustformel: Der Tarif deckt nur den Teil, den die Beihilfe nicht zahlt. Steigt die Beihilfe von ${de(bhA, 0)} auf ${de(bhR, 0)} %, sinkt dieser Teil entsprechend. Den Tarif stellt die PKV auf Antrag zum Ruhestand um – frag rechtzeitig nach dem genauen Beitrag. Der gesetzliche Zuschlag von 10 % entfällt ab 60, Beitragserhöhungen kommen meist dazu. Ehepartner sind beihilfeberechtigt, wenn ihre Einkünfte höchstens ${de(num(w.bhPartnerGrenze), 0)} € im Jahr betragen (§ 6 BBhV).</p>`;
+  if ($("bhUse")) $("bhUse").onclick = () => { state.daten.pkv = String(est).replace(".", ","); persist(); render(); toast("PKV-Beitrag " + eur(est) + " übernommen."); };
+  setSum("bh", heuteB > 0 ? "PKV im Ruhestand ca. " + eur(est) + " statt " + eur(heuteB) : "Beihilfe " + de(bhA, 0) + " % → " + de(bhR, 0) + " %");
+  // Teilzeit / Elternzeit
+  const tzJ = num(d.tzJahre) > 0 ? num(d.tzJahre) : 1, tzP = isNaN(num(d.tzProz)) ? 50 : Math.max(0, Math.min(100, num(d.tzProz))), tzAb = d.tzAb || heute;
+  const tzBis = P.iso(P.D(P.iso(P.addMonths(P.D(tzAb), Math.round(tzJ * 12)))) - 86400000);
+  const r1 = mit({teilzeit: (d.teilzeit || []).concat([{von: tzAb, bis: tzBis, proz: String(tzP)}])}, null, aktuell);
+  const verl = r1.ok ? Math.max(0, r.brutto - r1.brutto) : 0, verlN = r1.ok ? Math.max(0, r.netto - r1.netto) : 0;
+  $("tTz").innerHTML = `<div class="grid2">${tf("tzJahre", "Wie viele Jahre?", "", "1")}${tf("tzProz", "Arbeitszeit (%)", "0 = Elternzeit/Beurlaubung", "50")}</div>${tf("tzAb", "Ab", "leer = ab heute", "", "date")}` +
+    (r1.ok ? `<div class="tiles">${tile("Weniger Pension brutto", eur(verl), "pro Monat, lebenslang")}${tile("Weniger netto", eur(verlN), "pro Monat")}${tile("Ruhegehaltssatz", de(r1.satz) + " %", "statt " + de(r.satz) + " %")}${tile("Über 20 Jahre Ruhestand", de(verl * 12 * 20, 0) + " €", "brutto zusammen")}</div>
+      <p class="note">${verl < 0.01 ? "Kein Verlust: Du erreichst trotzdem den Höchstsatz von " + de(w.hoechstsatz) + " %." : "Gerechnet: " + de(tzJ, 1) + " Jahre mit " + de(tzP, 0) + " % ab " + dat(tzAb) + " zählen nur anteilig als Dienstzeit (§ 6 BeamtVG), das sind " + de(tzJ * (100 - tzP) / 100, 2) + " Dienstjahre weniger."} Die ruhegehaltfähigen Bezüge bleiben voll. ${tzP === 0 ? "Bei Elternzeit für ein Kind kann der Kindererziehungszuschlag (§ 50a) einen Teil ausgleichen – Kind unter Meine Daten mit „Erziehung mir zugeordnet“ eintragen." : ""} Bereits gemachte Teilzeit trägst du unter Meine Daten ein.</p>` : "");
+  setSum("tz", r1.ok ? (verl < 0.01 ? "dein Beispiel kostet nichts – Höchstsatz bleibt" : de(tzJ, 1) + " J. mit " + de(tzP, 0) + " % kosten " + eur(verl) + " im Monat") : "");
+  // Länger arbeiten
+  const rR = rechne("regel"); let hh = "";
+  if (rR.ok) {
+    hh = `<div class="srow hd" style="grid-template-columns:minmax(0,.8fr) repeat(4,minmax(0,1fr))"><span>länger</span><span>Ruhestand</span><span>Satz</span><span>Pension</span><span>Zuschlag</span></div>`;
+    [0, 1, 2, 3].filter(n => n <= num(w.hinausMaxJahre)).forEach(n => {
+      const x = n ? rechne("hinaus", P.iso(P.addYears(P.D(rR.beginn), n))) : rR;
+      const zu = n ? (rR.satz >= num(w.hoechstsatz) - 1e-9 ? x.hinaus.zuschlag : 0) : 0;
+      hh += `<div class="srow" style="grid-template-columns:minmax(0,.8fr) repeat(4,minmax(0,1fr))"><span>${n ? "+" + n + " J." : "Altersgrenze"}</span><span>${dat(x.beginn)}</span><span>${de(x.satz)} %</span><span>${de(x.brutto, 0)} €</span><span>${zu ? "+" + de(zu, 0) + " €" : n ? "ab Höchstsatz" : "–"}</span></div>`;
+    });
+    const aktivBrutto = rR.summe; // Besoldung (ruhegehaltfähige Teile) ohne Faktor
+    const zu1 = rR.satz >= num(w.hoechstsatz) - 1e-9 ? rechne("hinaus", P.iso(P.addYears(P.D(rR.beginn), 1))).hinaus.zuschlag : 0;
+    hh += `<div class="zrow sum" style="margin-top:6px"><span>Mehr im Monat während des Hinausschiebens<small>Besoldung ${eur(aktivBrutto)}${zu1 ? " + Zuschlag " + eur(zu1) : ""} statt Pension ${eur(rR.brutto)} (brutto, ohne nicht ruhegehaltfähige Zulagen)</small></span><b>+${eur(aktivBrutto + zu1 - rR.brutto)}</b></div>
+      <p class="note">Hinausschieben (§ 53 BBG): auf deinen Antrag bis zu ${w.hinausMaxJahre} Jahre, wenn es im dienstlichen Interesse liegt. Antrag spätestens ${w.hinausAntragMon} Monate vor der Altersgrenze. Ist der Höchstsatz erreicht, gibt es ${de(w.hinausZuschlag, 0)} % Zuschlag aufs Grundgehalt (§ 7a BBesG, nicht ruhegehaltfähig). Ohne Höchstsatz steigt stattdessen die Pension weiter. Oben unter „Länger arbeiten“ kannst du ein Datum wählen.</p>
+      <h4 class="sub">Altersteilzeit</h4><p class="note" style="margin-top:0">Beim Bund gibt es derzeit keine neue Altersteilzeit: Sie war nur in Restrukturierungs- und Stellenabbaubereichen möglich und musste vor dem 1. 1. 2023 beginnen (§ 93 Abs. 3 BBG). Eine Alternative ist normale Teilzeit (Bereich „Teilzeit und Elternzeit“) oder Teilzeit beim Hinausschieben (§ 7a Abs. 3 BBesG).</p>`;
+  }
+  $("tHinaus").innerHTML = hh;
+  setSum("hinaus", rR.ok ? (rR.satz >= num(w.hoechstsatz) - 1e-9 ? "Höchstsatz erreicht: +" + de(w.hinausZuschlag, 0) + " % Zuschlag beim Hinausschieben" : "Satz " + de(rR.satz) + " % – länger arbeiten erhöht die Pension") : "");
+  // Hinzuverdienst
+  const Z = r.hzv, ein = Math.max(0, num(d.hzvEink) || 0), oed = d.hzvOed === "Ja";
+  const vor = P.hinzuverdienst(r, ein, Z.hg, w), nach = oed ? P.hinzuverdienst(r, ein, Z.hg1, w) : {grenze: Infinity, ruhen: 0, zahlbar: r.brutto, frei: Infinity};
+  $("tHzv").innerHTML = tf("hzvEink", "Hinzuverdienst brutto (€/Monat)", "Arbeitslohn, Selbständigkeit, Gewerbe – Jahresbetrag ÷ 12", "z. B. 1500") + tf("hzvOed", "Im öffentlichen Dienst?", "z. B. Angestellter beim Bund, Land, Kommune", "", JN) +
+    `<div class="tiles">${Z.vorRegel ? tile("Grenze bis zur Altersgrenze", eur(Z.hg), Z.nr3 ? "§ 53 Abs. 2 Nr. 3" : "§ 53 Abs. 2 Nr. 1") + tile("Frei dazuverdienen", eur(vor.frei), "pro Monat ohne Kürzung") : ""}${tile("Ab Altersgrenze " + dat(Z.regel), oed ? eur(Z.hg1) : "unbegrenzt", oed ? "Grenze für öffentlichen Dienst" : "Privatwirtschaft wird nicht angerechnet")}</div>` +
+    (ein > 0 ? (Z.vorRegel ? `<div class="zrow"><span>Pension + Hinzuverdienst bis zur Altersgrenze<small>${eur(r.brutto)} + ${eur(ein)} − Grenze ${eur(Z.hg)}</small></span><b>${vor.ruhen ? "−" + eur(vor.ruhen) : "keine Kürzung"}</b></div><div class="zrow sum"><span>Pension bleibt</span><b>${eur(vor.zahlbar)}</b></div>` : "") +
+      `<div class="zrow"><span>Ab der Altersgrenze</span><b>${nach.ruhen ? "−" + eur(nach.ruhen) + " → " + eur(nach.zahlbar) : "keine Kürzung"}</b></div>` : "") +
+    `<p class="note">Grenze: ruhegehaltfähige Dienstbezüge aus der Endstufe (mindestens das 1,5-Fache von A 4) plus Familienzuschlag für Kinder${Z.nr3 ? "; bei Dienstunfähigkeit oder Schwerbehinderung vor der Altersgrenze nur 71,75 % davon plus " + eur(num(w.geringGrenze) * num(w.hzvGeringFaktor)) + " (14/12 der Minijob-Grenze)" : ""}. Was darüber liegt, wird von der Pension abgezogen, mindestens 20 % der Pension bleiben (§ 53 Abs. 5). Nicht angerechnet: Aufwandsentschädigungen, Werbungskosten, Jubiläumszuwendungen, schriftstellerische, wissenschaftliche, künstlerische Nebentätigkeiten (§ 100 Abs. 1 Nr. 2 BBG). Eine Rente wird extra nach § 55 angerechnet.</p>`;
+  setSum("hzv", Z.vorRegel ? "bis zur Altersgrenze ca. " + eur(vor.frei) + " im Monat frei" : "nach der Altersgrenze: Privatwirtschaft unbegrenzt");
+  // Kaufkraft
+  const inf = isNaN(num(d.infl)) ? num(w.inflation) : num(d.infl), anp = isNaN(num(d.infAnp)) ? (num(w.dynamik) || 2) : num(d.infAnp);
+  const base = r.brutto / (r.dynFaktor || 1), baseN = r.netto / (r.dynFaktor || 1), y0 = jahreBis(r.beginn);
+  const rowI = (lab, y) => { const nom = base * Math.pow(1 + anp / 100, y), real = nom / Math.pow(1 + inf / 100, y), nomN = baseN * Math.pow(1 + anp / 100, y), realN = nomN / Math.pow(1 + inf / 100, y);
+    return `<div class="srow" style="grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(0,1fr))"><span>${lab}</span><span>${de(nom, 0)} €</span><span>${de(real, 0)} €</span><span>${de(realN, 0)} €</span></div>`; };
+  $("tInf").innerHTML = `<div class="grid2">${tf("infl", "Inflation pro Jahr (%)", "Annahme", de(num(w.inflation), 1))}${tf("infAnp", "Erhöhung Besoldung/Versorgung pro Jahr (%)", "Annahme", de(num(w.dynamik) || 2, 1))}</div>
+    <div class="srow hd" style="grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(0,1fr))"><span>Zeitpunkt</span><span>brutto</span><span>in heutigen €</span><span>netto heute €</span></div>
+    ${rowI("Ruhestand " + r.beginn.slice(0, 4), y0)}${rowI("10 Jahre später", y0 + 10)}${rowI("20 Jahre später", y0 + 20)}
+    <p class="note">„In heutigen Euro“ heißt: so viel kannst du dir davon kaufen, gemessen an heutigen Preisen. Steigen Besoldung und Versorgung so stark wie die Preise, bleibt die Kaufkraft gleich. Netto vereinfacht mit heutiger Abzugsquote.</p>`;
+  setSum("inf", "mit " + de(inf, 1) + " % Inflation: " + de(base * Math.pow(1 + anp / 100, y0) / Math.pow(1 + inf / 100, y0), 0) + " € in heutigem Geld");
+  renderSzen(r);
+  renderFristen(r, rR);
+  renderVst(r);
+}
+
+// Verlauf: Ruhegehaltssatz, wenn der Ruhestand in diesem Dienstjahr beginnen würde (ohne Abschlag)
+function renderVerlauf(r) {
+  const w = W(), d = state.daten, rR = rechne("regel"); if (!rR.ok) { $("verlauf").innerHTML = ""; return; }
+  const ein = P.D(d.eintritt), endT = P.D(rR.beginn), pts = [];
+  for (let n = 1; ; n++) {
+    let t = P.addYears(ein, n); if (t > endT) t = endT;
+    const x = t >= endT ? rR : rechne("datum", P.iso(t));
+    pts.push({n, d: P.iso(t), satz: x.satzNormal != null ? x.satzNormal : x.satz, rg: x.ruhegehalt, jahre: x.dienst.jahre});
+    if (t >= endT || n > 60) break;
+  }
+  const W0 = 480, H0 = 230, L = 40, R = 6, T = 14, B = 26, max = 75, bw = (W0 - L - R) / pts.length, ys = v => T + (H0 - T - B) * (1 - v / max);
+  const heute = todayIso(); let svg = `<svg class="chart" viewBox="0 0 ${W0} ${H0}" role="img" aria-label="Ruhegehaltssatz je Dienstjahr">`;
+  [0, 25, 50, 75].forEach(v => svg += `<line class="grid" x1="${L}" x2="${W0 - R}" y1="${ys(v)}" y2="${ys(v)}"/><text x="${L - 4}" y="${ys(v) + 4}" text-anchor="end">${v} %</text>`);
+  pts.forEach((p, i) => { const x = L + i * bw + 1, h = ys(0) - ys(p.satz), wd = Math.max(1, bw - 2), rr = Math.min(4, wd / 2);
+    svg += `<path class="bar${p.d > heute ? " fut" : ""}" data-pi="${i}" d="M${x},${ys(0)} v${-(h - rr)} q0,${-rr} ${rr},${-rr} h${wd - 2 * rr} q${rr},0 ${rr},${rr} v${h - rr} z"><title>${p.n}. Dienstjahr (${dat(p.d)}): ${de(p.satz)} %</title></path>`;
+    if (p.n % 5 === 0 || i === pts.length - 1) svg += `<text x="${x + wd / 2}" y="${H0 - 8}" text-anchor="middle">${p.n}</text>`; });
+  svg += `<line class="ref" x1="${L}" x2="${W0 - R}" y1="${ys(num(w.hoechstsatz))}" y2="${ys(num(w.hoechstsatz))}"/><text x="${W0 - R}" y="${ys(num(w.hoechstsatz)) - 4}" text-anchor="end">Höchstsatz ${de(w.hoechstsatz)} %</text>`;
+  const hi = pts.findIndex(p => p.d > heute); if (hi > 0) { const x = L + hi * bw; svg += `<line class="today" x1="${x}" x2="${x}" y1="${T}" y2="${ys(0)}"/><text x="${x - 4}" y="${T + 12}" text-anchor="end">heute</text>`; }
+  svg += `</svg>`;
+  const maxP = pts.find(p => p.satz >= num(w.hoechstsatz) - 1e-9);
+  $("verlauf").innerHTML = `<div class="cap" id="vCap">Balken antippen für Details. Dunkel = schon geschafft.</div>${svg}<p class="note">Dienstjahre ab ${dat(d.eintritt)}; Vordienstzeiten zählen von Anfang an mit, Teilzeit anteilig. ${maxP ? "Den Höchstsatz erreichst du im " + maxP.n + ". Dienstjahr (" + dat(maxP.d) + ")." : "Bis zur Altersgrenze erreichst du " + de(rR.satz) + " %."}</p>
+    <details><summary class="note" style="cursor:pointer">Als Tabelle</summary>${pts.map(p => `<div class="zrow"><span>${p.n}. Dienstjahr · ${dat(p.d)}</span><b>${de(p.satz)} % · ${eur(p.rg)}</b></div>`).join("")}</details>`;
+  $("verlauf").querySelector("svg").addEventListener("click", e => { const b = e.target.closest("[data-pi]"); if (!b) return; const p = pts[+b.dataset.pi];
+    $("verlauf").querySelectorAll(".bar.sel").forEach(x => x.classList.remove("sel")); b.classList.add("sel");
+    $("vCap").innerHTML = `<b>${p.n}. Dienstjahr</b> (${dat(p.d)}): ${de(p.jahre)} Dienstjahre → <b>${de(p.satz)} %</b> = ${eur(p.rg)} vor Abschlag`; });
+  setSum("verlauf", maxP ? "Höchstsatz im " + maxP.n + ". Dienstjahr (" + maxP.d.slice(0, 4) + ")" : "bis zur Altersgrenze " + de(rR.satz) + " %");
+}
+
+// Szenarien
+function renderSzen(r) {
+  if (!Array.isArray(state.szen)) state.szen = [];
+  const cols = "minmax(0,1.4fr) repeat(4,minmax(0,1fr)) 70px";
+  let h = `<div class="set"><div class="lt">Name für den aktuellen Stand<small>z. B. „mit 63“, „Teilzeit 2 Jahre“, „A 9 höchstmöglich“</small></div><input id="szName" type="text" autocomplete="off" placeholder="Szenario ${state.szen.length + 1}"></div><button class="btn small" id="szSave" style="margin:8px 0">Aktuellen Stand speichern</button>`;
+  if (state.szen.length) {
+    h += `<div class="srow hd" style="grid-template-columns:${cols}"><span>Szenario</span><span>ab</span><span>Satz</span><span>Brutto</span><span>Netto</span><span></span></div>`;
+    const akt = r && r.ok ? r : null;
+    if (akt) h += `<div class="srow cur" style="grid-template-columns:${cols}"><span>Jetzt angezeigt</span><span>${dat(akt.beginn).slice(3)}</span><span>${de(akt.satz)} %</span><span>${de(akt.brutto, 0)} €</span><span>${de(akt.netto, 0)} €</span><span></span></div>`;
+    state.szen.forEach((s, i) => {
+      const x = mit(null, null, () => { state.daten = JSON.parse(JSON.stringify(s.daten)); state.auswahl = Object.assign({}, s.auswahl); return aktuell(); });
+      h += `<div class="srow" style="grid-template-columns:${cols}"><span title="${esc(s.name)}">${esc(s.name)}</span>${x.ok ? `<span>${dat(x.beginn).slice(3)}</span><span>${de(x.satz)} %</span><span>${de(x.brutto, 0)} €</span><span>${de(x.netto, 0)} €</span>` : `<span></span><span></span><span></span><span>–</span>`}<span class="x"><button data-szload="${i}" aria-label="Laden">↺</button><button data-szdel="${i}" aria-label="Löschen">✕</button></span></div>`;
+    });
+    h += `<p class="note">↺ lädt ein Szenario in die Ansicht (deine jetzigen Eingaben werden ersetzt – vorher speichern). Gerechnet wird immer mit den aktuellen Werten und Gesetzen.</p>`;
+  } else h += `<p class="note">Speichere den jetzigen Stand, ändere dann z. B. Ruhestandstermin, Teilzeit oder Besoldungsgruppe und speichere wieder – hier stehen dann alle nebeneinander.</p>`;
+  $("tSzen").innerHTML = h;
+  $("szSave").onclick = () => { const n = $("szName").value.trim() || "Szenario " + (state.szen.length + 1); state.szen.push({name: n, daten: JSON.parse(JSON.stringify(state.daten)), auswahl: Object.assign({}, state.auswahl), t: Date.now()}); persist(); render(); toast("„" + n + "“ gespeichert."); };
+  setSum("szen", state.szen.length ? state.szen.length + " gespeichert" : "verschiedene Annahmen nebeneinander");
+}
+$("tSzen").addEventListener("click", e => {
+  const l = e.target.closest("[data-szload]"), x = e.target.closest("[data-szdel]");
+  if (l) { const s = state.szen[+l.dataset.szload]; confirmDlg("„" + s.name + "“ laden? Deine aktuellen Eingaben werden ersetzt.", "Laden", () => { state.daten = JSON.parse(JSON.stringify(s.daten)); state.auswahl = Object.assign({}, s.auswahl); persist(); render(); toast("„" + s.name + "“ geladen."); }); }
+  if (x) { const s = state.szen[+x.dataset.szdel]; confirmDlg("„" + s.name + "“ löschen?", "Löschen", () => { state.szen.splice(+x.dataset.szdel, 1); persist(); render(); }); }
+});
+
+// Fristen und Erinnerungen
+let fristListe = [];
+function renderFristen(r, rR) {
+  const w = W(), d = state.daten, heute = todayIso(), L = [], geb = P.D(d.geburt);
+  const mon = (iso, m) => P.iso(P.addMonths(P.D(iso), -m));
+  const hatVor = ["lehreVon", "bwVon", "landVon", "adVon", "hochschuleTage"].some(k => d[k]);
+  if (hatVor) L.push({d: heute, n: "Vorabentscheidung über Vordienstzeiten beantragen", z: "Ausbildung, Bundeswehr, Land, Arbeitnehmerzeiten verbindlich anerkennen lassen (§ 49 Abs. 2 BeamtVG) – so früh wie möglich", k: "jetzt"});
+  const auskunft = P.iso(P.ruhestandNach(geb, num(w.fristAuskunftAlter) || 55, 0));
+  L.push({d: auskunft < heute ? heute : auskunft, n: "Versorgungsauskunft beantragen", z: "verbindlichere Berechnung deiner Pension bei der Versorgungsstelle (§ 49 Abs. 10 BeamtVG), Empfehlung ab " + w.fristAuskunftAlter});
+  if (["antrag", "sb", "datum"].includes(state.auswahl.art)) L.push({d: mon(r.beginn, num(w.fristAntragMon)), n: "Antrag auf Ruhestand stellen", z: "für den Ruhestand ab " + dat(r.beginn) + " – Empfehlung " + w.fristAntragMon + " Monate vorher über den Dienstweg"});
+  if (state.auswahl.art === "hinaus" && rR.ok) L.push({d: mon(rR.beginn, num(w.hinausAntragMon)), n: "Antrag auf Hinausschieben – letzter Termin", z: "spätestens " + w.hinausAntragMon + " Monate vor der Altersgrenze (§ 53 Abs. 1 BBG)"});
+  L.push({d: mon(r.beginn, num(w.fristPkvMon)), n: "PKV auf Beihilfe " + de(num(w.bhRuhe), 0) + " % umstellen", z: "Tarifanpassung zum Ruhestand bei der Krankenversicherung beantragen"});
+  if (d.renteOn === "Ja") {
+    const rab = r.rente ? r.rente.ab : rR.beginn;
+    L.push({d: mon(rab, 60), n: "Kontenklärung bei der Rentenversicherung", z: "Lücken im Rentenkonto klären, damit die Rente stimmt"});
+    L.push({d: mon(rab, num(w.fristRenteMon)), n: "Rentenantrag stellen", z: "Rente kommt nur auf Antrag – Empfehlung " + w.fristRenteMon + " Monate vor Rentenbeginn " + dat(rab)});
+    const nj = (+heute.slice(0, 4) + 1) + "-01-15";
+    L.push({d: nj, n: "Renteninformation prüfen", z: "jedes Jahr: neuen Betrag unter Meine Daten → Gesetzliche Rente eintragen"});
+  }
+  P.zeitstrahl(datenEff(), w).filter(x => ["jub", "pz", "kind", "ende"].includes(x.k) && x.d >= heute).forEach(x => L.push({d: x.d, n: x.n, z: x.z || ""}));
+  if (state.auswahl.art !== "regel") L.push({d: r.beginn, n: "Beginn deines Ruhestands", z: ARTEN.find(a => a[0] === state.auswahl.art)[1].replace(/­/g, "")});
+  L.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+  fristListe = L;
+  const bald = P.iso(P.addMonths(P.D(heute), 12));
+  $("tFristen").innerHTML = L.map(x => `<div class="frow${x.d < heute ? " past" : x.d <= bald ? " soon" : ""}"><span class="d">${x.d === heute && x.k === "jetzt" ? "jetzt" : dat(x.d)}</span><span class="n"><b>${esc(x.n)}</b><small>${esc(x.z)}</small></span></div>`).join("") +
+    `<button class="btn small" id="icsBtn" style="margin-top:10px">In den Kalender übernehmen (.ics)</button><p class="note">Orange = in den nächsten 12 Monaten. Die Kalenderdatei enthält alle Termine mit Erinnerung eine Woche vorher. Gesetzlich ist nur die Frist fürs Hinausschieben, alles andere sind Empfehlungen.</p>`;
+  $("icsBtn").onclick = () => {
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z", e8 = s => s.replace(/-/g, ""), next = s => P.iso(P.D(s) + 86400000).replace(/-/g, "");
+    const escI = s => String(s).replace(/[\\,;]/g, m => "\\" + m).replace(/\n/g, "\\n");
+    const ev = fristListe.filter(x => x.d >= heute).map((x, i) => ["BEGIN:VEVENT", "UID:pension-" + e8(x.d) + "-" + i + "@pensionsrechner", "DTSTAMP:" + stamp, "DTSTART;VALUE=DATE:" + e8(x.d), "DTEND;VALUE=DATE:" + next(x.d), "SUMMARY:" + escI(x.n), "DESCRIPTION:" + escI(x.z + " (Pensionsrechner)"), "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + escI(x.n), "TRIGGER:-P7D", "END:VALARM", "END:VEVENT"].join("\r\n"));
+    const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Pensionsrechner//DE", "CALSCALE:GREGORIAN"].concat(ev, ["END:VCALENDAR"]).join("\r\n");
+    deliver(new Blob([ics], {type: "text/calendar"}), "Pension-Termine.ics", "Pension-Termine");
+  };
+  const n1 = L.find(x => x.d >= heute);
+  setSum("fristen", n1 ? "nächster: " + (n1.k === "jetzt" ? "jetzt" : dat(n1.d)) + " – " + n1.n : "");
+}
+
+// Fragen für die Versorgungsstelle
+function vstFragen(r) {
+  const d = state.daten, F = [];
+  const hatVor = ["lehreVon", "bwVon", "landVon", "adVon", "hochschuleTage"].some(k => d[k]);
+  if (hatVor) F.push("Welche Vordienstzeiten werden anerkannt (Ausbildung, Bundeswehr, Landesdienst, Arbeitnehmerzeit)? Bitte Vorabentscheidung nach § 49 Abs. 2 BeamtVG.");
+  if (d.pz === "Ja") F.push("Ist die Polizeizulage ruhegehaltfähig (Vorbem. Nr. 3a BBesO)? Welche Zeiten werden gezählt?");
+  if (d.mz === "Ja") F.push("Ist die Zulage für den maritimen Bereich ruhegehaltfähig, ab wann?");
+  if ((d.teilzeit || []).length) F.push("Sind meine Teilzeit- und Beurlaubungszeiten richtig erfasst?");
+  if ((d.kids || []).some(c => c.kez === "Ja")) F.push("Steht mir ein Kindererziehungszuschlag nach § 50a BeamtVG zu, in welcher Höhe?");
+  if (d.renteOn === "Ja") F.push("Wie wirkt sich meine gesetzliche Rente nach § 55 BeamtVG aus (Höchstgrenze)?");
+  if (num(d.vaKuerzung) > 0) F.push("Wie hoch ist die Kürzung aus dem Versorgungsausgleich aktuell (§ 57 BeamtVG)?");
+  if (r.abschlag && r.abschlag.proz) F.push("Stimmt der Versorgungsabschlag von " + de(r.abschlag.proz) + " %? Zählen Zeiten für die 45-Jahre-Regel?");
+  if (r.unfall) F.push("Wie wird das Unfallruhegehalt berechnet (§§ 36, 37 BeamtVG)?");
+  F.push("Wie hoch ist mein Ruhegehalt zum geplanten Termin " + dat(r.beginn) + " (Versorgungsauskunft)?");
+  F.push("Welche Unterlagen brauchen Sie noch von mir?");
+  return F;
+}
+function renderVst(r) {
+  const F = vstFragen(r);
+  $("tVst").innerHTML = `<p class="note" style="margin-top:0">Das PDF enthält deine Daten, alle Zeiten, die Berechnung und diese Fragen – zum Mitnehmen oder Vorabschicken.</p>
+    <h4 class="sub">Fragen</h4><ol style="margin:4px 0 8px 20px;padding:0;font-size:14px">${F.map(f => `<li style="margin-bottom:4px">${esc(f)}</li>`).join("")}</ol>
+    <h4 class="sub">Mitnehmen</h4><p class="note" style="margin-top:0">Letzte Bezügemitteilung · Ernennungsurkunden · Nachweise über Ausbildung, Bundeswehr, frühere Dienstherren · Teilzeit- und Beurlaubungsbescheide · Geburtsurkunden der Kinder · Renteninformation · ggf. Schwerbehindertenausweis, Scheidungsurteil (Versorgungsausgleich), Dienstunfallbescheid</p>
+    <button class="btn pri small" id="vstPdf" style="margin-top:8px;width:100%">PDF für die Versorgungsstelle</button>`;
+  $("vstPdf").onclick = () => { try { const {blob, name} = makePdf(true); deliver(blob, name, "Unterlage Versorgungsstelle"); } catch (e) { console.error(e); toast("PDF konnte nicht erstellt werden."); } };
+  setSum("vst", F.length + " Fragen und Unterlagen als PDF");
+}
+
+// Eingaben in den Bereichen
+document.querySelector("main.wrap").addEventListener("change", e => {
+  const i = e.target.closest(".ab [data-d]"); if (!i) return;
+  state.daten[i.dataset.d] = i.value.trim(); persist(); render();
+});
+document.querySelector("main.wrap").addEventListener("click", e => { const ib = e.target.closest(".ab [data-info]"); if (ib) { e.preventDefault(); const p = $("info-" + ib.dataset.info); if (p) p.hidden = !p.hidden; } });
+document.querySelectorAll("details.acc").forEach(el => {
+  if (!state.offen) state.offen = {};
+  el.open = !!state.offen[el.dataset.acc];
+  el.addEventListener("toggle", () => { state.offen[el.dataset.acc] = el.open; persist(); });
 });
 
 // ---------- Blätter
@@ -291,8 +511,8 @@ const AZ = [["keine", "keine"], ["A9", "A 9 + Amtszulage (mD)"], ["A13", "A 13 +
 const LAENDER = ["Baden-Württemberg", "Bayern", "Berlin", "Brandenburg", "Bremen", "Hamburg", "Hessen", "Mecklenburg-Vorpommern", "Niedersachsen", "Nordrhein-Westfalen", "Rheinland-Pfalz", "Saarland", "Sachsen", "Sachsen-Anhalt", "Schleswig-Holstein", "Thüringen"];
 const DGROUPS = [
   ["Zur Person (steht auf dem PDF)", [["name", "Name", "steht oben auf dem PDF", "text"], ["amtsbez", "Amtsbezeichnung", "z. B. Zollobersekretär", "text"], ["dienststelle", "Dienststelle", "z. B. HZA …, Kontrolleinheit", "text"],
-    ["geburt", "Geburtsdatum", "bestimmt die Altersgrenzen", "date"], ["sb", "Schwerbehindert (GdB ab 50)", "Antrag ab 62, Abschlag höchstens 10,8 %", JN],
-    ["fz1", "Verheiratet / eingetragene Lebenspartnerschaft", "Familienzuschlag Stufe 1 – zählt dauerhaft fürs Ruhegehalt", JN], ["#Kinder", "kinder"], ["KIDS"]]],
+    ["geburt", "Geburtsdatum", "bestimmt die Altersgrenzen", "date"], ["sb", "Schwerbehindert (GdB ab 50)", "Antrag ab 62, Abschlag höchstens 10,8 %", JN]]],
+  ["Familie und Kinder", [["fz1", "Verheiratet / eingetragene Lebenspartnerschaft", "Familienzuschlag Stufe 1 – zählt dauerhaft fürs Ruhegehalt", JN], ["#Kinder", "kinder"], ["KIDS"]]],
   ["Dienst und Besoldung", [["eintritt", "Beginn Beamtenverhältnis beim Bund", "erster Tag beim jetzigen Dienstherrn, auch als Anwärter", "date"], ["jubStart", "Beginn Dienstzeit fürs Jubiläum", "leer = wie oben; frühere Zeiten im öffentlichen Dienst zählen mit (DJubV)", "date"],
     ["laufbahn", "Laufbahn", "bestimmt die wählbaren Besoldungsgruppen und das Endamt", ["mittlerer Dienst", "gehobener Dienst"]],
     ["gruppe", "Besoldungsgruppe", "", "GRUPPE"], ["stufe", "Erfahrungsstufe heute", "von der Bezügemitteilung", STUFEN], ["stufeSeit", "In dieser Stufe seit", "für den automatischen Stufenaufstieg (2/3/3/3/4/4/4 Jahre)", "date"],
@@ -306,8 +526,10 @@ const DGROUPS = [
     ["#Studium und Sonstiges", "hs"], ["hochschuleTage", "Hochschul-/Fachschulzeit (Tage)", "nur vorgeschriebene Ausbildung, höchstens 855 Tage Hochschule", "num"],
     ["vorJahre", "Weitere anerkannte Zeiten (Jahre)", "z. B. laut Vorabentscheidung der Versorgungsstelle", "num"], ["vorTage", "… und Tage", "", "num"],
     ["kindJahre", "Kindererziehung/Pflege (Jahre)", "nur für die 45-/40-Jahre-Regel beim Abschlag", "num"]]],
+  ["Teilzeit und Beurlaubung", "TZ"],
   ["Gesetzliche Rente", "RENTE"],
-  ["Zuschläge", [["kez", "Kindererziehungs-/Pflegezuschlag (€/Monat)", "nur wenn du ihn aus der Versorgungsauskunft kennst – ersetzt die Schätzung aus den Kindern", "num"]]],
+  ["Zuschläge und Versorgungsausgleich", [["kez", "Kindererziehungs-/Pflegezuschlag (€/Monat)", "nur wenn du ihn aus der Versorgungsauskunft kennst – ersetzt die Schätzung aus den Kindern", "num"],
+    ["vaKuerzung", "Kürzung Versorgungsausgleich (€/Monat)", "nach einer Scheidung: Betrag aus der Mitteilung der Versorgungsstelle (§ 57 BeamtVG)", "num"]]],
   ["Brutto–Netto (Steuern und Versicherung)", [["stModus", "Steuer rechnen", "Genau = Einkommensteuer nach Tarif mit Versorgungsfreibetrag, Soli, Kirchensteuer", ["Genau", "Pauschal"]],
     ["land", "Bundesland (Wohnsitz)", "für die Kirchensteuer: 8 % in Bayern und Baden-Württemberg, sonst 9 %", LAENDER], ["kirche", "Kirchensteuerpflichtig", "", JN],
     ["splitting", "Veranlagung", "Splitting bei Verheirateten", ["Einzeln", "Zusammen (Splitting)"]], ["partnerZve", "Zu versteuerndes Einkommen Partner (€/Jahr)", "nur bei Splitting, z. B. aus dem Steuerbescheid", "num"],
@@ -340,6 +562,13 @@ const INFO = {
   ad: "Zählt in der Regel (Soll-Regel, § 10), wenn die Tätigkeit hauptberuflich war, ohne selbst verschuldete Unterbrechung zur Verbeamtung geführt hat und typisch für Beamte oder für die Laufbahn förderlich war. Eine Rente aus dieser Zeit wird angerechnet (§ 55).",
   hs: "Studium zählt nur, wenn es vorgeschrieben war (§ 12): Hochschule höchstens 855 Tage, Fachschule höchstens 1 095 Tage, alles zusammen höchstens 1 095 Tage. Das Studium an der Hochschule des Bundes als Anwärter ist schon Beamtenzeit. Verbindlich ist eine Vorabentscheidung der Versorgungsstelle (auf Antrag)."
 };
+Object.assign(INFO, {
+  pkvHeute: "Steht auf deiner Beitragsrechnung oder im Versicherungsschein: Monatsbeitrag Krankheitskosten- plus Pflegepflichtversicherung für dich allein. Krankentagegeld weglassen.",
+  hzvEink: "Brutto aus Arbeit, Selbständigkeit oder Gewerbe. Angerechnet wird je Monat ein Zwölftel des Jahreseinkommens (§ 53 Abs. 7). Minijob zählt mit.",
+  hzvOed: "Arbeit im öffentlichen Dienst (Bund, Land, Kommune und vergleichbare Einrichtungen) heißt Verwendungseinkommen. Es wird auch nach der Altersgrenze angerechnet, Arbeit in der Privatwirtschaft nicht.",
+  vaKuerzung: "Nach einer Scheidung wird ein Teil der Anwartschaft auf den Ex-Partner übertragen. Die Versorgungsstelle teilt dir den monatlichen Kürzungsbetrag mit; er steigt mit jeder Besoldungserhöhung. Den Betrag hier eintragen.",
+  tzProz: "50 = halbe Stelle. 0 = Elternzeit oder Beurlaubung ohne Bezüge. Die Zeit zählt dann anteilig als Dienstzeit."
+});
 const infoBtn = k => INFO[k] ? `<button class="ib" data-info="${k}" aria-label="Erklärung">i</button>` : "";
 const infoBox = k => INFO[k] ? `<p class="info" id="info-${k}" hidden>${esc(INFO[k])}</p>` : "";
 function kidsHtml() {
@@ -388,27 +617,45 @@ function zulagenHtml() {
     <div class="zrow"><span>Wechselschicht-/Schichtzulage, Zulage Dienst zu wechselnden Zeiten, Erschwerniszulagen (§ 22 EZulV), Mehrarbeit</span><b>nein</b></div></details>`;
   return h;
 }
+function gruppenStatus(g, items) {
+  const d = state.daten, has = k => d[k] !== undefined && d[k] !== "";
+  if (Array.isArray(items)) {
+    const keys = items.filter(x => x[0] && x[0][0] !== "#" && x[0] !== "KIDS").map(x => x[0]);
+    const offen = keys.filter(k => REQ.includes(k) && !has(k)).length, n = keys.filter(has).length;
+    if (offen) return {cls: "open", txt: offen + (offen === 1 ? " Pflichtfeld offen" : " Pflichtfelder offen")};
+    if (items.some(x => x[0] === "KIDS")) { const k = (d.kids || []).length; return {cls: k || has("fz1") ? "done" : "", txt: (d.fz1 === "Ja" ? "verheiratet" : has("fz1") ? "nicht verheiratet" : "Familienstand") + " · " + (k ? k + (k === 1 ? " Kind" : " Kinder") + (d.kidsOn === "Nein" ? " (aus)" : "") : "keine Kinder")}; }
+    return {cls: n ? "done" : "", txt: n ? n + " von " + keys.length + " ausgefüllt" : "optional, noch leer"};
+  }
+  if (items === "ZULAGEN") { const on = [d.pz === "Ja" && "Polizeizulage", (d.azOn ? d.azOn === "Ja" : d.amtszulage && d.amtszulage !== "keine") && "Amtszulage", d.mz === "Ja" && "maritim", d.z1on === "Ja" && "Zulage 1", d.z2on === "Ja" && "Zulage 2"].filter(Boolean);
+    return {cls: on.length ? "done" : "", txt: on.length ? on.join(", ") : "keine Zulage ausgewählt"}; }
+  if (items === "RENTE") return {cls: d.renteOn === "Ja" ? "done" : "", txt: d.renteOn === "Ja" ? (num(d.renteBetrag) > 0 ? eur(num(d.renteBetrag)) + " Rente" : "Betrag fehlt") : "ausgeschaltet"};
+  if (items === "TZ") { const n = (d.teilzeit || []).length; return {cls: n ? "done" : "", txt: n ? n + " Zeitraum" + (n > 1 ? "e" : "") : "Vollzeit, nichts eingetragen"}; }
+  return {cls: "", txt: ""};
+}
 function fillDaten() {
   const d = state.daten;
   let h = `<p class="hint"><span class="tg req">Pflichtfeld</span> muss ausgefüllt sein · <span class="tg def">Wert hinterlegt</span> ist schon mit aktuellem Wert vorbelegt · alle anderen Felder sind leer und freiwillig. Alles bleibt auf deinem Gerät. Die Daten aus der Bezügemitteilung und, wenn vorhanden, aus der Versorgungsauskunft machen die Schätzung genauer.</p>`;
-  DGROUPS.forEach(([g, items]) => {
-    h += `<div class="sec"><h3>${esc(g)}</h3>`;
+  DGROUPS.forEach(([g, items], gi) => {
+    const st = gruppenStatus(g, items);
+    h += `<details class="acc dacc" data-dg="${gi}"${state.dOffen && state.dOffen[gi] ? " open" : ""}><summary><span class="at"><b>${esc(g)}</b><small class="${st.cls}">${esc(st.txt)}</small></span></summary><div class="ab">`;
     if (items === "ZULAGEN") h += zulagenHtml();
     else if (items === "RENTE") h += renteHtml();
+    else if (items === "TZ") {}
     else items.forEach(([n, l, info, opts]) => {
       if (n === "KIDS") { h += kidsHtml(); return; }
       if (n[0] === "#") { h += `<h4 class="sub">${esc(n.slice(1))}${infoBtn(l)}</h4>${infoBox(l)}`; return; }
       h += feld(n, l, info, opts, REQ.includes(n));
     });
-    if (g === "Zeiten vor dem jetzigen Dienstherrn") {
-      h += `<h3 style="margin-top:12px">Teilzeit und Beurlaubung ohne Bezüge</h3><p class="note" style="margin:0 0 8px">Zählt nur anteilig (§ 6 BeamtVG). Beurlaubung ohne Bezüge = 0 %.</p>`;
+    if (items === "TZ") {
+      h += `<p class="note" style="margin:0 0 8px">Zählt nur anteilig (§ 6 BeamtVG). Beurlaubung ohne Bezüge und Elternzeit = 0 %. Was künftige Teilzeit kostet, zeigt der Bereich „Teilzeit und Elternzeit“ auf der Startseite.</p>`;
       h += `<div class="tz lbl"><span>von</span><span>bis</span><span>%</span><span></span></div>`;
       d.teilzeit.forEach((t, i) => h += `<div class="tz"><input type="date" data-tz="${i}|von" value="${esc(t.von || "")}"><input type="date" data-tz="${i}|bis" value="${esc(t.bis || "")}"><input inputmode="decimal" data-tz="${i}|proz" value="${esc(t.proz || "")}" placeholder="50"><button data-tzdel="${i}" aria-label="Zeile löschen">✕</button></div>`);
       h += `<button class="btn small" id="tzAdd">+ Zeitraum</button>`;
     }
-    h += `</div>`;
+    h += `</div></details>`;
   });
   $("datBody").innerHTML = h;
+  $("datBody").querySelectorAll("details[data-dg]").forEach(el => el.addEventListener("toggle", () => { if (!state.dOffen) state.dOffen = {}; state.dOffen[el.dataset.dg] = el.open; persist(); }));
   if ($("kidAdd")) $("kidAdd").onclick = () => { d.kids.push({geb: "", bis: "", kez: "Nein"}); persist(); fillDaten(); };
   $("tzAdd").onclick = () => { d.teilzeit.push({von: "", bis: "", proz: "50"}); persist(); fillDaten(); };
 }
@@ -445,7 +692,13 @@ const VGROUPS = [
   ["Ruhegehalt (§§ 5, 14 BeamtVG)", [["faktor", "Faktor ruhegehaltfähige Dienstbezüge", "§ 5 Abs. 1 Satz 2"], ["steigerung", "Steigerung je Dienstjahr (%)", "§ 14 Abs. 1"], ["hoechstsatz", "Höchstsatz (%)", "§ 14 Abs. 1"],
     ["mindestProz", "Mindestversorgung amtsabhängig (%)", "§ 14 Abs. 4 Satz 1"], ["mindestA4Proz", "Mindestversorgung aus A 4 Endstufe (%)", "§ 14 Abs. 4 Satz 2"], ["mindestErh", "Erhöhungsbetrag Mindestversorgung (€)", "§ 14 Abs. 4 Satz 3"],
     ["mindestJahre", "Wartezeit (Jahre)", "§ 4 Abs. 1"], ["amtsJahre", "Mindestzeit im letzten Amt (Jahre)", "§ 5 Abs. 3"], ["hochschuleMax", "Hochschulzeit höchstens (Tage)", "§ 12 Abs. 1"],
-    ["zurechnungBis", "Zurechnungszeit bis Alter", "§ 13 Abs. 1 (zu zwei Dritteln)"], ["witwe", "Witwengeld (%)", "§ 20"], ["rentenwert", "Aktueller Rentenwert (€)", "ab 1. 7. 2026, für den Kindererziehungszuschlag"], ["kezEP", "Entgeltpunkte je Erziehungsmonat", "§ 70 Abs. 2 SGB VI"], ["hgAlter", "Höchstgrenze § 55: Dienstzeit ab Alter", "§ 55 Abs. 2"], ["rbaBasis", "Besteuerungsanteil Rente im Basisjahr (%)", "§ 22 Nr. 1 EStG"], ["rbaBasisJahr", "… Basisjahr", ""], ["rbaSchritt", "… plus je Jahr (%-Punkte)", ""], ["wkRente", "Werbungskosten-Pauschbetrag Rente (€)", "§ 9a Nr. 3 EStG"]]],
+    ["zurechnungBis", "Zurechnungszeit bis Alter", "§ 13 Abs. 1 (zu zwei Dritteln)"], ["rentenwert", "Aktueller Rentenwert (€)", "ab 1. 7. 2026, für den Kindererziehungszuschlag"], ["kezEP", "Entgeltpunkte je Erziehungsmonat", "§ 70 Abs. 2 SGB VI"], ["hgAlter", "Höchstgrenze § 55: Dienstzeit ab Alter", "§ 55 Abs. 2"], ["rbaBasis", "Besteuerungsanteil Rente im Basisjahr (%)", "§ 22 Nr. 1 EStG"], ["rbaBasisJahr", "… Basisjahr", ""], ["rbaSchritt", "… plus je Jahr (%-Punkte)", ""], ["wkRente", "Werbungskosten-Pauschbetrag Rente (€)", "§ 9a Nr. 3 EStG"]]],
+  ["Hinterbliebene (§§ 18, 20, 24 BeamtVG)", [["witwe", "Witwen-/Witwergeld (%)", "§ 20"], ["waiseHalb", "Halbwaisengeld (%)", "§ 24 Abs. 1"], ["waiseVoll", "Vollwaisengeld (%)", "§ 24 Abs. 1"], ["sterbegeld", "Sterbegeld (Monatsbezüge)", "§ 18"]]],
+  ["Beihilfe (§§ 6, 46 BBhV)", [["bhAktiv", "Bemessungssatz aktiv (%)", "§ 46 Abs. 2 Nr. 1"], ["bhAktivKinder", "… mit zwei und mehr Kindern (%)", "§ 46 Abs. 3"], ["bhRuhe", "Versorgungsempfänger (%)", "§ 46 Abs. 2 Nr. 2"], ["bhPartner", "Ehepartner (%)", "§ 46 Abs. 2 Nr. 3"], ["bhKind", "Kinder (%)", "§ 46 Abs. 2 Nr. 4"], ["bhPartnerGrenze", "Einkünftegrenze Ehepartner (€/Jahr)", "§ 6 Abs. 2"]]],
+  ["Dienstunfall (§§ 36, 37 BeamtVG)", [["unfallPlus", "Erhöhung Ruhegehaltssatz (%-Punkte)", "§ 36 Abs. 3"], ["unfallMin", "Mindestsatz (%)", "§ 36 Abs. 3"], ["unfallMax", "Höchstsatz (%)", "§ 36 Abs. 3"], ["unfallA4Proz", "Mindestens … % aus A 4 Endstufe", "§ 36 Abs. 3 Satz 3"], ["unfallZurFaktor", "Anteil Zurechnungszeit", "§ 36 Abs. 2 (0,5 = Hälfte)"], ["unfallQual", "Erhöhtes Unfallruhegehalt (%)", "§ 37 Abs. 1"]]],
+  ["Hinzuverdienst (§ 53 BeamtVG)", [["hzvA4Faktor", "Höchstgrenze mindestens … × A 4 Endstufe", "§ 53 Abs. 2 Nr. 1"], ["hzvMindest", "Mindestbelassung (%)", "§ 53 Abs. 5"], ["geringGrenze", "Geringfügigkeitsgrenze (€/Monat)", "§ 8 Abs. 1a SGB IV, 2026"], ["hzvGeringFaktor", "… davon × (14/12)", "§ 53 Abs. 2 Nr. 3"]]],
+  ["Länger arbeiten (§ 53 BBG, § 7a BBesG)", [["hinausMaxJahre", "Hinausschieben höchstens (Jahre)", "§ 53 Abs. 1 BBG"], ["hinausZuschlag", "Zuschlag aufs Grundgehalt (%)", "§ 7a Abs. 1 BBesG"], ["hinausAntragMon", "Antrag spätestens … Monate vorher", "§ 53 Abs. 1 BBG"]]],
+  ["Fristen (Empfehlungen) und Annahmen", [["fristAuskunftAlter", "Versorgungsauskunft ab Alter", "Empfehlung"], ["fristAntragMon", "Ruhestandsantrag … Monate vorher", "Empfehlung"], ["fristRenteMon", "Rentenantrag … Monate vorher", "Empfehlung DRV"], ["fristPkvMon", "PKV-Umstellung … Monate vorher", "Empfehlung"], ["inflation", "Inflation pro Jahr (%)", "Annahme für die Kaufkraft"]]],
   ["Vorzeitiger Ruhestand", [["abschlagJahr", "Abschlag je Jahr (%)", "§ 14 Abs. 3 Satz 1"], ["abschlagMaxAntrag", "Höchstabschlag Antrag ab 63 (%)", "§ 14 Abs. 3 Satz 2"], ["abschlagMax", "Höchstabschlag Schwerbehinderung/Dienstunfähigkeit (%)", "§ 14 Abs. 3 Satz 2"],
     ["frei45Alter", "Kein Abschlag ab Alter …", "§ 14 Abs. 3 Satz 5"], ["frei45Jahre", "… mit Jahren", ""], ["frei40Alter", "Dienstunfähigkeit kein Abschlag ab Alter …", "§ 14 Abs. 3 Satz 6"], ["frei40Jahre", "… mit Jahren", ""]]],
   ["Altersgrenzen (BBG)", [["regelalter", "Regelaltersgrenze", "§ 51 Abs. 1; Jahrgänge bis 1963 automatisch gestaffelt"], ["besondereAlter", "Besondere Altersgrenze", "0 = keine (Zoll); z. B. 62 bei Bundespolizei"], ["antragsalter", "Antragsaltersgrenze", "§ 52 Abs. 3"], ["sbAlter", "Antrag mit Schwerbehinderung", "§ 52 Abs. 1"], ["refAlterSbDu", "Abschlagsfrei ab (Schwerbeh./Dienstunf.)", "§ 14 Abs. 3 Satz 1 Nr. 1 und 3"]]],
@@ -460,7 +713,12 @@ const VGROUPS = [
     ["vfbBasisJahr", "Versorgungsfreibetrag: Basisjahr", "§ 19 Abs. 2 EStG"], ["vfbProz", "… Prozent im Basisjahr", ""], ["vfbMax", "… Höchstbetrag im Basisjahr (€)", ""], ["vfbZus", "… Zuschlag im Basisjahr (€)", ""], ["vfbSchrittProz", "… weniger je Jahr (%-Punkte)", "0,4 seit Wachstumschancengesetz"], ["vfbSchrittMax", "… Höchstbetrag weniger je Jahr (€)", ""], ["vfbSchrittZus", "… Zuschlag weniger je Jahr (€)", ""]]],
   ["Dienstjubiläum (DJubV)", [["jub25", "Zuwendung 25 Jahre (€)", "§ 2 Abs. 2 DJubV"], ["jub40", "Zuwendung 40 Jahre (€)", ""], ["jub50", "Zuwendung 50 Jahre (€)", ""]]]];
 const QUELLEN = [
-  ["BeamtVG (Bund), §§ 4–6, 12–14, 20, 50, 69n", "https://www.gesetze-im-internet.de/beamtvg/"],
+  ["BeamtVG (Bund), §§ 4–6, 12–14, 18–25, 50, 50a, 55, 57, 69n", "https://www.gesetze-im-internet.de/beamtvg/"],
+  ["§ 53 BeamtVG Hinzuverdienst (Höchstgrenzen, Mindestbelassung 20 %)", "https://www.gesetze-im-internet.de/beamtvg/__53.html"],
+  ["§§ 36, 37 BeamtVG Unfallruhegehalt", "https://www.gesetze-im-internet.de/beamtvg/__36.html"],
+  ["§ 7a BBesG Zuschlag beim Hinausschieben, § 53 BBG", "https://www.gesetze-im-internet.de/bbesg/__7a.html"],
+  ["§ 93 BBG Altersteilzeit (Beginn nur bis 31. 12. 2022)", "https://www.gesetze-im-internet.de/bbg_2009/__93.html"],
+  ["§ 46 BBhV Bemessungssätze Beihilfe", "https://www.gesetze-im-internet.de/bbhv/__46.html"],
   ["BBesG Anlage I, Vorbemerkungen Nr. 3a und 9 (Polizeizulage, Ruhegehaltfähigkeit)", "https://www.gesetze-im-internet.de/bbesg/anlage_i.html"],
   ["BBesG Anlage IX (Amts- und Stellenzulagen)", "https://www.buzer.de/Anlage_IX_BBesG.htm"],
   ["BBG § 51 (Regelaltersgrenze), § 52 (Antragsruhestand)", "https://www.gesetze-im-internet.de/bbg_2009/__51.html"],
@@ -471,6 +729,7 @@ const QUELLEN = [
   ["EStG § 32a (Tarif 2026) und § 19 Abs. 2 (Versorgungsfreibetrag)", "https://www.gesetze-im-internet.de/estg/__19.html"],
   ["Tarifformeln 2026 und Soli-Freigrenze", "https://meinrechner.eu/ratgeber/einkommensteuer-tabelle-2026/"],
   ["Dienstjubiläumsverordnung (DJubV)", "https://www.gesetze-im-internet.de/djubv/BJNR226700014.html"]];
+const wAcc = (t, sub) => `<details class="acc dacc" data-wg="${esc(t)}"${state.wOffen && state.wOffen[t] ? " open" : ""}><summary><span class="at"><b>${esc(t)}</b><small>${esc(sub)}</small></span></summary><div class="ab">`;
 function fillWerte() {
   const w = W(), base = baseWerte(), u = state.update;
   let h = `<div class="sec" style="padding:10px 12px"><h3 style="margin:0">${APP_VERSION}</h3><p class="note" style="margin:2px 0 0">Werte-Stand ${dat(state.basis && state.basis.stand || WERTE_STAND)}${state.basis && state.basis.hinweis ? " · " + esc(state.basis.hinweis) : ""}</p></div>`;
@@ -479,23 +738,26 @@ function fillWerte() {
     <div class="set"><div class="lt">Beim Start automatisch prüfen<small>höchstens einmal am Tag</small></div><select id="upAuto">${JN.slice().reverse().map(o => `<option${o === (u.auto || "Ja") ? " selected" : ""}>${o}</option>`).join("")}</select></div>
     <div class="set wide"><div class="lt">Adresse der Werte-Datei<small>leer = Standard (${esc(UPDATE_URL)})</small></div><input id="upUrl" value="${esc(u.url || "")}" placeholder="https://…/werte.json"></div>
     <p class="note">${u.last ? "Zuletzt geprüft: " + new Date(u.last).toLocaleString("de-DE") : "Noch nicht geprüft."}</p></div>`;
-  h += `<div class="sec"><h3>Besoldungstabelle</h3><div class="set wide"><div class="lt">Welche Tabelle?<small>Geltend = was seit Mai 2026 als Abschlag gezahlt wird. Entwurf = Bundesalimentationsgesetz (noch nicht beschlossen).</small></div><select data-w="tabelle">${Object.values(TABN).map(o => `<option${o === w.tabelle ? " selected" : ""}>${esc(o)}</option>`).join("")}</select></div>`;
+  h += `${wAcc("Besoldungstabelle", "A 3 bis A 16, Stufen 1 bis 8")}<div class="set wide"><div class="lt">Welche Tabelle?<small>Geltend = was seit Mai 2026 als Abschlag gezahlt wird. Entwurf = Bundesalimentationsgesetz (noch nicht beschlossen).</small></div><select data-w="tabelle">${Object.values(TABN).map(o => `<option${o === w.tabelle ? " selected" : ""}>${esc(o)}</option>`).join("")}</select></div>`;
   const tk = w.tabelle === TABN.entwurf ? "entwurf" : "geltend", t = tab(tk), bt = baseTab(tk), own = state.tab[tk] || {};
   h += `<div class="tabw"><table class="tab"><tr><th>BesGr</th>${STUFEN.map(s => `<th>St. ${s}</th>`).join("")}</tr>` + P.GRUPPEN.map(g => `<tr><th>${g}</th>${t[g].map((v, i) => `<td><input inputmode="decimal" data-tab="${tk}|${g}|${i}" class="${own[g + "|" + i] ? "man" : ""}" value="${de(v)}" aria-label="${g} Stufe ${i + 1}"></td>`).join("")}</tr>`).join("") + `</table></div>
-    <p class="note">Monatsbeträge in Euro. Feld leeren = Standardwert ${bt.A9 ? "" : ""}aus der Werte-Datei.</p></div>`;
+    <p class="note">Monatsbeträge in Euro. Feld leeren = Standardwert ${bt.A9 ? "" : ""}aus der Werte-Datei.</p></div></details>`;
   VGROUPS.forEach(([g, items]) => {
-    h += `<div class="sec"><h3>${esc(g)}</h3>`;
-    items.forEach(([n, l, info]) => { const v = state.werte[n]; const own = v !== undefined && v !== ""; h += `<div class="set${own ? "" : " def"}"><div class="lt">${esc(l)}${own ? TG_OWN : TG_DEF}${info ? `<small>${esc(info)}</small>` : ""}</div><input data-w="${n}" inputmode="decimal" class="${own ? "man" : ""}" value="${esc(v !== undefined && v !== "" ? v : String(base[n]).replace(".", ","))}"></div>`; });
-    h += `</div>`;
+    const nOwn = items.filter(([n]) => state.werte[n] !== undefined && state.werte[n] !== "").length;
+    h += wAcc(g, items.length + " Werte" + (nOwn ? " · " + nOwn + " eigene" : " · alle hinterlegt"));
+    items.forEach(([n, l, info]) => { const v = state.werte[n]; const own = v !== undefined && v !== ""; h += `<div class="set${own ? "" : " def"}"><div class="lt">${esc(l)}${own ? TG_OWN : TG_DEF}${info ? `<small>${esc(info)}</small>` : ""}</div><input data-w="${n}" inputmode="decimal" class="${own ? "man" : ""}" value="${esc(v !== undefined && v !== "" ? v : String(Math.round(num(base[n]) * 1e6) / 1e6).replace(".", ","))}"></div>`; });
+    h += `</div></details>`;
   });
-  h += `<div class="sec"><h3>Nicht ruhegehaltfähig (zur Info)</h3><p class="note" style="margin:0">Zulage für Dienst zu ungünstigen Zeiten (DuZ), Wechselschicht- und Schichtzulage, Zulage für Dienst zu wechselnden Zeiten, Erschwerniszulagen nach EZulV, Prüfer-/Außendienstzulage Nr. 13, Mehrarbeitsvergütung, Auslandszuschläge. Die Polizeizulage ist seit 1. 1. 2024 wieder ruhegehaltfähig, wenn sie mindestens 10 Jahre bezogen wurde – auch wenn sie bei Ruhestandsbeginn nicht mehr gezahlt wird; maßgeblich ist der Betrag beim letzten Bezug (Vorbem. Nr. 3a Abs. 4).</p></div>`;
-  h += `<div class="sec"><h3>Quellen (Stand ${dat(WERTE_STAND)})</h3><ul class="src" style="margin:0;padding-left:18px">${QUELLEN.map(([n, u2]) => `<li><a href="${esc(u2)}" target="_blank" rel="noopener">${esc(n)}</a></li>`).join("")}</ul>
-    <p class="note">Besoldung Bund: 3,0 % ab 1. 4. 2025 und 2,8 % ab 1. 5. 2026 werden nur als Abschlag unter Vorbehalt gezahlt; das Anpassungs- und Alimentationsgesetz war im Dezember 2026 noch nicht beschlossen. Sobald es verkündet ist, wird die Werte-Datei aktualisiert.</p></div>`;
+  h += `${wAcc("Nicht ruhegehaltfähig (zur Info)", "welche Zulagen nicht zählen")}<p class="note" style="margin:0">Zulage für Dienst zu ungünstigen Zeiten (DuZ), Wechselschicht- und Schichtzulage, Zulage für Dienst zu wechselnden Zeiten, Erschwerniszulagen nach EZulV, Prüfer-/Außendienstzulage Nr. 13, Mehrarbeitsvergütung, Auslandszuschläge. Die Polizeizulage ist seit 1. 1. 2024 wieder ruhegehaltfähig, wenn sie mindestens 10 Jahre bezogen wurde – auch wenn sie bei Ruhestandsbeginn nicht mehr gezahlt wird; maßgeblich ist der Betrag beim letzten Bezug (Vorbem. Nr. 3a Abs. 4).</p></div></details>`;
+  h += `${wAcc("Quellen", "Gesetze und Tabellen, Stand " + dat(WERTE_STAND))}<ul class="src" style="margin:0;padding-left:18px">${QUELLEN.map(([n, u2]) => `<li><a href="${esc(u2)}" target="_blank" rel="noopener">${esc(n)}</a></li>`).join("")}</ul>
+    <p class="note">Besoldung Bund: 3,0 % ab 1. 4. 2025 und 2,8 % ab 1. 5. 2026 werden nur als Abschlag unter Vorbehalt gezahlt; das Anpassungs- und Alimentationsgesetz war im Dezember 2026 noch nicht beschlossen. Sobald es verkündet ist, wird die Werte-Datei aktualisiert.</p></div></details>`;
   h += `<div class="sec"><h3>Sicherung</h3><p class="note" style="margin:0 0 10px">Daten und eigene Werte als Datei sichern oder auf ein neues Handy übertragen.</p>
     <div class="grid2"><button class="btn" id="bkSave">Sicherung speichern</button><button class="btn" id="bkLoad">Sicherung laden</button></div>
     <button class="btn ghost" id="setReset" style="width:100%;margin-top:6px">Eigene Werte auf Standard zurücksetzen</button>
     <p class="note" id="syncSet">${esc(syncNote)}</p></div>`;
-  $("setBody").innerHTML = h;
+  const sc = $("setBody").scrollTop;
+  $("setBody").innerHTML = h; $("setBody").scrollTop = sc;
+  $("setBody").querySelectorAll("details[data-wg]").forEach(el => el.addEventListener("toggle", () => { if (!state.wOffen) state.wOffen = {}; state.wOffen[el.dataset.wg] = el.open; persist(); }));
   $("upNow").onclick = () => checkUpdate(true);
   $("upAuto").onchange = e => { state.update.auto = e.target.value; persist(); };
   $("upUrl").onchange = e => { state.update.url = e.target.value.trim(); persist(); };
@@ -575,14 +837,14 @@ async function deliver(blob, filename, title) {
 }
 
 // ---------- PDF
-function makePdf() {
+function makePdf(gespraech) {
   const r = aktuell(); if (!r.ok) throw new Error("Daten fehlen");
   const {jsPDF} = window.jspdf, doc = new jsPDF({unit: "pt", format: "a4"}), W0 = 595, M = 36, d = state.daten, w = W();
   const NAVY = [31, 56, 100], ACC = [232, 131, 58], GREY = [93, 106, 128], INK = [21, 34, 56], WHITE = [255, 255, 255];
   const pdfTxt = s => String(s).replace(/−/g, "-").replace(/–/g, "-").replace(/[⅔]/g, "2/3").replace(/­/g, "").replace(/≥/g, ">=");
   const t = (s, x, y, o = {}) => { doc.setFont("helvetica", o.b ? "bold" : "normal"); doc.setFontSize(o.s || 9); doc.setTextColor(...(o.c || INK)); doc.text(pdfTxt(s), x, y, {align: o.a || "left", maxWidth: o.w}); };
   doc.setFillColor(...NAVY); doc.rect(0, 0, W0, 78, "F");
-  t("Versorgungsübersicht", M, 34, {s: 18, b: true, c: WHITE}); t("Schätzung des Ruhegehalts nach BeamtVG (Bund)" + (state.auswahl.max ? " - höchstmöglich (Endamt, Stufe 8)" : ""), M, 52, {s: 9, c: [205, 218, 240]});
+  t(gespraech ? "Unterlage für die Versorgungsstelle" : "Versorgungsübersicht", M, 34, {s: 18, b: true, c: WHITE}); t("Schätzung des Ruhegehalts nach BeamtVG (Bund)" + (state.auswahl.max ? " - höchstmöglich (Endamt, Stufe 8)" : ""), M, 52, {s: 9, c: [205, 218, 240]});
   if (d.name) t(d.name, W0 - M, 32, {s: 13, b: true, c: WHITE, a: "right"});
   t([d.amtsbez, d.dienststelle].filter(Boolean).join("  ·  "), W0 - M, 48, {s: 8.5, c: [205, 218, 240], a: "right"});
   t("geb. " + dat(d.geburt) + "  ·  " + r.gruppe + " Stufe " + r.stufe, W0 - M, 61, {s: 8.5, c: [175, 195, 230], a: "right"});
@@ -631,9 +893,45 @@ function makePdf() {
   tl.forEach(x => { if (y > 790) return; t(dat(x.d), M, y, {s: 8.5, c: x.k === "jub" ? ACC : INK, b: x.k === "jub" || x.k === "ende"}); t(x.n + (x.z ? "  (" + x.z + ")" : ""), M + 70, y, {s: 8.5, w: W0 - 2 * M - 70}); y += 12; });
   if (r.hinweise.length && y < 780) { y += 4; r.hinweise.forEach(hh => { if (y > 800) return; t("Hinweis: " + hh, M, y, {s: 7.5, c: ACC, w: W0 - 2 * M}); y += 11; }); }
   const n = new Date();
+  const fuss = () => t("Erstellt am " + pad2(n.getDate()) + "." + pad2(n.getMonth() + 1) + "." + n.getFullYear() + " mit dem Pensionsrechner " + APP_VERSION + " · Werte-Stand " + dat(state.basis && state.basis.stand || WERTE_STAND) + " · Schätzung ohne Gewähr, verbindlich ist die Versorgungsauskunft.", W0 / 2, 828, {s: 6.3, c: GREY, a: "center"});
+  if (gespraech) {
+    fuss(); doc.addPage();
+    const neu = () => { fuss(); doc.addPage(); y = 50; };
+    const need = k => { if (y + k > 805) neu(); };
+    doc.setFillColor(...NAVY); doc.rect(0, 0, W0, 30, "F"); t("Unterlage für die Versorgungsstelle – Seite 2" + (d.name ? "  ·  " + d.name : ""), M, 20, {s: 10, b: true, c: WHITE});
+    y = 52;
+    const sec2 = s2 => { y += 8; need(40); sec(s2); };
+    const row2 = (a, b) => { need(14); row(a, b); };
+    sec2("Persönliche und dienstliche Daten");
+    row2("Name", d.name || "–"); row2("Amtsbezeichnung / Dienststelle", [d.amtsbez, d.dienststelle].filter(Boolean).join(", ") || "–");
+    row2("Geburtsdatum", dat(d.geburt)); row2("Laufbahn", laufbahn()); row2("Besoldungsgruppe, Stufe heute", (d.gruppe || "–") + ", Stufe " + (d.stufe || "–") + (d.stufeSeit ? " seit " + dat(d.stufeSeit) : ""));
+    row2("Beginn Beamtenverhältnis beim Bund", dat(d.eintritt)); if (d.amtSeit) row2("Im jetzigen Amt seit", dat(d.amtSeit));
+    row2("Familienstand", d.fz1 === "Ja" ? "verheiratet / Lebenspartnerschaft" : "ledig / geschieden / verwitwet"); row2("Schwerbehindert", d.sb === "Ja" ? "ja" : "nein");
+    (d.kids || []).forEach((c, i) => row2("Kind " + (i + 1), "geb. " + dat(c.geb) + (c.bis ? ", Kindergeld bis " + dat(c.bis) : "") + (c.kez === "Ja" ? ", Erziehung mir zugeordnet" : "")));
+    sec2("Zeiten");
+    const vz = [["Berufsausbildung", d.lehreVon, d.lehreBis, d.lehreVorg === "Ja" ? "Einstellungsvoraussetzung" : "keine Voraussetzung"], ["Bundeswehr", d.bwVon, d.bwBis, d.bwArt || "Wehr-/Zivildienst"], ["Beamter anderer Dienstherr", d.landVon, d.landBis, num(d.landProz) > 0 ? d.landProz + " %" : "Vollzeit"], ["Arbeitnehmer öffentlicher Dienst", d.adVon, d.adBis, num(d.adProz) > 0 ? d.adProz + " %" : "Vollzeit"]].filter(x => x[1]);
+    vz.forEach(x => row2(x[0] + (x[3] ? " (" + x[3] + ")" : ""), dat(x[1]) + " - " + dat(x[2])));
+    if (num(d.hochschuleTage) > 0) row2("Hochschul-/Fachschulzeit", de(num(d.hochschuleTage), 0) + " Tage");
+    (d.teilzeit || []).forEach(x => row2("Teilzeit/Beurlaubung " + (x.proz || "") + " %", dat(x.von) + " - " + dat(x.bis)));
+    if (!vz.length && !(d.teilzeit || []).length) row2("Keine Vordienst- oder Teilzeiten eingetragen", "");
+    sec2("Zulagen, Rente und Besonderheiten");
+    if (d.pz === "Ja") row2("Polizeizulage seit " + dat(d.pzVon) + (d.pzBis ? " bis " + dat(d.pzBis) : "") + (num(d.pzVorher) ? ", früher " + d.pzVorher + " Jahre" : ""), r.pz && r.pz.rgf ? "ruhegehaltfähig" : "noch nicht ruhegehaltfähig");
+    if (d.mz === "Ja") row2("Zulage maritimer Bereich, " + (d.mzJahre || "?") + " Jahre", eur(zulBetrag("mz")));
+    if (r.rente) row2("Gesetzliche Rente ab " + dat(r.rente.ab) + " laut Renteninformation", eur(r.rente.betrag));
+    if (r.va) row2("Kürzung Versorgungsausgleich", "-" + eur(r.va));
+    if (r.unfall) row2(r.unfall.qual ? "Erhöhtes Unfallruhegehalt (§ 37)" : "Unfallruhegehalt (§ 36)", de(r.satz) + " %");
+    row2("Witwen-/Witwergeld (§ 20) / Halbwaisengeld (§ 24)", eur(r.hinterbl.witwe) + " / " + eur(r.hinterbl.halb));
+    if (r.hzv.vorRegel) row2("Hinzuverdienstgrenze bis zur Altersgrenze (§ 53)", eur(r.hzv.hg));
+    sec2("Meine Fragen");
+    vstFragen(r).forEach((f, i) => { need(24); t((i + 1) + ".", M, y, {s: 8.5, b: true}); const lines = doc.splitTextToSize(pdfTxt(f), W0 - 2 * M - 16); doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.text(lines, M + 16, y); y += 12 * lines.length + 2; });
+    sec2("Unterlagen");
+    ["Letzte Bezügemitteilung", "Ernennungsurkunden", "Nachweise Ausbildung, Bundeswehr, frühere Dienstherren", "Teilzeit- und Beurlaubungsbescheide", "Geburtsurkunden der Kinder", "Renteninformation / Rentenbescheid", "ggf. Schwerbehindertenausweis, Scheidungsurteil, Dienstunfallbescheid"].forEach(u => { need(13); doc.setDrawColor(...GREY); doc.rect(M, y - 7, 7, 7); t(u, M + 14, y, {s: 8.5}); y += 13; });
+    sec2("Notizen aus dem Gespräch");
+    doc.setDrawColor(200, 206, 216); doc.setLineWidth(.5); while (y < 800) { doc.line(M, y + 8, W0 - M, y + 8); y += 20; }
+  }
   t("Erstellt am " + pad2(n.getDate()) + "." + pad2(n.getMonth() + 1) + "." + n.getFullYear() + " mit dem Pensionsrechner " + APP_VERSION + " · Werte-Stand " + dat(state.basis && state.basis.stand || WERTE_STAND) + " · Schätzung ohne Gewähr, verbindlich ist die Versorgungsauskunft.", W0 / 2, 828, {s: 6.3, c: GREY, a: "center"});
-  doc.setProperties({title: "Versorgungsübersicht" + (d.name ? " – " + d.name : ""), author: d.name || ""});
-  const fn = "Versorgungsübersicht " + todayIso() + (d.name ? " " + d.name.replace(/[\\/:*?"<>|]/g, "") : "") + ".pdf";
+  doc.setProperties({title: (gespraech ? "Unterlage Versorgungsstelle" : "Versorgungsübersicht") + (d.name ? " – " + d.name : ""), author: d.name || ""});
+  const fn = (gespraech ? "Unterlage Versorgungsstelle " : "Versorgungsübersicht ") + todayIso() + (d.name ? " " + d.name.replace(/[\\/:*?"<>|]/g, "") : "") + ".pdf";
   return {blob: doc.output("blob"), name: fn, doc};
 }
 $("pdfBtn").onclick = () => {

@@ -14,6 +14,20 @@ Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz
 - **Gesetzliche Rente** aus der Renteninformation mit Ruhensregelung § 55 BeamtVG (Höchstgrenze ab 17, Endstufe, Abschlag), freiwillige Beiträge anrechnungsfrei, Gesamtversorgung brutto/netto mit Besteuerungsanteil
 - Vordienstzeiten (Ausbildung, Bundeswehr, Land, Angestellter) und Kinder mit Kindergeld-Ende und Kindererziehungszuschlag, jeweils mit Info-Knopf
 - PDF „Versorgungsübersicht“ mit Name, Sicherung als Datei
+- **Neu in Version 2.0** – alles in aufklappbaren Bereichen sortiert (Startseite, Meine Daten, Werte):
+  - Hinterbliebene: Witwen-/Witwergeld 55 %, Halb-/Vollwaisengeld 12/20 %, Sterbegeld (§§ 18–25 BeamtVG)
+  - Beihilfe im Ruhestand 70 % (§ 46 BBhV) mit Schätzung des PKV-Beitrags, übernehmbar in die Netto-Rechnung
+  - Teilzeit/Elternzeit-Rechner: was kostet ein Jahr weniger Arbeit an Pension
+  - Länger arbeiten: Hinausschieben bis 3 Jahre (§ 53 BBG) mit 10 % Zuschlag (§ 7a BBesG); Hinweis Altersteilzeit Bund (§ 93 BBG, kein Neubeginn seit 2023)
+  - Hinzuverdienst im Ruhestand mit Höchstgrenzen und 20 % Mindestbelassung (§ 53 BeamtVG)
+  - Dienstunfall: Unfallruhegehalt § 36 (+20 Punkte, 66,67–75 %) und erhöhtes Unfallruhegehalt § 37 (80 % aus übernächster Besoldungsgruppe)
+  - Versorgungsausgleich nach Scheidung als Kürzungsbetrag (§ 57 BeamtVG)
+  - Kaufkraft in heutigen Euro mit eigener Inflationsannahme
+  - Szenarien speichern und nebeneinander vergleichen
+  - Fristen und Erinnerungen, als Kalenderdatei (.ics)
+  - Verlauf des Ruhegehaltssatzes je Dienstjahr als Grafik
+  - PDF „Unterlage für die Versorgungsstelle“ mit Daten, Zeiten, Fragen, Unterlagen-Checkliste und Notizfeld
+- Alle Gesetzeswerte (auch die neuen) stehen in `werte.json` und werden mit „Werte aktualisieren“ übernommen
 
 **Zulagen per Haken**: Polizeizulage, Amtszulage, maritime Zulage und eigene Zulagen sind mit aktuellen Beträgen hinterlegt und frei änderbar. Pflichtfelder sind orange, hinterlegte Werte grün markiert.
 
