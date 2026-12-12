@@ -1,0 +1,22 @@
+# Pensionsrechner (Bundesbeamte, Zoll)
+
+Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz des Bundes – aufgebaut wie die Arbeitszeit-App.
+
+**Was sie rechnet**
+- Resttage bis zur Pension (Countdown, Jahre/Monate/Tage, Arbeitstage)
+- Ruhegehaltfähige Dienstbezüge (§ 5 BeamtVG, Faktor 0,9901): Grundgehalt mit automatischem Stufenaufstieg, Familienzuschlag Stufe 1, Amtszulage, **Polizeizulage (Vorbem. Nr. 9 BBesO, ruhegehaltfähig nach 10 Jahren, Nr. 3a)**, maritime Zulage, weitere Zulagen
+- Ruhegehaltfähige Dienstzeit mit Teilzeit/Beurlaubung, Vordienstzeiten, Hochschulzeit (max. 855 Tage), Zurechnungszeit bei Dienstunfähigkeit
+- Ruhegehaltssatz 1,79375 % je Jahr, höchstens 71,75 %
+- Versorgungsabschlag 3,6 % je Jahr (max. 14,4 % Antrag ab 63, max. 10,8 % Schwerbehinderung/Dienstunfähigkeit), Ausnahmen 65/45 und 63/40
+- Mindestversorgung (35 % bzw. 65 % aus A 4 Endstufe + 30,68 €)
+- Vergleich „früher gehen“ für jedes Alter, Dienstjubiläen 25/40/50 (DJubV), Altersgrenzen nach §§ 51, 52 BBG
+- PDF „Versorgungsübersicht“ mit Name, Sicherung als Datei
+
+**Alle Werte sind in der App änderbar** (⚙︎ Werte und Gesetz). Der Knopf **„Werte jetzt aktualisieren“** holt `werte.json` aus diesem Repo.
+Ändert sich ein Prozentsatz oder die Besoldung, wird nur `werte.json` angepasst und `stand` erhöht.
+
+**Stand der Werte: 12.12.2026.** Besoldung Bund ab 1. 5. 2026 wird als Abschlag unter Vorbehalt gezahlt (+3,0 % ab 4/2025, +2,8 % ab 5/2026); das Anpassungs- und Alimentationsgesetz ist noch nicht beschlossen. Die Entwurfstabelle (Stufe 1 entfällt, Familienzuschlag Stufe 1 eingebaut) ist zum Vergleich wählbar.
+
+Schätzung ohne Gewähr – verbindlich ist die Versorgungsauskunft der Versorgungsdienststelle.
+
+Installation: siehe `LIESMICH.txt`.

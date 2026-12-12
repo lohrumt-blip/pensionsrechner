@@ -1,0 +1,12 @@
+Pensionsrechner-App (eigenstaendig, ohne Claude-Abo)
+
+1. Alle Dateien in diesem Ordner auf GitHub Pages hochladen (Repo -> Settings -> Pages -> Branch "main").
+2. Die Adresse auf dem iPhone in Safari oeffnen.
+3. Teilen -> "Zum Home-Bildschirm".
+Die App funktioniert danach auch offline. Deine Daten bleiben nur auf dem iPhone:
+bitte ab und zu unter Einstellungen -> "Sicherung speichern" eine Sicherung machen.
+
+Werte aktualisieren: Die App holt die Datei werte.json aus diesem Repo
+(Prozentsaetze, Abschlaege, Altersgrenzen, Zulagen, Besoldungstabelle).
+Wenn sich etwas aendert, wird nur werte.json angepasst ("stand" erhoehen) - die App
+bietet die neuen Werte dann beim naechsten Start bzw. per Knopf an.
