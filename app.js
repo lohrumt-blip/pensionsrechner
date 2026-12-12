@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.7";
+const APP_VERSION = "Version 2.8";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -894,7 +894,6 @@ const DGROUPS = [
     ["land", "Bundesland (Wohnsitz)", "für die Kirchensteuer: 8 % in Bayern und Baden-Württemberg, sonst 9 %", LAENDER], ["kirche", "Kirchensteuerpflichtig", "", JN],
     ["splitting", "Veranlagung", "Splitting bei Verheirateten", ["Einzeln", "Zusammen (Splitting)"]], ["partnerZve", "Zu versteuerndes Einkommen Partner (€/Jahr)", "nur bei Splitting, z. B. aus dem Steuerbescheid", "num"],
     ["sonstEink", "Weitere Einkünfte (€/Jahr)", "z. B. Rente, Mieteinnahmen (zu versteuern)", "num"],
-    ["pkvHeute", "PKV-Beitrag heute (€/Monat)", "Kranken- und Pflegeversicherung nur für dich – daraus schätzt die App den Beitrag im Ruhestand", "num"],
     ["pkvZ", "Enthält den gesetzlichen Zuschlag 10 %?", "steht auf der Beitragsrechnung; entfällt ab 60", JN.slice().reverse()],
     ["pkv", "Beitrag im Ruhestand, falls bekannt (€/Monat)", "ersetzt die Schätzung, z. B. aus einem Angebot deiner PKV", "num"], ["pkvAbz", "davon steuerlich absetzbar (%)", "Basisabsicherung, steht in der Bescheinigung der PKV; Standard 80 %", "num"],
     ["steuer", "Nur bei „Pauschal“: Steuern (%)", "Standard 15 %", "num"]]]];
@@ -932,7 +931,7 @@ const INFO = {
   hs: "Studium zählt nur, wenn es vorgeschrieben war (§ 12): Hochschule höchstens 855 Tage, Fachschule höchstens 1 095 Tage, alles zusammen höchstens 1 095 Tage. Das Studium an der Hochschule des Bundes als Anwärter ist schon Beamtenzeit. Verbindlich ist eine Vorabentscheidung der Versorgungsstelle (auf Antrag)."
 };
 Object.assign(INFO, {
-  pkvHeute: "Steht auf deiner Beitragsrechnung oder im Versicherungsschein: Monatsbeitrag Krankheitskosten- plus Pflegepflichtversicherung für dich allein. Krankentagegeld weglassen.",
+  pkvHeute: "Trag einfach ein, was du heute im Monat an die PKV zahlst (Kranken- und Pflegeversicherung nur für dich, ohne Krankentagegeld – steht auf der Beitragsrechnung). Im Ruhestand zahlt die Beihilfe 70 % statt 50 %, deshalb wird dein Beitrag automatisch heruntergerechnet und von der Netto-Pension abgezogen. Feinheiten findest du unter „Beihilfe und PKV im Ruhestand“.",
   hzvEink: "Brutto aus Arbeit, Selbständigkeit oder Gewerbe. Angerechnet wird je Monat ein Zwölftel des Jahreseinkommens (§ 53 Abs. 7). Minijob zählt mit.",
   hzvOed: "Arbeit im öffentlichen Dienst (Bund, Land, Kommune und vergleichbare Einrichtungen) heißt Verwendungseinkommen. Es wird auch nach der Altersgrenze angerechnet, Arbeit in der Privatwirtschaft nicht.",
   vaKuerzung: "Nach einer Scheidung wird ein Teil der Anwartschaft auf den Ex-Partner übertragen. Die Versorgungsstelle teilt dir den monatlichen Kürzungsbetrag mit; er steigt mit jeder Besoldungserhöhung. Den Betrag hier eintragen.",
@@ -1012,7 +1011,7 @@ function fillDaten() {
   const stZul = [d.pz === "Ja" && !d.pzVon ? "Polizeizulage seit" : ""].filter(Boolean);
   h += `<section class="stamm"><h3>Stammdaten <span class="tg ${stOffen + stZul.length ? "req" : "def"}">${stOffen + stZul.length ? (stOffen + stZul.length) + " offen" : "vollständig"}</span></h3><p class="note" style="margin:0 0 6px">Das braucht die Berechnung. Einmal ausfüllen – alles Weitere unten ist freiwillig.</p>`;
   STAMM.forEach(([n, l, info, opts]) => h += feld(n, l, info, opts, REQ.includes(n)));
-  h += `<h4 class="sub">Zulagen, die für die Pension zählen</h4><p class="note" style="margin:0 0 6px">Schalter an, wenn du sie bekommst – dann erscheinen die Felder.</p>` + zulagenHtml("stamm") + `</section>`;
+  h += `<h4 class="sub">Zulagen, die für die Pension zählen</h4><p class="note" style="margin:0 0 6px">Schalter an, wenn du sie bekommst – dann erscheinen die Felder.</p>` + zulagenHtml("stamm") + `<h4 class="sub">Private Krankenversicherung</h4>` + feld("pkvHeute", "Mein PKV-Beitrag heute (€/Monat)", "freiwillig – wird vom Netto abgezogen", "num") + `</section>`;
   if (modus() === "einfach") h += `<p class="note" style="margin:-4px 4px 10px">Modus Einfach: nur die wichtigsten Felder. Vordienstzeiten, Teilzeit, Rente und Steuern gibt es im Modus Experte (oben auf der Startseite umschalten).</p>`;
   DGROUPS.forEach(([g, items], gi) => {
     if (modus() === "einfach" && !DG_EINFACH.includes(g)) return;
