@@ -166,8 +166,6 @@ button{cursor:pointer}
 .seg button{border:0;background:transparent;border-radius:9px;min-height:38px;padding:0 16px;font-weight:700;font-size:15px;color:var(--mute)}
 .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .modebar .btn{margin-left:auto}
-#meilen{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px}
-#meilen:empty{display:none}
 .ms{display:inline-flex;align-items:center;gap:7px;background:var(--chip);border-radius:999px;padding:6px 12px 6px 9px;font-size:13px;line-height:1.2}
 .ms i{width:10px;height:10px;border-radius:50%;flex:none;background:var(--mute)}
 .ms.ok i{background:var(--good)}.ms.soon i{background:var(--acc)}.ms.bad i{background:var(--bad)}
@@ -195,6 +193,15 @@ button{cursor:pointer}
 .z45.lbl{font-size:12px;color:var(--mute)}
 .res45{border:2px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}.res45.ok{border-color:var(--good)}.res45.bad{border-color:var(--bad)}.res45.soon{border-color:var(--acc)}
 .res45 .big2{display:block}
+.opt,.hinwD{margin-top:10px}
+.opt>summary,.hinwD>summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--navy2);list-style:none;padding:6px 0}
+.opt>summary::-webkit-details-marker,.hinwD>summary::-webkit-details-marker{display:none}
+.opt>summary::before,.hinwD>summary::before{content:"▸ ";}.opt[open]>summary::before,.hinwD[open]>summary::before{content:"▾ "}
+.hinwD>summary{color:var(--acc)}
+#meilen{display:flex;flex-wrap:wrap;gap:6px}
+#meilenD .ab{padding-top:10px}
+.more{border:0;background:none;color:var(--navy2);font:inherit;font-weight:700;padding:0 2px;cursor:pointer;text-decoration:underline}
+.konto .chips{gap:4px}
 a{color:var(--navy2)}
 .src li{margin-bottom:6px;font-size:14px}
 @media(max-width:420px){.konto{grid-template-columns:1fr}.konto .big{font-size:36px}.set{grid-template-columns:minmax(0,1fr) 130px}.mrow{font-size:14px}}
@@ -219,7 +226,7 @@ a{color:var(--navy2)}
     <div><div class="lbl">Resttage bis zur Pension</div><div class="big acc" id="cTage">–</div><div class="lbl" id="cDatum"></div></div>
     <div class="mini"><div><span class="lbl">Jahre</span><b id="cJ">–</b></div><div><span class="lbl">Monate</span><b id="cM">–</b></div><div><span class="lbl">Tage</span><b id="cT">–</b></div></div>
     <div class="prog" aria-hidden="true"><i id="cProg" style="width:0"></i></div>
-    <div class="chips" id="cChips"></div>
+    <div class="lbl" id="cChips" style="grid-column:1/-1;margin-top:-4px"></div>
   </section>
 
   <section class="konto" id="ergK" aria-label="Ergebnis">
@@ -228,20 +235,20 @@ a{color:var(--navy2)}
     <div class="chips" id="eChips"></div>
   </section>
 
-  <section class="sec" id="meilen" aria-label="Meilensteine"></section>
+  <details class="acc" id="meilenD" data-acc0="meilen"><summary><span class="ai">✓</span><span class="at"><b>Meilensteine</b><small id="meilenSum"></small></span></summary><div class="ab"><div id="meilen"></div></div></details>
 
   <div class="sec">
     <h3>Wann in den Ruhestand?</h3>
     <div class="grid3" id="artCh"></div>
     <div id="alterSl"></div>
-    <div id="maxBox"></div>
+
     <div id="wunschBox" hidden style="margin-top:10px">
       <div class="set"><div class="lt">Ruhestand ab (Datum)<small id="wunschInfo">Beginn des Ruhestands, meist der 1. eines Monats</small></div><input type="date" id="wunsch"></div>
       <div class="set" id="duBox" hidden><div class="lt">Dienstunfähigkeit durch Dienstunfall<small>dann kein Abschlag (§ 14 Abs. 3 BeamtVG nur „nicht auf Dienstunfall beruhend“)</small></div><select id="duDienst"><option>Nein</option><option>Ja</option></select></div>
       <div class="set" id="duQualBox" hidden><div class="lt">Qualifizierter Dienstunfall (§ 37)<small>besondere Lebensgefahr oder rechtswidriger Angriff, Minderung der Erwerbsfähigkeit mindestens 50 %</small></div><select id="duQual"><option>Nein</option><option>Ja</option></select></div>
     </div>
-    <button class="btn small" id="freiBtn" style="margin-top:10px;width:100%">Früher ohne Abschlag gehen? Jetzt prüfen</button>
-    <div id="hinw"></div>
+    <details class="opt" id="optD"><summary>Weitere Optionen</summary><div id="maxBox"></div><button class="btn small" id="freiBtn" style="margin-top:8px;width:100%">Früher ohne Abschlag gehen? Prüfen</button></details>
+    <details class="hinwD" id="hinwD" hidden><summary id="hinwSum"></summary><div id="hinw"></div></details>
   </div>
 
   <h2 class="grp">Ergebnis im Detail</h2>

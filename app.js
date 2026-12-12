@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.5";
+const APP_VERSION = "Version 2.6";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -156,21 +156,20 @@ function renderTop(r) {
   const prz = ges > 0 ? Math.max(0, Math.min(100, ver / ges * 100)) : 0;
   $("cProg").style.width = prz.toFixed(1) + "%";
   const at = arbeitstage(heute, r.letzterTag);
-  $("cChips").innerHTML = `<span>${de(prz, 1)} % der Dienstzeit geschafft</span><span>ca. ${at.toLocaleString("de-DE")} Arbeitstage Mo–Fr</span><span>${Math.floor(rest / 7).toLocaleString("de-DE")} Wochen</span>`;
+  $("cChips").textContent = de(prz, 0) + " % geschafft · ca. " + at.toLocaleString("de-DE") + " Arbeitstage · " + Math.floor(rest / 7).toLocaleString("de-DE") + " Wochen";
   // Ergebnis
   $("eBrutto").textContent = eur(r.brutto);
   $("eNetto").textContent = "netto " + eur(r.netto) + (r.st.modus === "Pauschal" ? " (pauschal geschätzt)" : " nach Steuern" + (r.pkv ? " und PKV" : ""));
   $("eSatz").textContent = de(r.satz) + " %"; $("eJahre").textContent = de(r.dienst.jahre); $("eAbs").textContent = de(r.abschlag.proz, 1) + " %";
-  const chips = [state.auswahl.max ? `<span class="ok">Höchstmöglich</span>` : "", `<span>${esc(r.gruppe)} Stufe ${r.stufe}</span>`, `<span>mit ${r.alter} Jahren</span>`];
+  const chips = [`<span>${esc(r.gruppe)} St. ${r.stufe} · mit ${r.alter} J.</span>`, state.auswahl.max ? `<span class="ok">Höchstmöglich</span>` : ""];
   if (r.mindest.greift) chips.push(`<span class="warn">Mindestversorgung</span>`);
-  if (r.pz) chips.push(r.pz.rgf ? `<span class="ok">Polizeizulage ruhegehaltfähig</span>` : `<span class="warn">Polizeizulage noch nicht ruhegehaltfähig</span>`);
-  if (r.satz >= num(w.hoechstsatz)) chips.push(`<span class="ok">Höchstsatz</span>`);
   if (r.unfall) chips.push(`<span class="warn">${r.unfall.qual ? "Erhöhtes Unfallruhegehalt § 37" : "Unfallruhegehalt § 36"}</span>`);
   if (r.va) chips.push(`<span class="warn">Versorgungsausgleich −${de(r.va, 0)} €</span>`);
   if (r.hinaus) chips.push(`<span class="ok">${r.hinaus.monate} Monate länger · Zuschlag ${de(r.hinaus.zuschlag, 0)} €</span>`);
   if (r.rente) chips.push(`<span class="warn">mit Rente: ${de(r.rente.gesamt, 0)} € brutto · ${de(r.rente.netto, 0)} € netto</span>`);
   $("eChips").innerHTML = chips.join("");
   $("hinw").innerHTML = r.hinweise.map(h => `<p class="note warn">${esc(h)}</p>`).join("");
+  $("hinwD").hidden = !r.hinweise.length; $("hinwSum").textContent = "⚠ " + r.hinweise.length + (r.hinweise.length === 1 ? " Hinweis zu deiner Berechnung" : " Hinweise zu deiner Berechnung");
 }
 function render() {
   const d = state.daten, w = W();
@@ -188,7 +187,7 @@ function render() {
     ["cTage", "cJ", "cM", "cT", "eBrutto", "eSatz", "eJahre", "eAbs"].forEach(id => $(id).textContent = "–");
     $("cDatum").textContent = "Es fehlt: " + r.fehler.join(", "); $("eNetto").textContent = ""; $("cChips").innerHTML = ""; $("eChips").innerHTML = "";
     ["vgl", "dBez", "dZeit", "dBer", "tl", "hinw", "verlauf", "tHinterbl", "tBh", "tTz", "tHinaus", "tHzv", "tInf", "tFristen", "tVst"].forEach(id => $(id).innerHTML = "");
-    renderSzen(); $("meilen").innerHTML = ""; $("alterSl").innerHTML = ""; applyView();
+    renderSzen(); $("meilen").innerHTML = ""; $("meilenSum").textContent = ""; $("hinwD").hidden = true; $("alterSl").innerHTML = ""; applyView();
     return;
   }
   const heute = todayIso();
@@ -280,7 +279,23 @@ function render() {
   renderTools(r);
   renderAlterSl(r);
   applyView();
+  kuerzen(document.querySelector("main.wrap"));
 }
+// Lange Erklärtexte: erster Satz bleibt, der Rest kommt hinter „mehr“
+function kuerzen(root) {
+  if (!root) return;
+  root.querySelectorAll(".ab p.note:not([data-k]), .fbox p:not([data-k]), .ab .zrow small:not([data-k]), .frow small:not([data-k])").forEach(p => {
+    p.dataset.k = "1";
+    const h = p.innerHTML, txt = p.textContent; if (txt.length < 150) return;
+    const re = /[.!?:] (?=[A-ZÄÖÜ„(])/g; let m, cut = -1;
+    while ((m = re.exec(h))) { if (m.index > 50) { cut = m.index + 1; break; } }
+    if (cut < 0 || h.length - cut < 40) return;
+    const a = h.slice(0, cut), b = h.slice(cut);
+    if ((a.match(/</g) || []).length !== (a.match(/>/g) || []).length || (a.match(/<b>/g) || []).length !== (a.match(/<\/b>/g) || []).length) return;
+    p.innerHTML = a + ` <button class="more" aria-expanded="false">mehr</button><span class="rest" hidden>${b}</span>`;
+  });
+}
+document.addEventListener("click", e => { const b = e.target.closest("button.more"); if (!b) return; e.preventDefault(); e.stopPropagation(); const r = b.nextElementSibling; if (r) { r.hidden = !r.hidden; b.textContent = r.hidden ? "mehr" : "weniger"; b.setAttribute("aria-expanded", String(!r.hidden)); } }, true);
 $("artCh").addEventListener("click", e => {
   const b = e.target.closest("[data-art]"); if (!b) return;
   state.auswahl.art = b.dataset.art;
@@ -363,7 +378,7 @@ function renderTools(r) {
   const hbMax = 600, hbVal = Math.max(0, Math.min(hbMax, Math.round((P.D(HB.tod) - mon0) / (30.4375 * 86400000))));
   $("tHinterbl").innerHTML = `<div class="sl"><div class="lt"><span>Angenommener Todestag</span><b id="hbSlV">${dat(HB.tod)}</b></div><input type="range" id="hbSl" min="0" max="${hbMax}" step="1" value="${hbVal}" aria-label="Angenommener Todestag"><div class="ends"><span>heute</span><span>in 50 Jahren</span></div></div><div id="hbRes">${HB.res}</div>${HB.ang}`;
   setSum("hinterbl", HB.sum);
-  $("hbSl").oninput = e => { state.daten.todAnnahme = P.iso(P.addMonths(mon0, +e.target.value)); const x = hbBlock(aktuell()); $("hbRes").innerHTML = x.res; $("hbSlV").textContent = dat(x.tod); setSum("hinterbl", x.sum); };
+  $("hbSl").oninput = e => { state.daten.todAnnahme = P.iso(P.addMonths(mon0, +e.target.value)); const x = hbBlock(aktuell()); $("hbRes").innerHTML = x.res; kuerzen($("hbRes")); $("hbSlV").textContent = dat(x.tod); setSum("hinterbl", x.sum); };
   $("hbSl").onchange = () => { persist(); render(); };
   // Beihilfe und PKV
   const PK = pkvSchaetzung(w), nK = kinderHeute(), bhA = PK ? PK.bhA : (nK >= 2 ? num(w.bhAktivKinder) : num(w.bhAktiv)), bhR = num(w.bhRuhe);
@@ -387,7 +402,7 @@ function renderTools(r) {
     <div class="sl"><div class="lt"><span>Arbeitszeit${infoBtn("tzProz")}</span><b id="tzPV">${TZ.tzP ? de(TZ.tzP, 0) + " %" : "0 % (Elternzeit)"}</b></div>${infoBox("tzProz")}<input type="range" id="tzPSl" min="0" max="90" step="5" value="${TZ.tzP}"><div class="ends"><span>0 % Elternzeit</span><span>90 %</span></div></div>
     ${tf("tzAb", "Ab", "leer = ab heute", "", "date")}<div id="tzRes">${TZ.res}</div>`;
   setSum("tz", TZ.sum);
-  const tzLive = () => { const x = tzBlock(aktuell()); $("tzRes").innerHTML = x.res; $("tzJV").textContent = de(x.tzJ, 1) + " Jahre"; $("tzPV").textContent = x.tzP ? de(x.tzP, 0) + " %" : "0 % (Elternzeit)"; setSum("tz", x.sum); };
+  const tzLive = () => { const x = tzBlock(aktuell()); $("tzRes").innerHTML = x.res; kuerzen($("tzRes")); $("tzJV").textContent = de(x.tzJ, 1) + " Jahre"; $("tzPV").textContent = x.tzP ? de(x.tzP, 0) + " %" : "0 % (Elternzeit)"; setSum("tz", x.sum); };
   $("tzJSl").oninput = e => { state.daten.tzJahre = e.target.value; tzLive(); }; $("tzPSl").oninput = e => { state.daten.tzProz = e.target.value; tzLive(); };
   $("tzJSl").onchange = $("tzPSl").onchange = () => { persist(); render(); };
   // Länger arbeiten
@@ -556,7 +571,8 @@ document.querySelector("main.wrap").addEventListener("change", e => {
   state.daten[i.dataset.d] = i.value.trim(); persist(); render();
 });
 document.querySelector("main.wrap").addEventListener("click", e => { const ib = e.target.closest(".ab [data-info]"); if (ib) { e.preventDefault(); const p = $("info-" + ib.dataset.info); if (p) p.hidden = !p.hidden; } });
-document.querySelectorAll("details.acc").forEach(el => {
+$("meilenD").open = !!(state.offen && state.offen.meilen0); $("meilenD").addEventListener("toggle", () => { state.offen.meilen0 = $("meilenD").open; persist(); });
+document.querySelectorAll("details.acc[data-acc]").forEach(el => {
   if (!state.offen) state.offen = {};
   el.open = !!state.offen[el.dataset.acc];
   el.addEventListener("toggle", () => { state.offen[el.dataset.acc] = el.open; persist(); if (el.open && ["verlauf", "hinaus", "szen"].includes(el.dataset.acc)) render(); });
@@ -621,6 +637,8 @@ function renderMeilen(r) {
   const jub = P.zeitstrahl(datenEff(), w).find(x => x.k === "jub" && x.d >= heute);
   if (jub) M.push(ms("soon", "<b>" + esc(jub.n.replace("-jähriges Dienstjubiläum", " Jahre Dienst")) + "</b> am " + dat(jub.d)));
   $("meilen").innerHTML = M.join("");
+  const nOk = M.filter(x => x.includes('ms ok')).length, nBad = M.filter(x => x.includes('ms bad')).length, next = M.find(x => x.includes('ms soon'));
+  $("meilenSum").innerHTML = nOk + " von " + M.length + " erreicht" + (nBad ? " · " + nBad + "× Achtung" : "") + (next ? " · nächster: " + next.replace(/<[^>]+>/g, "").trim() : "");
   $("meilen").setAttribute("aria-label", "Meilensteine: " + M.length);
 }
 
@@ -896,7 +914,9 @@ function feld(n, l, info, opts, req) {
   const d = state.daten, has = d[n] !== undefined && d[n] !== "", def = DEFD[n];
   const tag = req ? TG_REQ : def !== undefined ? (has && String(d[n]) !== def ? TG_OWN : TG_DEF) : "";
   const cls = "set" + (opts === "text" ? " wide" : "") + (req ? " req" + (has ? "" : " leer") : "") + (def !== undefined && !(has && String(d[n]) !== def) ? " def" : "");
-  return `<div class="${cls}"><div class="lt">${esc(l)}${tag}${infoBtn(n)}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts, has ? d[n] : (def || ""), "")}</div>${infoBox(n)}`;
+  if (info && info.length > 48) { if (!INFO[n]) INFO[n] = info; else if (!INFO[n].startsWith(info)) INFO[n] = info + " " + INFO[n]; info = ""; }
+  const ib2 = infoBtn(n), ibx = infoBox(n);
+  return `<div class="${cls}"><div class="lt">${esc(l)}${tag}${ib2}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts, has ? d[n] : (def || ""), "")}</div>${ibx}`;
 }
 const INFO = {
   rente: "Neben der Pension wird eine gesetzliche Rente nicht einfach dazugezahlt: Pension und Rente zusammen dürfen eine Höchstgrenze nicht übersteigen (§ 55 BeamtVG). Die Grenze ist die Pension, die du hättest, wenn du ab 17 durchgehend Beamter gewesen wärst (Endstufe, höchstens 71,75 %, Abschlag wird übernommen). Was darüber liegt, wird von der Pension abgezogen – die Rente selbst bekommst du voll. Rente aus freiwilligen Beiträgen bleibt frei. Bei vollem Höchstsatz bringt die Rente unterm Strich also meist nichts zusätzlich.",
@@ -984,7 +1004,7 @@ function gruppenStatus(g, items) {
 }
 function fillDaten() {
   const d = state.daten;
-  let h = `<p class="hint"><span class="tg req">Pflichtfeld</span> muss ausgefüllt sein · <span class="tg def">Wert hinterlegt</span> ist schon mit aktuellem Wert vorbelegt · alle anderen Felder sind leer und freiwillig. Alles bleibt auf deinem Gerät. Die Daten aus der Bezügemitteilung und, wenn vorhanden, aus der Versorgungsauskunft machen die Schätzung genauer.</p>`;
+  let h = `<p class="hint"><span class="tg req">Pflichtfeld</span> muss ausgefüllt sein · <span class="tg def">Wert hinterlegt</span> ist schon mit aktuellem Wert vorbelegt · Rest freiwillig · alles bleibt auf deinem Gerät.</p>`;
   const stOffen = STAMM.filter(x => REQ.includes(x[0]) && !(d[x[0]] !== undefined && d[x[0]] !== "")).length;
   const stZul = [d.pz === "Ja" && !d.pzVon ? "Polizeizulage seit" : ""].filter(Boolean);
   h += `<section class="stamm"><h3>Stammdaten <span class="tg ${stOffen + stZul.length ? "req" : "def"}">${stOffen + stZul.length ? (stOffen + stZul.length) + " offen" : "vollständig"}</span></h3><p class="note" style="margin:0 0 6px">Das braucht die Berechnung. Einmal ausfüllen – alles Weitere unten ist freiwillig.</p>`;
