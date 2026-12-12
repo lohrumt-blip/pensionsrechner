@@ -189,6 +189,12 @@ button{cursor:pointer}
 .fbox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
 .fbox.ok{border-color:var(--good)}.fbox.soon{border-color:var(--acc)}.fbox.bad{border-color:var(--bad)}
 .fbox p{margin:4px 0 6px;font-size:14px}.fbox .ms b{font-size:15px}
+.z45{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) 36px;gap:6px;align-items:center;margin-bottom:6px}
+.z45 select,.z45 input{width:100%;font-size:14px;background:var(--input);border:1px solid var(--line);border-radius:10px;min-height:42px;padding:4px 6px}
+.z45 button{border:0;background:var(--chip);border-radius:10px;height:42px;font-size:18px}
+.z45.lbl{font-size:12px;color:var(--mute)}
+.res45{border:2px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}.res45.ok{border-color:var(--good)}.res45.bad{border-color:var(--bad)}.res45.soon{border-color:var(--acc)}
+.res45 .big2{display:block}
 a{color:var(--navy2)}
 .src li{margin-bottom:6px;font-size:14px}
 @media(max-width:420px){.konto{grid-template-columns:1fr}.konto .big{font-size:36px}.set{grid-template-columns:minmax(0,1fr) 130px}.mrow{font-size:14px}}
@@ -287,6 +293,14 @@ a{color:var(--navy2)}
   <div class="pn">
     <div class="sh"><h2>Ansicht</h2><button class="btn pri small" data-close>Fertig</button></div>
     <div class="sb" id="viewBody"></div>
+  </div>
+</section>
+
+<section class="sheet" id="chkS" aria-modal="true" role="dialog">
+  <div class="bd" data-close></div>
+  <div class="pn">
+    <div class="sh"><h2>Prüfung: mit 65 nach 45 Jahren</h2><button class="btn pri small" data-close>Fertig</button></div>
+    <div class="sb" id="chkBody"></div>
   </div>
 </section>
 

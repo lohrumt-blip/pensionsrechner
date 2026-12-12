@@ -350,7 +350,9 @@ function rechnePension(e, wIn, art, wunschDatum) {
   // Versorgungsabschlag § 14 Abs. 3
   let ref = null, max = 0, frei = false, grund = "";
   // Jahre für 45/40-Jahres-Ausnahme: Kalenderzeit Beamtenverhältnis (Teilzeit voll) + Vordienst + Kindererziehung/Pflege
-  const anrJahre = (dz.tage - tz.abzug + vor + pflichtTage) / 365 + (num(e.kindJahre) || 0) + (num(e.rvJahre) || 0);
+  const z45 = zeiten45(e, w, eintritt, ende);
+  out.z45 = z45;
+  const anrJahre = z45.jahre;
   out.anrJahre = r2(anrJahre);
   if (beginn < tRegel) {
     if (art === "du") {
@@ -514,6 +516,41 @@ function steuerRechnen(bruttoMonat, jahr, e, wIn) {
 const nf1 = x => (Math.round(x * 10) / 10).toFixed(1).replace(".", ",");
 
 // ---------- Zeitstrahl: Jubiläen, Stufen, Polizeizulage, Altersgrenzen
+// § 14 Abs. 3 Satz 5/6 BeamtVG: berücksichtigungsfähige Zeiten für 45/40 Jahre, tagesgenau, Überschneidungen nur einmal
+// zählen: ruhegehaltfähige Dienstzeit §§ 6, 8–10 (Teilzeit anteilig), § 6a, Pflichtbeitragszeiten § 14a Abs. 2 (nicht Arbeitslosigkeit),
+// Pflege § 50d, Kindererziehung bis zum 10. Lebensjahr (dem Beamten zugeordnet)
+function zeiten45(e, wIn, eintritt, ende) {
+  const w = Object.assign({}, WERTE, wIn || {}), L = [];
+  if (eintritt != null && ende != null && ende >= eintritt) L.push({n: "Beamtenzeit beim Bund", a: eintritt, b: ende, g: 1, k: "dienst", tz: true});
+  (e.vorZeiten || []).forEach(z => { const a = D(z.von), b = D(z.bis); if (a == null || b == null || b < a) return;
+    L.push({n: z.ausb ? "Berufsausbildung (Pflichtbeiträge Rente)" : z.n, a, b: Math.min(b, ende), g: z.ausb ? 1 : (z.anteil == null ? 1 : z.anteil), k: z.ausb ? "rv" : "dienst"}); });
+  (e.z45 || []).forEach(z => { const a = D(z.von), b = D(z.bis); if (a == null || b == null || b < a || z.art === "alo") return;
+    L.push({n: Z45ART[z.art] || "Weitere Zeit", a, b: Math.min(b, ende), g: 1, k: z.art || "rv"}); });
+  if (e.kez45 !== false) (e.kinderListe || []).filter(c => c.kez && D(c.geb) != null).forEach((c, i) => { const g = D(c.geb);
+    L.push({n: "Kindererziehung Kind " + (i + 1) + " bis zum 10. Lebensjahr", a: g, b: Math.min(vollendet(g, 10), ende), g: 1, k: "kind"}); });
+  const tzP = (e.teilzeit || []).map(p => ({a: D(p.von), b: D(p.bis), f: Math.max(0, Math.min(100, num(p.proz))) / 100})).filter(p => p.a != null && p.b != null && !isNaN(p.f));
+  const gueltig = L.filter(x => x.b >= x.a);
+  let tage = 0; const luecken = [];
+  if (gueltig.length) {
+    // Abschnitte zwischen allen Grenzen: innerhalb eines Abschnitts ist das Gewicht konstant
+    const pts = new Set();
+    gueltig.forEach(x => { pts.add(x.a); pts.add(x.b + DAY); });
+    tzP.forEach(p => { pts.add(p.a); pts.add(p.b + DAY); });
+    const P2 = [...pts].sort((x, y) => x - y), endEx = ende + DAY;
+    for (let i = 0; i < P2.length - 1; i++) {
+      const p0 = P2[i], p1 = Math.min(P2[i + 1], endEx); if (p0 >= endEx) break; if (p1 <= p0) continue;
+      let g = 0;
+      for (const x of gueltig) if (p0 >= x.a && p0 <= x.b) { let gx = x.g; if (x.tz) for (const p of tzP) if (p0 >= p.a && p0 <= p.b) gx = Math.min(gx, p.f); if (gx > g) g = gx; }
+      const len = Math.round((p1 - p0) / DAY);
+      tage += g * len;
+      if (g === 0 && len >= 31) luecken.push({von: iso(p0), bis: iso(p1 - DAY), tage: len});
+    }
+  }
+  const pausch = (num(e.kindJahre) || 0) + (num(e.rvJahre) || 0);
+  const jahre = r2(tage / 365.25 + pausch);
+  return {jahre, tage: Math.round(tage), pausch, liste: gueltig.map(x => ({n: x.n, von: iso(x.a), bis: iso(x.b), k: x.k, anteil: x.g})), luecken};
+}
+const Z45ART = {rv: "Pflichtbeiträge Rentenversicherung (Arbeit, Ausbildung)", kind: "Kindererziehung bis zum 10. Lebensjahr", pflege: "Pflege eines Angehörigen (§ 50d)", wehr: "Wehr- oder Zivildienst", dienst: "Weitere ruhegehaltfähige Dienstzeit", alo: "Arbeitslosigkeit (zählt nicht)"};
 // Hinterbliebene §§ 17–25, 61 BeamtVG: Beträge und Dauer, Todesfall am Tag tod (ISO)
 function hinterbliebene(r, e, wIn, tod, kids) {
   const w = Object.assign({}, WERTE, wIn || {});
@@ -583,6 +620,6 @@ function zeitstrahl(e, wIn) {
 }
 const fmt = x => (Math.round(x * 100) / 100).toLocaleString("de-DE", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
-const API = {hinterbliebene, hinzuverdienst, addYears, addMonths, tarif, versorgungsfreibetrag, steuerRechnen, TAB_GELTEND, TAB_ENTWURF, GRUPPEN, WERTE, rechnePension, zeitstrahl, regelGrenze, sbGrenze, stufeAm, jahreTage, ruhestandNach, num, D, iso};
+const API = {zeiten45, Z45ART, hinterbliebene, hinzuverdienst, addYears, addMonths, tarif, versorgungsfreibetrag, steuerRechnen, TAB_GELTEND, TAB_ENTWURF, GRUPPEN, WERTE, rechnePension, zeitstrahl, regelGrenze, sbGrenze, stufeAm, jahreTage, ruhestandNach, num, D, iso};
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Pension = API;
 })(this);

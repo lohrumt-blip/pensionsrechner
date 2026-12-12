@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.4";
+const APP_VERSION = "Version 2.5";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -60,7 +60,7 @@ function daten() {
   return {geburt: d.geburt, eintritt: d.eintritt, jubStart: d.jubStart || [d.eintritt, d.bwVon, d.landVon, d.adVon].filter(Boolean).sort()[0], gruppe: d.gruppe, stufe: num(d.stufe) || 1, stufeSeit: d.stufeSeit,
     amtszulage: azOn ? "eigene" : "keine", amtszulageBetrag: zulBetrag("az"), amtSeit: d.amtSeit, gruppeVorher: d.gruppeVorher, amtszulageVorher: d.amtszulageVorher || "keine",
     fz1: yes(d.fz1), kinder: 0, kinderListe: d.kidsOn === "Nein" ? [] : (d.kids || []).filter(c => c.on !== "Nein").map(c => ({geb: c.geb, bis: c.bis, kez: c.kez === "Ja"})), beamtStart: [d.eintritt, d.landVon].filter(Boolean).sort()[0], sb: yes(d.sb), pz: yes(d.pz), pzVon: d.pzVon, pzBis: d.pzBis, pzVorher: num(d.pzVorher) || 0, pzBetrag: d.pzBetrag,
-    mz: yes(d.mz), mzBetrag: zulBetrag("mz"), mzJahre: d.mzJahre, zulagen: zul, vorJahre: d.vorJahre, vorTage: d.vorTage, hochschuleTage: d.hochschuleTage, kindJahre: d.kindJahre, rvJahre: d.rvJahre,
+    mz: yes(d.mz), mzBetrag: zulBetrag("mz"), mzJahre: d.mzJahre, zulagen: zul, vorJahre: d.vorJahre, vorTage: d.vorTage, hochschuleTage: d.hochschuleTage, kindJahre: d.kindJahre, rvJahre: d.rvJahre, z45: d.z45 || [], kez45: d.kez45 !== "Nein",
     vorZeiten: [
       {n: "Berufsausbildung" + (yes(d.lehreVorg) ? " (für die Laufbahn vorgeschrieben, § 12)" : " – zählt nicht"), von: d.lehreVon, bis: d.lehreBis, zaehlt: yes(d.lehreVorg), ausb: true},
       {n: d.bwArt === "Soldat auf Zeit / Berufssoldat" ? "Bundeswehr, Soldat auf Zeit/Berufssoldat (§ 8)" : "Bundeswehr, Wehr-/Zivildienst (§ 9)", von: d.bwVon, bis: d.bwBis},
@@ -686,9 +686,10 @@ function renderFrei(r) {
   const t65 = P.ruhestandNach(geb, num(w.frei45Alter) || 65, 0);
   if (t65 < tReg) {
     const x = rechne("datum", P.iso(t65)), have = x.anrJahre, need = num(w.frei45Jahre) || 45;
-    if (have >= need - 1e-9) h += box("ok", "Mit " + w.frei45Alter + " ohne Abschlag: ab " + dat(P.iso(t65)), "Du hast dann " + de(have, 1) + " von " + need + " Jahren – das reicht. Ruhestand auf Antrag (§ 52 Abs. 3 BBG), kein Abschlag (§ 14 Abs. 3 Satz 5 BeamtVG). " + de((tReg - t65) / J * 12, 0) + " Monate früher als die Altersgrenze.", take(P.iso(t65)));
+    const pr = `<button class="btn pri small" data-chk45="1" style="margin-right:6px">Genau prüfen und Zeiten eintragen</button>`;
+    if (have >= need - 1e-9) h += box("ok", "Mit " + w.frei45Alter + " ohne Abschlag: ab " + dat(P.iso(t65)), "Du hast dann " + de(have, 1) + " von " + need + " Jahren – das reicht. Ruhestand auf Antrag (§ 52 Abs. 3 BBG), kein Abschlag (§ 14 Abs. 3 Satz 5 BeamtVG). " + de((tReg - t65) / J * 12, 0) + " Monate früher als die Altersgrenze.", pr + take(P.iso(t65)));
     else { const t45 = P.D(P.iso(t65 + Math.ceil((need - have) * 365.25) * 86400000)), ab = P.iso(P.D(P.iso(new Date(Date.UTC(new Date(t45).getUTCFullYear(), new Date(t45).getUTCMonth() + 1, 1)).getTime())));
-      h += box(P.D(ab) < tReg ? "soon" : "bad", "Mit " + w.frei45Alter + " nach " + need + " Jahren", "Mit " + w.frei45Alter + " hast du erst " + de(have, 1) + " Jahre. " + (P.D(ab) < tReg ? "Die " + need + " Jahre hast du ab " + dat(ab) + " – dann ohne Abschlag möglich." : "Die " + need + " Jahre erreichst du nicht vor der Altersgrenze.") + " Es zählen Dienstzeit (Teilzeit anteilig), Wehrdienst, Vordienstzeiten, Rentenpflichtbeiträge (z. B. Ausbildung), Kindererziehung bis 10 und Pflege – Überschneidungen nur einmal.", P.D(ab) < tReg ? take(ab) : ""); }
+      h += box(P.D(ab) < tReg ? "soon" : "bad", "Mit " + w.frei45Alter + " nach " + need + " Jahren", "Mit " + w.frei45Alter + " hast du erst " + de(have, 1) + " Jahre. " + (P.D(ab) < tReg ? "Die " + need + " Jahre hast du ab " + dat(ab) + " – dann ohne Abschlag möglich." : "Die " + need + " Jahre erreichst du nicht vor der Altersgrenze.") + " Es zählen Dienstzeit (Teilzeit anteilig), Wehrdienst, Vordienstzeiten, Rentenpflichtbeiträge (z. B. Ausbildung), Kindererziehung bis 10 und Pflege – Überschneidungen nur einmal.", pr + (P.D(ab) < tReg ? take(ab) : "")); }
   }
   // 3. Schwerbehinderung
   const tSb = P.ruhestandNach(geb, sg.jahre, sg.monate), tSb0 = P.ruhestandNach(geb, num(w.refAlterSbDu) || 65, 0);
@@ -702,11 +703,13 @@ function renderFrei(r) {
   const best = [t65 < tReg && rechne("datum", P.iso(t65)).abschlag.proz === 0 ? t65 : null, d.sb === "Ja" ? tSb0 : null].filter(Boolean).sort((a, b) => a - b)[0];
   setSum("frei", best ? "Ohne Abschlag schon ab " + dat(P.iso(best)) + " möglich" : "Ohne Abschlag ab " + dat(P.iso(tReg)) + " – Wege geprüft");
 }
-$("tFrei").addEventListener("click", e => { const b = e.target.closest("[data-take]"); if (!b) return; const [art, iso] = b.dataset.take.split("|"); state.auswahl.art = art; state.auswahl.wunsch = iso; persist(); render(); window.scrollTo({top: 0, behavior: "smooth"}); toast("Ruhestand ab " + dat(iso) + " übernommen."); });
+$("tFrei").addEventListener("click", e => { if (e.target.closest("[data-chk45]")) { openChk(); return; } const b = e.target.closest("[data-take]"); if (!b) return; const [art, iso] = b.dataset.take.split("|"); state.auswahl.art = art; state.auswahl.wunsch = iso; persist(); render(); window.scrollTo({top: 0, behavior: "smooth"}); toast("Ruhestand ab " + dat(iso) + " übernommen."); });
 $("freiBtn").onclick = () => { const el = document.querySelector('details[data-acc="frei"]'); if (state.hidden) delete state.hidden.frei; el.hidden = false; el.open = true; el.scrollIntoView({behavior: "smooth", block: "start"}); };
 
 // ---------- Anträge und Vorlagen (vorausgefüllt)
 const ANTR = [
+  ["a45", "Antrag auf Ruhestand ohne Abschlag (65 nach 45 Jahren)", "§ 52 Abs. 3 BBG, § 14 Abs. 3 Satz 5 BeamtVG – mit Auflistung deiner Zeiten"],
+  ["p45", "Bitte um Prüfung der 45 Jahre", "Bestätigung, ab wann du ohne Abschlag gehen kannst"],
   ["antrag", "Antrag auf Ruhestand ab " + "63", "§ 52 Abs. 3 BBG – mit Abschlag, oder ohne Abschlag mit 65 nach 45 Jahren"],
   ["sb", "Antrag auf Ruhestand mit Schwerbehinderung", "§ 52 Abs. 1 BBG"],
   ["hinaus", "Antrag auf Hinausschieben des Ruhestands", "§ 53 Abs. 1 BBG – spätestens 6 Monate vorher"],
@@ -758,15 +761,77 @@ function makeAntrag(typ) {
     const z = [d.lehreVon ? "Berufsausbildung " + dat(d.lehreVon) + " – " + dat(d.lehreBis) + " (§ 12 BeamtVG)" : "", d.bwVon ? (d.bwArt || "Wehrdienst") + " " + dat(d.bwVon) + " – " + dat(d.bwBis) + " (§§ 8, 9 BeamtVG)" : "", d.landVon ? "Beamtenverhältnis bei einem anderen Dienstherrn " + dat(d.landVon) + " – " + dat(d.landBis) + " (§ 6 BeamtVG)" : "", d.adVon ? "Tätigkeit als Arbeitnehmer im öffentlichen Dienst " + dat(d.adVon) + " – " + dat(d.adBis) + " (§ 10 BeamtVG)" : "", num(d.hochschuleTage) > 0 ? "Hochschul-/Fachschulausbildung, " + d.hochschuleTage + " Tage (§ 12 BeamtVG)" : ""].filter(Boolean);
     text = ["Sehr geehrte Damen und Herren,", "hiermit beantrage ich nach § 49 Abs. 2 Satz 2 BeamtVG eine Vorabentscheidung darüber, welche der folgenden Zeiten als ruhegehaltfähige Dienstzeit berücksichtigt werden:", (z.length ? z.map(x => "– " + x).join("\n") : "– ____________________________________________"), "Nachweise (Zeugnisse, Dienstzeitbescheinigung, Wehrdienstbescheinigung) liegen bei bzw. werden nachgereicht."];
   }
+  if (typ === "a45" || typ === "p45") {
+    const R = pruef45(), z = R.x.z45, ab = R.ab || R.t65;
+    const liste = z.liste.sort((a, b) => a.von < b.von ? -1 : 1).map(x => "– " + x.n + ": " + dat(x.von) + " bis " + dat(x.bis) + (x.anteil < 1 ? " (zu " + de(x.anteil * 100, 0) + " %)" : "")).concat(z.pausch ? ["– weitere Zeiten (Kindererziehung/Pflege/Pflichtbeiträge) pauschal: " + de(z.pausch, 2) + " Jahre"] : []);
+    if (typ === "a45") {
+      betreff = "Antrag auf Versetzung in den Ruhestand nach § 52 Abs. 3 BBG ohne Versorgungsabschlag (§ 14 Abs. 3 Satz 5 BeamtVG)";
+      text = ["Sehr geehrte Damen und Herren,", "hiermit beantrage ich, mich mit Ablauf des " + dat(P.iso(P.D(ab) - 86400000)) + " nach § 52 Abs. 3 BBG in den Ruhestand zu versetzen (Ruhestand ab " + dat(ab) + "). Zu diesem Zeitpunkt habe ich das " + rechne("datum", ab).alter + ". Lebensjahr vollendet.",
+        "Ich habe nach meiner Berechnung " + de(rechne("datum", ab).anrJahre, 2) + " Jahre berücksichtigungsfähige Zeiten im Sinne von § 14 Abs. 3 Satz 5 BeamtVG zurückgelegt (erforderlich: " + R.need + " Jahre). Ich bitte daher, das Ruhegehalt ohne Versorgungsabschlag festzusetzen. Folgende Zeiten mache ich geltend (Überschneidungen nur einmal gezählt):", liste.join("\n"),
+        "Nachweise (Versicherungsverlauf der Deutschen Rentenversicherung, Dienstzeitbescheinigungen, Geburtsurkunden) füge ich bei bzw. reiche ich nach. Sollten aus Ihrer Sicht Zeiten fehlen, bitte ich um kurzfristige Mitteilung."];
+    } else {
+      betreff = "Bitte um Prüfung der berücksichtigungsfähigen Zeiten nach § 14 Abs. 3 Satz 5 BeamtVG (Ruhestand mit " + w.frei45Alter + " ohne Abschlag)";
+      text = ["Sehr geehrte Damen und Herren,", "ich beabsichtige, nach § 52 Abs. 3 BBG vorzeitig in den Ruhestand zu treten, frühestens zum " + dat(R.t65) + ". Ich bitte um Prüfung und schriftliche Bestätigung, ob und ab wann ich die Voraussetzung von mindestens " + R.need + " Jahren berücksichtigungsfähiger Zeiten nach § 14 Abs. 3 Satz 5 BeamtVG erfülle, sodass kein Versorgungsabschlag anfällt.",
+        "Nach meiner Berechnung habe ich mit " + w.frei45Alter + " Jahren " + de(R.have, 2) + " Jahre" + (R.ok ? "." : "; die " + R.need + " Jahre wären " + (R.ab ? "ab " + dat(R.ab) : "nicht vor der Altersgrenze") + " erfüllt.") + " Folgende Zeiten mache ich geltend:", liste.join("\n"),
+        z.luecken.length ? "Lücken in meinem Verlauf: " + z.luecken.map(l => dat(l.von) + " – " + dat(l.bis)).join("; ") + ". Bitte teilen Sie mir mit, ob hierfür Nachweise anerkannt werden können." : "",
+        "Ich bitte außerdem um eine Versorgungsauskunft nach § 49 Abs. 10 BeamtVG zum " + dat(R.ab || R.t65) + "."].filter(Boolean);
+    }
+  }
   t(betreff, {b: true, s: 11.5, gap: 10});
   text.forEach(x => t(x, {gap: 9}));
   y += 6; t("Mit freundlichen Grüßen"); y += 40;
   doc.setDrawColor(120); doc.line(M, y, M + 200, y); y += 13; t(d.name || "Unterschrift", {s: 9.5});
   if (typ === "sb") { y += 10; t("Anlage: Kopie Schwerbehindertenausweis", {s: 9.5}); }
   doc.setFontSize(7); doc.setTextColor(130); doc.text(pdfTxt("Musterantrag aus dem Pensionsrechner " + APP_VERSION + ", Rechtsstand " + dat(state.basis && state.basis.stand || WERTE_STAND) + " – bitte vor dem Absenden prüfen."), W0 / 2, 820, {align: "center"});
-  const n = {antrag: "Antrag Ruhestand", sb: "Antrag Ruhestand Schwerbehinderung", hinaus: "Antrag Hinausschieben", auskunft: "Antrag Versorgungsauskunft", vorab: "Antrag Vorabentscheidung"}[typ];
+  const n = {a45: "Antrag Ruhestand ohne Abschlag 45 Jahre", p45: "Bitte um Prüfung 45 Jahre", antrag: "Antrag Ruhestand", sb: "Antrag Ruhestand Schwerbehinderung", hinaus: "Antrag Hinausschieben", auskunft: "Antrag Versorgungsauskunft", vorab: "Antrag Vorabentscheidung"}[typ];
   return {blob: doc.output("blob"), name: n + (d.name ? " " + d.name.replace(/[\\/:*?"<>|]/g, "") : "") + ".pdf", doc};
 }
+
+// ---------- Prüfung „mit 65 nach 45 Jahren“ (§ 52 Abs. 3 BBG, § 14 Abs. 3 Satz 5 BeamtVG)
+function pruef45() {
+  const d = state.daten, w = W(), geb = P.D(d.geburt), rg = P.regelGrenze(geb, w), tReg = P.ruhestandNach(geb, rg.jahre, rg.monate);
+  const t65 = P.ruhestandNach(geb, num(w.frei45Alter) || 65, 0), need = num(w.frei45Jahre) || 45;
+  const x = rechne("datum", P.iso(Math.min(t65, tReg)));
+  let ab = null;
+  if (x.anrJahre >= need - 1e-9) ab = P.iso(t65);
+  else for (let m = 1; P.addMonths(t65, m) < tReg; m++) { const t = P.addMonths(t65, m), y = rechne("datum", P.iso(t)); if (y.anrJahre >= need - 1e-9) { ab = P.iso(t); break; } }
+  return {x, t65: P.iso(t65), tReg: P.iso(tReg), need, have: x.anrJahre, ok: x.anrJahre >= need - 1e-9, ab, fehlt: Math.max(0, need - x.anrJahre), sinnlos: t65 >= tReg};
+}
+function openChk() { fillChk(); openSheet("chkS"); }
+function fillChk() {
+  const d = state.daten, w = W(); if (!Array.isArray(d.z45)) d.z45 = [];
+  if (!d.geburt || !d.eintritt) { $("chkBody").innerHTML = `<p class="note">Bitte zuerst die Stammdaten ausfüllen.</p>`; return; }
+  const R = pruef45(), z = R.x.z45;
+  let h = `<p class="note" style="margin-top:0">Voraussetzung (§ 14 Abs. 3 Satz 5 BeamtVG): Beim Ruhestand auf Antrag (§ 52 Abs. 3 BBG) bist du mindestens ${w.frei45Alter} und hast mindestens ${R.need} Jahre berücksichtigungsfähige Zeiten – dann gibt es keinen Abschlag.${infoBtn("z45")}</p>${infoBox("z45")}`;
+  // Ergebnis
+  const cls = R.sinnlos ? "" : R.ok ? "ok" : R.ab ? "soon" : "bad";
+  h += `<div class="res45 ${cls}">${R.sinnlos ? `<b>Deine Altersgrenze liegt nicht nach ${w.frei45Alter} – die Regel bringt dir nichts.</b>` :
+    `<span class="lbl">Berücksichtigungsfähige Zeiten bis ${dat(R.t65)} (mit ${w.frei45Alter})</span><span class="big2">${de(R.have, 2)} von ${R.need} Jahren</span>
+    <b>${R.ok ? "✓ Erfüllt – Ruhestand ohne Abschlag ab " + dat(R.t65) + " möglich" : R.ab ? "Noch nicht mit " + w.frei45Alter + ": es fehlen " + de(R.fehlt, 2) + " Jahre. Erfüllt ab " + dat(R.ab) : "Nicht erfüllt: es fehlen " + de(R.fehlt, 2) + " Jahre bis zur Altersgrenze"}</b>
+    <p class="note">${R.ok || R.ab ? "Das sind " + de((P.D(R.tReg) - P.D(R.ab)) / (30.4375 * 86400000), 0) + " Monate vor deiner Altersgrenze (" + dat(R.tReg) + ") – ohne Abschlag. Ohne die Regel kostet derselbe Termin " + de(rechne("datum", R.ab || R.t65).abschlag.proz || Math.min(num(w.abschlagMaxAntrag), Math.round((P.D(R.tReg) - P.D(R.ab)) / (30.4375 * 86400000)) * 0.3), 1) + " % Abschlag." : "Fehlende Zeiten unten ergänzen, z. B. Rentenbeiträge aus Arbeit vor dem öffentlichen Dienst, Kindererziehung oder Pflege."}</p>`}</div>`;
+  if (!R.sinnlos) h += `<div class="grid2">${R.ok || R.ab ? `<button class="btn acc small" id="c45take">Termin ${dat(R.ab)} übernehmen</button>` : ""}<button class="btn pri small" id="c45pdfA">Antrag ohne Abschlag (PDF)</button><button class="btn pri small" id="c45pdfP">Bitte um Prüfung (PDF)</button></div>`;
+  // gezählte Zeiten
+  h += `<h4 class="sub">Diese Zeiten zählen (Überschneidungen nur einmal)</h4>`;
+  h += z.liste.sort((a, b) => a.von < b.von ? -1 : 1).map(x => `<div class="zrow"><span>${esc(x.n)}<small>${dat(x.von)} – ${dat(x.bis)}${x.anteil < 1 ? " · zu " + de(x.anteil * 100, 0) + " %" : ""}${x.k === "dienst" && (d.teilzeit || []).length && x.n.startsWith("Beamtenzeit") ? " · Teilzeit anteilig" : ""}</small></span><b>${de((P.D(x.bis) - P.D(x.von)) / (365.25 * 86400000) + 1 / 365.25, 2)} J.</b></div>`).join("");
+  if (z.pausch) h += `<div class="zrow"><span>Pauschal eingetragene Jahre<small>Meine Daten → Zeiten (Kindererziehung/Pflege, Pflichtbeitragsjahre)</small></span><b>${de(z.pausch, 2)} J.</b></div>`;
+  h += `<div class="zrow sum"><span>Zusammen, ohne Doppelzählung</span><b>${de(R.have, 2)} J.</b></div>`;
+  if (z.luecken.length) h += `<h4 class="sub">Lücken ab 1 Monat</h4>` + z.luecken.map(l => `<div class="zrow"><span>${dat(l.von)} – ${dat(l.bis)}<small>Was war da? Arbeit mit Rentenbeiträgen, Ausbildung, Wehrdienst, Kindererziehung oder Pflege unten eintragen.</small></span><b>${l.tage} T.</b></div>`).join("");
+  h += `<label class="sw" style="margin-top:12px"><input type="checkbox" class="zchk" id="kez45"${d.kez45 !== "Nein" ? " checked" : ""}><span><b>Kindererziehung automatisch aus meinen Kindern</b><small>bis zum 10. Geburtstag, nur Kinder mit „Erziehung mir zugeordnet“ (Meine Daten → Familie)</small></span></label>`;
+  // weitere Zeiten
+  h += `<h4 class="sub">Weitere Zeiten eintragen</h4>`;
+  h += d.z45.length ? `<div class="z45 lbl"><span>Art</span><span>von</span><span>bis</span><span></span></div>` : `<p class="note" style="margin:0 0 6px">Bundeswehr, Ausbildung, frühere Dienstherren und Teilzeit trägst du unter Meine Daten ein – sie sind oben schon dabei. Hier kommt alles andere hin.</p>`;
+  d.z45.forEach((x, i) => h += `<div class="z45"><select data-z45="${i}|art">${Object.entries(P.Z45ART).map(([k, l]) => `<option value="${k}"${(x.art || "rv") === k ? " selected" : ""}>${esc(l)}</option>`).join("")}</select><input type="date" data-z45="${i}|von" value="${esc(x.von || "")}"><input type="date" data-z45="${i}|bis" value="${esc(x.bis || "")}"><button data-z45del="${i}" aria-label="Löschen">✕</button></div>`);
+  h += `<button class="btn small" id="z45Add">+ Zeit</button>`;
+  h += `<p class="note">Zählt nicht: Studium und Schule (außer mit Rentenbeiträgen), Arbeitslosigkeit, freiwillige Rentenbeiträge, Minijob ohne Rentenbeiträge. Verbindlich prüft die Versorgungsstelle – am besten mit dem Formschreiben oben.</p>`;
+  const sc = $("chkBody").scrollTop; $("chkBody").innerHTML = h; $("chkBody").scrollTop = sc;
+  $("z45Add").onclick = () => { d.z45.push({art: "rv", von: "", bis: ""}); persist(); fillChk(); };
+  $("kez45").onchange = e => { d.kez45 = e.target.checked ? "Ja" : "Nein"; persist(); fillChk(); render(); };
+  if ($("c45take")) $("c45take").onclick = () => { state.auswahl.art = "datum"; state.auswahl.wunsch = R.ab; persist(); closeSheet("chkS"); window.scrollTo({top: 0, behavior: "smooth"}); toast("Ruhestand ab " + dat(R.ab) + " übernommen."); };
+  const pdf = typ => async () => { try { await ladePdf(); const {blob, name} = makeAntrag(typ); deliver(blob, name, name.replace(".pdf", "")); } catch (err) { console.error(err); toast("PDF konnte nicht erstellt werden."); } };
+  if ($("c45pdfA")) { $("c45pdfA").onclick = pdf("a45"); $("c45pdfP").onclick = pdf("p45"); }
+}
+$("chkBody").addEventListener("change", e => { const i = e.target.closest("[data-z45]"); if (!i) return; const [k, f] = i.dataset.z45.split("|"); state.daten.z45[+k][f] = i.value; persist(); fillChk(); render(); });
+$("chkBody").addEventListener("click", e => { const b = e.target.closest("[data-z45del]"); if (b) { state.daten.z45.splice(+b.dataset.z45del, 1); persist(); fillChk(); render(); return; } const ib = e.target.closest("[data-info]"); if (ib) { const p = $("info-" + ib.dataset.info); if (p) p.hidden = !p.hidden; } });
 
 // ---------- Blätter
 function openSheet(id) { $(id).classList.add("open"); document.body.style.overflow = "hidden"; }
@@ -849,6 +914,7 @@ Object.assign(INFO, {
   hzvOed: "Arbeit im öffentlichen Dienst (Bund, Land, Kommune und vergleichbare Einrichtungen) heißt Verwendungseinkommen. Es wird auch nach der Altersgrenze angerechnet, Arbeit in der Privatwirtschaft nicht.",
   vaKuerzung: "Nach einer Scheidung wird ein Teil der Anwartschaft auf den Ex-Partner übertragen. Die Versorgungsstelle teilt dir den monatlichen Kürzungsbetrag mit; er steigt mit jeder Besoldungserhöhung. Den Betrag hier eintragen.",
   hbDauer: "Witwengeld gibt es lebenslang. Es endet nur bei erneuter Heirat – dann gibt es einmalig 24 Monatsbeträge als Abfindung. Waisengeld gibt es bis 18, in Schule, Ausbildung, Studium oder Freiwilligendienst auf Antrag bis 27 (verlängert um Wehr-/Zivildienst), bei Behinderung, die vor 27 eingetreten ist, ohne Altersgrenze (§ 61 BeamtVG).",
+  z45: "Es zählen (§ 14 Abs. 3 Satz 5 BeamtVG): ruhegehaltfähige Dienstzeiten (§§ 6, 8–10 – Beamtenzeit, Wehr- und Zivildienst, Soldat auf Zeit, Arbeitnehmer im öffentlichen Dienst; Teilzeit nur anteilig), Pflichtbeitragszeiten in der Rentenversicherung (§ 14a Abs. 2 – Arbeit, Ausbildung, aber nicht wegen Arbeitslosigkeit), Pflege von Angehörigen (§ 50d) und Kindererziehung bis zum 10. Lebensjahr des Kindes. Überschneidende Zeiten zählen nur einmal – deshalb gleicht Kindererziehung z. B. Teilzeit aus.",
   tzProz: "50 = halbe Stelle. 0 = Elternzeit oder Beurlaubung ohne Bezüge. Die Zeit zählt dann anteilig als Dienstzeit."
 });
 const infoBtn = k => INFO[k] ? `<button class="ib" data-info="${k}" aria-label="Erklärung">i</button>` : "";
