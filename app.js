@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.15";
+const APP_VERSION = "Version 2.16";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -240,7 +240,7 @@ function render() {
   if (!r.ok) {
     ["cTage", "cJ", "cM", "cT", "eBrutto", "eSatz", "eJahre", "eAbs"].forEach(id => $(id).textContent = "–");
     $("cDatum").textContent = "Es fehlt: " + r.fehler.join(", "); $("eNetto").textContent = ""; $("cChips").innerHTML = ""; $("eChips").innerHTML = "";
-    ["vgl", "dBez", "dZeit", "dBer", "tl", "hinw", "verlauf", "tHinterbl", "tBh", "tTz", "tHinaus", "tHzv", "tInf", "tFristen", "tVst"].forEach(id => $(id).innerHTML = "");
+    ["vgl", "tGegen", "dBez", "dZeit", "dBer", "tl", "hinw", "verlauf", "tHinterbl", "tBh", "tTz", "tHinaus", "tHzv", "tInf", "tFristen", "tVst"].forEach(id => $(id).innerHTML = "");
     renderSzen(); $("meilen").innerHTML = ""; $("meilenSum").textContent = ""; $("hinwD").hidden = true; $("alterSl").innerHTML = ""; applyView();
     return;
   }
@@ -493,6 +493,7 @@ function renderTools(r) {
   if (offenUndSichtbar("szen")) renderSzen(r); else setSum("szen", (state.szen || []).length ? state.szen.length + " gespeichert" : "verschiedene Annahmen nebeneinander");
   if (sichtbar("fristen")) renderFristen(r, rR);
   if (sichtbar("frei")) renderFrei(r);
+  if (sichtbar("gegen")) renderGegen(r);
   if (sichtbar("antr")) renderAntr(r);
   if (sichtbar("vst")) renderVst(r);
 }
@@ -625,7 +626,9 @@ document.addEventListener("click", e => {
 // Eingaben in den Bereichen
 document.querySelector("main.wrap").addEventListener("change", e => {
   const i = e.target.closest(".ab [data-d]"); if (!i) return;
-  state.daten[i.dataset.d] = i.value.trim(); persist(); render();
+  state.daten[i.dataset.d] = i.value.trim();
+  if (i.dataset.d === "renteBetrag" && num(i.value) > 0) state.daten.renteOn = "Ja"; // Gegenrechnung: Betrag eingetragen = Rente einrechnen
+  persist(); render();
 });
 document.querySelector("main.wrap").addEventListener("click", e => { const ib = e.target.closest(".ab [data-info]"); if (ib) { e.preventDefault(); const p = $("info-" + ib.dataset.info); if (p) p.hidden = !p.hidden; } });
 $("meilenD").open = !!(state.offen && state.offen.meilen0); $("meilenD").addEventListener("toggle", () => { state.offen.meilen0 = $("meilenD").open; persist(); });
@@ -636,10 +639,10 @@ document.querySelectorAll("details.acc[data-acc]").forEach(el => {
 });
 
 // ---------- Ansicht: Einfach/Experte, Bereiche, Dunkelmodus
-const ACC = [["frei", "Früher ohne Abschlag?"], ["vgl", "Früher gehen? Vergleich nach Alter"], ["verlauf", "Verlauf als Grafik"], ["ber", "Berechnung Schritt für Schritt"], ["tl", "Zeitstrahl: Jubiläen und Stufen"],
+const ACC = [["frei", "Früher ohne Abschlag?"], ["vgl", "Früher gehen? Vergleich nach Alter"], ["gegen", "Gegenrechnung mit der Rente"], ["verlauf", "Verlauf als Grafik"], ["ber", "Berechnung Schritt für Schritt"], ["tl", "Zeitstrahl: Jubiläen und Stufen"],
   ["hinterbl", "Hinterbliebene"], ["bh", "Beihilfe und PKV im Ruhestand"], ["tz", "Teilzeit und Elternzeit"], ["hinaus", "Länger arbeiten und Altersteilzeit"], ["hzv", "Hinzuverdienst im Ruhestand"], ["inf", "Kaufkraft (Inflation)"],
   ["szen", "Szenarien speichern und vergleichen"], ["antr", "Anträge und Vorlagen"], ["fristen", "Fristen und Erinnerungen"], ["vst", "Gespräch mit der Versorgungsstelle"]];
-const EINFACH = ["frei", "vgl", "verlauf", "tl", "hinterbl", "antr", "fristen"];
+const EINFACH = ["frei", "vgl", "gegen", "verlauf", "tl", "hinterbl", "antr", "fristen"];
 const DG_EINFACH = ["Zur Person (steht auf dem PDF)", "Familie und Kinder"];
 const F_EXPERTE = ["jubStart", "amtSeit", "gruppeVorher", "amtszulageVorher"];
 const modus = () => state.modus === "experte" ? "experte" : "einfach";
@@ -754,6 +757,32 @@ function uebergangBox(gj) {
   const w = W(), rows = [[1946, "bis 1946"], [1947, "1947"], [1950, "1950"], [1955, "1955"], [1958, "1958"], [1959, "1959"], [1960, "1960"], [1961, "1961"], [1962, "1962"], [1963, "1963"], [1964, "ab 1964"]];
   const t = rows.map(([y, l]) => { const g = P.regelGrenze(P.D(y + "-06-15"), w); return `<tr${y === gj || (y === 1964 && gj > 1964) || (y === 1946 && gj < 1946) ? ' class="me"' : ""}><td>${l}</td><td>${g.jahre} Jahre${g.monate ? " + " + g.monate + (g.monate === 1 ? " Monat" : " Monate") : ""}</td></tr>`; }).join("");
   return `<div class="info" id="info-uebergang" hidden><b>Was ist die Übergangsregel?</b><br>Früher gingen Bundesbeamte mit 65 in Pension. Seit 2012 steigt die Grenze Schritt für Schritt auf 67 – je nachdem, wann du geboren bist: bis Jahrgang 1958 je Jahrgang 1 Monat mehr, ab 1959 je Jahrgang 2 Monate mehr. Wer 1964 oder später geboren ist, geht glatt mit 67 – für ihn gibt es keine Übergangsregel mehr (§ 51 BBG).<table class="ueb"><tr><th>Jahrgang</th><th>Altersgrenze</th></tr>${t}</table></div>`;
+}
+// ---------- Gegenrechnung: Pension mit Abschlag + gesetzliche Rente nach § 55 BeamtVG
+function renderGegen(r) {
+  const d = state.daten, w = W(), el = $("tGegen"); if (!el || !d.geburt) return;
+  const rb = num(d.renteBetrag) || 0;
+  let h = `<p class="note" style="margin-top:0">Trag den Betrag aus deiner jährlichen Renteninformation ein. Die App zeigt je Ruhestandsalter, was die Rente ab Rentenbeginn noch auffüllt.${infoBtn("gegen")}</p>${infoBox("gegen")}` +
+    tf("renteBetrag", "Rente laut Renteninformation (€/Monat)", "„Höhe Ihrer künftigen Regelaltersrente“", "z. B. 250") + tf("renteFrei", "davon aus freiwilligen Beiträgen (€/Monat)", "bleibt immer frei – meist 0", "0");
+  if (!(rb > 0)) { el.innerHTML = h; setSum("gegen", "Füllt die gesetzliche Rente den Abschlag wieder auf?"); return; }
+  const geb = P.D(d.geburt), rg = P.regelGrenze(geb, w), sg = P.sbGrenze(geb, w), tReg = P.ruhestandNach(geb, rg.jahre, rg.monate);
+  const voll = mit({renteOn: "Nein"}, null, () => rechne("regel")).brutto;
+  const minA = d.sb === "Ja" ? sg.jahre : num(w.antragsalter) || 63;
+  let rows = "", ab = null, best = null;
+  for (let a = minA; ; a++) {
+    let t = P.ruhestandNach(geb, a, 0); if (t > tReg) t = tReg; const reg = t >= tReg;
+    const x = mit({renteOn: "Ja"}, null, () => reg ? rechne("regel") : rechne("datum", P.iso(t)));
+    if (!x.ok || !x.rente) break;
+    ab = x.rente.ab;
+    const auf = Math.max(0, x.rente.gesamt - x.brutto), fehlt = Math.max(0, voll - x.rente.gesamt);
+    if (a === minA) best = {x, auf, fehlt};
+    rows += `<div class="mrow g5"><span>${reg ? rg.jahre + (rg.monate ? "/" + rg.monate : "") : a}</span><span>${eur(x.brutto).replace(",00", "")}</span><span>${eur(x.rente.gesamt).replace(",00", "")}</span><span class="${auf > 0.5 ? "pos" : ""}">${auf > 0.5 ? "+" + eur(auf).replace(",00", "") : "0 €"}</span><span>${fehlt > 0.5 ? "−" + eur(fehlt).replace(",00", "") : "✓"}</span></div>`;
+    if (reg) break;
+  }
+  h += `<div class="mrow g5 hd"><span>Alter</span><span>bis Rente</span><span>ab Rente</span><span>Rente füllt</span><span>zum Vollen</span></div>${rows}`;
+  h += `<p class="note">Beträge brutto im Monat. „Bis Rente“ = nur Pension mit Abschlag bis ${dat(ab)}. „Ab Rente“ = Pension und Rente zusammen nach § 55. „Zum Vollen“ = Abstand zur Pension ohne Abschlag (${eur(voll)}).</p>`;
+  el.innerHTML = h;
+  setSum("gegen", best ? (best.auf > 0.5 ? "Mit " + minA + ": Rente füllt ab " + dat(ab).slice(3) + " " + eur(best.auf).replace(",00", "") + " auf" : "Mit " + minA + ": Rente füllt nichts auf – Grenze nach § 55 erreicht") : "");
 }
 // ---------- Früher ohne Abschlag: alle gesetzlichen Wege
 function renderFrei(r) {
@@ -1001,6 +1030,7 @@ Object.assign(INFO, {
   vaKuerzung: "Nach einer Scheidung wird ein Teil der Anwartschaft auf den Ex-Partner übertragen. Die Versorgungsstelle teilt dir den monatlichen Kürzungsbetrag mit; er steigt mit jeder Besoldungserhöhung. Den Betrag hier eintragen.",
   hbDauer: "Witwengeld gibt es lebenslang. Es endet nur bei erneuter Heirat – dann gibt es einmalig 24 Monatsbeträge als Abfindung. Waisengeld gibt es bis 18, in Schule, Ausbildung, Studium oder Freiwilligendienst auf Antrag bis 27 (verlängert um Wehr-/Zivildienst), bei Behinderung, die vor 27 eingetreten ist, ohne Altersgrenze (§ 61 BeamtVG).",
   z45: "Es zählen (§ 14 Abs. 3 Satz 5 BeamtVG): ruhegehaltfähige Dienstzeiten (§§ 6, 8–10 – Beamtenzeit, Wehr- und Zivildienst, Soldat auf Zeit, Arbeitnehmer im öffentlichen Dienst; Teilzeit nur anteilig), Pflichtbeitragszeiten in der Rentenversicherung (§ 14a Abs. 2 – Arbeit, Ausbildung, aber nicht wegen Arbeitslosigkeit), Pflege von Angehörigen (§ 50d) und Kindererziehung bis zum 10. Lebensjahr des Kindes. Überschneidende Zeiten zählen nur einmal – deshalb gleicht Kindererziehung z. B. Teilzeit aus.",
+  gegen: "Pension und Rente zusammen dürfen eine Höchstgrenze nicht übersteigen (§ 55 BeamtVG): 71,75 % aus der Endstufe deiner Besoldungsgruppe, gerechnet mit Dienstzeit ab 17. Gehst du mit Abschlag, sinkt auch diese Grenze um denselben Prozentsatz. Die Rente füllt also nur auf, wenn deine Pension unter der Grenze liegt – z. B. weil du nicht in Stufe 8 bist oder den Höchstsatz nicht erreichst. Rente aus freiwilligen Beiträgen bleibt immer frei. Der Abschlag selbst gilt lebenslang.",
   tzProz: "50 = halbe Stelle. 0 = Elternzeit oder Beurlaubung ohne Bezüge. Die Zeit zählt dann anteilig als Dienstzeit."
 });
 const infoBtn = k => INFO[k] ? `<button class="ib" data-info="${k}" aria-label="Erklärung">i</button>` : "";

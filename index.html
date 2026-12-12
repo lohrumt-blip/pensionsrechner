@@ -56,6 +56,7 @@ button{cursor:pointer}
 .mrow:last-child{border-bottom:0}
 .mrow>*{white-space:nowrap}.mrow>:first-child{text-align:left;font-weight:600}
 .mrow.hd{font-size:12px;color:var(--mute);padding-top:0}
+.mrow.g5{grid-template-columns:minmax(0,.45fr) repeat(4,minmax(0,1fr))}.mrow .pos{color:var(--good);font-weight:700}
 .mrow.cur{background:var(--chip);border-radius:8px}
 .zrow{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
 .zrow:last-child{border-bottom:0}.zrow span{flex:1 1 auto}.zrow b{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -265,6 +266,7 @@ a{color:var(--navy2)}
   <h2 class="grp">Ergebnis im Detail</h2>
   <details class="acc" data-acc="frei"><summary><span class="ai">0 %</span><span class="at"><b>Früher ohne Abschlag?</b><small id="sum-frei">alle gesetzlichen Wege – automatisch geprüft</small></span></summary><div class="ab"><div id="tFrei"></div></div></details>
   <details class="acc" data-acc="vgl"><summary><span class="ai">⇆</span><span class="at"><b>Früher gehen? Vergleich nach Alter</b><small id="sum-vgl">Satz, Abschlag, brutto und netto je Alter</small></span></summary><div class="ab"><div class="mrow hd"><span>Alter</span><span>ab</span><span>Satz</span><span>Abschlag</span><span>Brutto</span><span>Netto</span></div><div id="vgl"></div><p class="note">Zeile antippen, um diesen Termin oben zu übernehmen. Jahre bis zur Altersgrenze sind weiter Dienstzeit, deshalb steigt der Satz bis zum Höchstsatz.</p></div></details>
+  <details class="acc" data-acc="gegen"><summary><span class="ai">⇄</span><span class="at"><b>Gegenrechnung mit der Rente</b><small id="sum-gegen">Füllt die gesetzliche Rente den Abschlag wieder auf?</small></span></summary><div class="ab"><div id="tGegen"></div></div></details>
   <details class="acc" data-acc="verlauf"><summary><span class="ai">▁▃▆</span><span class="at"><b>Verlauf als Grafik</b><small id="sum-verlauf">Ruhegehaltssatz je Dienstjahr bis 71,75 %</small></span></summary><div class="ab"><div id="verlauf"></div></div></details>
   <details class="acc" data-acc="ber"><summary><span class="ai">∑</span><span class="at"><b>Berechnung Schritt für Schritt</b><small id="sum-ber">Dienstbezüge, Dienstzeit, Abschlag, Steuern</small></span></summary><div class="ab"><h4 class="sub">Ruhegehaltfähige Dienstbezüge</h4><div id="dBez"></div><h4 class="sub">Ruhegehaltfähige Dienstzeit</h4><div id="dZeit"></div><h4 class="sub">Berechnung</h4><div id="dBer"></div></div></details>
   <details class="acc" data-acc="tl"><summary><span class="ai">◷</span><span class="at"><b>Zeitstrahl: Jubiläen und Stufen</b><small id="sum-tl">25/40/50 Jahre, Stufenaufstiege, Altersgrenzen</small></span></summary><div class="ab"><div id="tl"></div></div></details>

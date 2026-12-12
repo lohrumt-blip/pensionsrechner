@@ -443,7 +443,17 @@ function rechnePension(e, wIn, art, wunschDatum) {
     const hg = r2(hgRg * (1 - out.abschlag.proz / 100) + fzK);
     const anr = r2(rente - frei);
     const versorgung = out.brutto;
-    const zahlbar = r2(Math.min(versorgung, Math.max(0, hg - anr)));
+    let zahlbar = r2(Math.min(versorgung, Math.max(0, hg - anr)));
+    // § 14 Abs. 5: Mindestversorgung trifft mit Rente zusammen – über dem erdienten Ruhegehalt ruht bis zum Unterschied
+    // erdient/Mindestversorgung (ohne Erhöhungsbetrag); Summe nicht unter Mindestversorgung, mindestens das erdiente Ruhegehalt
+    if (out.mindest.greift) {
+      const erdient = r2(nachAbschlag - out.va + fzK + out.zuschlaege);
+      if (zahlbar > erdient) {
+        let z = zahlbar - Math.min(zahlbar - erdient, Math.max(0, out.mindest.betrag - num(w.mindestErh) - nachAbschlag));
+        z = Math.max(z, out.mindest.betrag + fzK - anr, erdient);
+        if (z < zahlbar - 0.005) { out.hinweise.push("Mindestversorgung und Rente: Die Pension ruht zusätzlich nach § 14 Abs. 5 BeamtVG – zusammen mit der Rente bleibt mindestens die Mindestversorgung."); zahlbar = r2(Math.min(zahlbar, z)); }
+      }
+    }
     const ruhen = r2(versorgung - zahlbar);
     const rJahr = ymd(rAb)[0];
     const rba = Math.min(100, Math.max(0, num(w.rbaBasis) + (rJahr - num(w.rbaBasisJahr)) * num(w.rbaSchritt)));
