@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 1.6";
+const APP_VERSION = "Version 1.7";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -66,13 +66,24 @@ const MZART = [["1", "Abs. 1 Nr. 1"], ["2", "Abs. 1 Nr. 2"], ["3", "Abs. 1 Nr. 3
 function zulDefault(k) {
   const w = W(), d = state.daten;
   if (k === "pz") return num(w.pz2);
-  if (k === "az") { const t = d.amtszulage || "A9"; return t === "A9" ? num(w.azA9) : t === "A13" ? num(w.azA13) : NaN; }
+  if (k === "az") { const t = d.amtszulage && d.amtszulage !== "keine" ? d.amtszulage : LB[laufbahn()].az; return t === "A9" ? num(w.azA9) : t === "A13" ? num(w.azA13) : NaN; }
   if (k === "mz") return num(w["mz" + (d.mzArt || "3")]);
   return NaN;
 }
 const ZKEY = {pz: "pzBetrag", az: "amtszulageBetrag", mz: "mzBetrag"};
 function zulBetrag(k) { const v = num(state.daten[ZKEY[k]]); return !isNaN(v) && v > 0 ? v : zulDefault(k); }
-function rechne(art, wunsch) { return P.rechnePension(daten(), W(), art, wunsch); }
+const LB = {"mittlerer Dienst": {gr: ["A6", "A7", "A8", "A9"], end: "A9", az: "A9"}, "gehobener Dienst": {gr: ["A9", "A10", "A11", "A12", "A13"], end: "A13", az: "A13"}};
+const laufbahn = () => LB[state.daten.laufbahn] ? state.daten.laufbahn : "mittlerer Dienst";
+function datenEff() {
+  const e = daten();
+  if (state.auswahl.max) {
+    const lb = LB[laufbahn()], w = W();
+    Object.assign(e, {gruppe: lb.end, stufe: 8, stufeSeit: "", amtszulage: "eigene", amtszulageBetrag: lb.az === "A9" ? num(w.azA9) : num(w.azA13), amtSeit: "", gruppeVorher: ""});
+    if (!e.pz) Object.assign(e, {pz: true, pzVon: "", pzVorher: num(w.pzJahre), pzBetrag: ""});
+  }
+  return e;
+}
+function rechne(art, wunsch) { return P.rechnePension(datenEff(), W(), art, wunsch); }
 function aktuell() { const a = state.auswahl; return rechne(a.art || "regel", a.wunsch); }
 
 // ---------- Speichern (Gerät + Claude-Konto, falls vorhanden)
@@ -126,6 +137,7 @@ function diffJMT(aIso, bIso) {
 function render() {
   const d = state.daten, w = W();
   $("mSub").textContent = d.name ? d.name : "Pensionsrechner Bund";
+  $("maxBox").innerHTML = `<label class="sw" style="margin:10px 0 0"><input type="checkbox" class="zchk" id="maxChk"${state.auswahl.max ? " checked" : ""}><span><b>Höchstmöglich rechnen</b><small>${laufbahn() === "gehobener Dienst" ? "A 13 + Amtszulage" : "A 9 + Amtszulage"}, Erfahrungsstufe 8 (Endstufe), Polizeizulage ruhegehaltfähig – ${esc(laufbahn())}</small></span></label>`;
   $("artCh").innerHTML = ARTEN.map(([k, l, s]) => `<button class="ch${state.auswahl.art === k ? " on" : ""}" data-art="${k}">${l}<small>${s}</small></button>`).join("");
   const showW = state.auswahl.art === "datum" || state.auswahl.art === "du";
   $("wunschBox").hidden = !showW; $("duBox").hidden = state.auswahl.art !== "du";
@@ -155,7 +167,7 @@ function render() {
   $("eBrutto").textContent = eur(r.brutto);
   $("eNetto").textContent = "netto " + eur(r.netto) + (r.st.modus === "Pauschal" ? " (pauschal geschätzt)" : " nach Steuern" + (r.pkv ? " und PKV" : ""));
   $("eSatz").textContent = de(r.satz) + " %"; $("eJahre").textContent = de(r.dienst.jahre); $("eAbs").textContent = de(r.abschlag.proz, 1) + " %";
-  const chips = [`<span>${esc(r.gruppe)} Stufe ${r.stufe}</span>`, `<span>mit ${r.alter} Jahren</span>`];
+  const chips = [state.auswahl.max ? `<span class="ok">Höchstmöglich</span>` : "", `<span>${esc(r.gruppe)} Stufe ${r.stufe}</span>`, `<span>mit ${r.alter} Jahren</span>`];
   if (r.mindest.greift) chips.push(`<span class="warn">Mindestversorgung</span>`);
   if (r.pz) chips.push(r.pz.rgf ? `<span class="ok">Polizeizulage ruhegehaltfähig</span>` : `<span class="warn">Polizeizulage noch nicht ruhegehaltfähig</span>`);
   if (r.satz >= num(w.hoechstsatz)) chips.push(`<span class="ok">Höchstsatz</span>`);
@@ -240,7 +252,7 @@ function render() {
   b += `<div class="zrow"><span>Witwen-/Witwergeld ${de(w.witwe, 0)} %<small>§ 20 BeamtVG, zur Info</small></span><b>${eur(r.witwe)}</b></div>`;
   $("dBer").innerHTML = b;
   // Zeitstrahl
-  const tl = P.zeitstrahl(daten(), w);
+  const tl = P.zeitstrahl(datenEff(), w);
   if (state.auswahl.art !== "regel") tl.push({d: r.beginn, n: "Dein gewählter Ruhestand", z: ARTEN.find(a => a[0] === state.auswahl.art)[1].replace(/­/g, ""), k: "ende"});
   tl.sort((a, b2) => a.d < b2.d ? -1 : a.d > b2.d ? 1 : 0);
   $("tl").innerHTML = tl.map(x => `<div class="tl ${x.k}${x.d < heute ? " past" : ""}"><span class="d">${dat(x.d)}</span><span class="n">${esc(x.n)}${x.z ? `<small>${esc(x.z)}</small>` : ""}</span></div>`).join("");
@@ -252,6 +264,7 @@ $("artCh").addEventListener("click", e => {
   if (b.dataset.art === "sb" && state.daten.sb !== "Ja") toast("Unter Meine Daten „Schwerbehindert: Ja“ wählen.");
   persist(); render();
 });
+$("maxBox").addEventListener("change", e => { if (e.target.id === "maxChk") { state.auswahl.max = e.target.checked; persist(); render(); } });
 $("wunsch").addEventListener("change", () => { state.auswahl.wunsch = $("wunsch").value; persist(); render(); });
 $("duDienst").addEventListener("change", () => { state.auswahl.duDienst = $("duDienst").value; persist(); render(); });
 $("vgl").addEventListener("click", e => {
@@ -281,8 +294,9 @@ const DGROUPS = [
     ["geburt", "Geburtsdatum", "bestimmt die Altersgrenzen", "date"], ["sb", "Schwerbehindert (GdB ab 50)", "Antrag ab 62, Abschlag höchstens 10,8 %", JN],
     ["fz1", "Verheiratet / eingetragene Lebenspartnerschaft", "Familienzuschlag Stufe 1 – zählt dauerhaft fürs Ruhegehalt", JN], ["#Kinder", "kinder"], ["KIDS"]]],
   ["Dienst und Besoldung", [["eintritt", "Beginn Beamtenverhältnis beim Bund", "erster Tag beim jetzigen Dienstherrn, auch als Anwärter", "date"], ["jubStart", "Beginn Dienstzeit fürs Jubiläum", "leer = wie oben; frühere Zeiten im öffentlichen Dienst zählen mit (DJubV)", "date"],
-    ["gruppe", "Besoldungsgruppe", "", [""].concat(P.GRUPPEN)], ["stufe", "Erfahrungsstufe heute", "von der Bezügemitteilung", STUFEN], ["stufeSeit", "In dieser Stufe seit", "für den automatischen Stufenaufstieg (2/3/3/3/4/4/4 Jahre)", "date"],
-    ["amtSeit", "Im jetzigen Amt seit", "letzte Beförderung – Bezüge zählen erst nach 2 Jahren (§ 5 Abs. 3 BeamtVG)", "date"], ["gruppeVorher", "Besoldungsgruppe vorher", "falls Ruhestand vor Ablauf der 2 Jahre", [""].concat(P.GRUPPEN)], ["amtszulageVorher", "Amtszulage vorher", "", AZ]]],
+    ["laufbahn", "Laufbahn", "bestimmt die wählbaren Besoldungsgruppen und das Endamt", ["mittlerer Dienst", "gehobener Dienst"]],
+    ["gruppe", "Besoldungsgruppe", "", "GRUPPE"], ["stufe", "Erfahrungsstufe heute", "von der Bezügemitteilung", STUFEN], ["stufeSeit", "In dieser Stufe seit", "für den automatischen Stufenaufstieg (2/3/3/3/4/4/4 Jahre)", "date"],
+    ["amtSeit", "Im jetzigen Amt seit", "letzte Beförderung – Bezüge zählen erst nach 2 Jahren (§ 5 Abs. 3 BeamtVG)", "date"], ["gruppeVorher", "Besoldungsgruppe vorher", "falls Ruhestand vor Ablauf der 2 Jahre", "GRUPPE"], ["amtszulageVorher", "Amtszulage vorher", "", AZ]]],
   ["Ruhegehaltfähige Zulagen", "ZULAGEN"],
   ["Zeiten vor dem jetzigen Dienstherrn", [
     ["#Berufsausbildung / Lehre", "lehre"], ["lehreVon", "von", "", "date"], ["lehreBis", "bis", "", "date"], ["lehreVorg", "War sie Einstellungsvoraussetzung?", "nur dann zählt sie (§ 12 BeamtVG)", JN],
@@ -307,9 +321,10 @@ function ctl(n, opts, v, ph) {
   return `<input data-d="${n}" type="${type}"${im} value="${esc(v || "")}" placeholder="${esc(ph || "")}">`;
 }
 const REQ = ["geburt", "eintritt", "gruppe", "stufe", "stufeSeit"];
-const DEFD = {stModus: "Genau", land: "Nordrhein-Westfalen", splitting: "Einzeln", steuer: "15", pkvAbz: "80"};
+const DEFD = {laufbahn: "mittlerer Dienst", stModus: "Genau", land: "Nordrhein-Westfalen", splitting: "Einzeln", steuer: "15", pkvAbz: "80"};
 const TG_DEF = `<span class="tg def">Wert hinterlegt</span>`, TG_OWN = `<span class="tg own">eigener Wert</span>`, TG_REQ = `<span class="tg req">Pflichtfeld</span>`;
 function feld(n, l, info, opts, req) {
+  if (opts === "GRUPPE") opts = [["", "–"]].concat(LB[laufbahn()].gr.map(g => [g, g.replace("A", "A ")])).concat(state.daten[n] && !LB[laufbahn()].gr.includes(state.daten[n]) ? [[state.daten[n], state.daten[n]]] : []);
   const d = state.daten, has = d[n] !== undefined && d[n] !== "", def = DEFD[n];
   const tag = req ? TG_REQ : def !== undefined ? (has && String(d[n]) !== def ? TG_OWN : TG_DEF) : "";
   const cls = "set" + (opts === "text" ? " wide" : "") + (req ? " req" + (has ? "" : " leer") : "") + (def !== undefined && !(has && String(d[n]) !== def) ? " def" : "");
@@ -361,7 +376,7 @@ function zulagenHtml() {
     betrag("pz") + feld("pzVon", "Polizeizulage seit", "Beginn der zulageberechtigenden Verwendung (Kontrolleinheit, FKS, Grenzabfertigung, Zollfahndung …)", "date", true) +
     feld("pzBis", "Polizeizulage bis", "leer = bis zum Ruhestand", "date") + feld("pzVorher", "Frühere Zeiten mit Polizeizulage (Jahre)", "z. B. 3,5 – auch andere Verwendungen oder Behörden", "num"));
   h += z("azOn", azOn, "Amtszulage", "A 9 mD " + eur(num(w.azA9)) + " · A 13 gD " + eur(num(w.azA13)) + " · immer ruhegehaltfähig (§ 42 Abs. 2 BBesG)",
-    `<div class="set"><div class="lt">Welche Amtszulage?</div>${ctl("amtszulage", AZTYP, d.amtszulage && d.amtszulage !== "keine" ? d.amtszulage : "A9")}</div>` + betrag("az"));
+    `<div class="set"><div class="lt">Welche Amtszulage?</div>${ctl("amtszulage", AZTYP, d.amtszulage && d.amtszulage !== "keine" ? d.amtszulage : LB[laufbahn()].az)}</div>` + betrag("az"));
   h += z("mz", d.mz === "Ja", "Zulage maritimer Bereich (Nr. 9a)", "z. B. Wasserzoll · 76 € bis 700 € · ruhegehaltfähig nach " + w.pzJahre + " Jahren",
     `<div class="set"><div class="lt">Art laut Bezügemitteilung</div>${ctl("mzArt", MZART.map(([v, l]) => [v, l + " – " + de(num(w["mz" + v]), 0) + " €"]), d.mzArt || "3")}</div>` + betrag("mz") + feld("mzJahre", "Bezogen (Jahre bis zum Ruhestand)", "", "num", true));
   [1, 2].forEach(i => { const on = d["z" + i + "on"] ? d["z" + i + "on"] === "Ja" : num(d["z" + i + "b"]) > 0;
@@ -407,7 +422,7 @@ $("datBody").addEventListener("change", e => {
     if (zk && !isNaN(zulDefault(zk)) && Math.abs(num(v) - zulDefault(zk)) < 0.005) v = "";
     if (DEFD[n] !== undefined && v === DEFD[n]) v = "";
     state.daten[n] = v; persist(); render();
-    if (zk || DEFD[n] !== undefined || REQ.includes(n) || n === "amtszulage" || n === "mzArt") { const sc = $("datBody").scrollTop; fillDaten(); $("datBody").scrollTop = sc; }
+    if (zk || DEFD[n] !== undefined || REQ.includes(n) || n === "amtszulage" || n === "mzArt" || n === "laufbahn") { const sc = $("datBody").scrollTop; fillDaten(); $("datBody").scrollTop = sc; }
     return;
   }
   const ko = e.target.closest("[data-kidon]");
@@ -567,7 +582,7 @@ function makePdf() {
   const pdfTxt = s => String(s).replace(/−/g, "-").replace(/–/g, "-").replace(/[⅔]/g, "2/3").replace(/­/g, "").replace(/≥/g, ">=");
   const t = (s, x, y, o = {}) => { doc.setFont("helvetica", o.b ? "bold" : "normal"); doc.setFontSize(o.s || 9); doc.setTextColor(...(o.c || INK)); doc.text(pdfTxt(s), x, y, {align: o.a || "left", maxWidth: o.w}); };
   doc.setFillColor(...NAVY); doc.rect(0, 0, W0, 78, "F");
-  t("Versorgungsübersicht", M, 34, {s: 18, b: true, c: WHITE}); t("Schätzung des Ruhegehalts nach BeamtVG (Bund)", M, 52, {s: 9, c: [205, 218, 240]});
+  t("Versorgungsübersicht", M, 34, {s: 18, b: true, c: WHITE}); t("Schätzung des Ruhegehalts nach BeamtVG (Bund)" + (state.auswahl.max ? " - höchstmöglich (Endamt, Stufe 8)" : ""), M, 52, {s: 9, c: [205, 218, 240]});
   if (d.name) t(d.name, W0 - M, 32, {s: 13, b: true, c: WHITE, a: "right"});
   t([d.amtsbez, d.dienststelle].filter(Boolean).join("  ·  "), W0 - M, 48, {s: 8.5, c: [205, 218, 240], a: "right"});
   t("geb. " + dat(d.geburt) + "  ·  " + r.gruppe + " Stufe " + r.stufe, W0 - M, 61, {s: 8.5, c: [175, 195, 230], a: "right"});
@@ -612,7 +627,7 @@ function makePdf() {
     y += 13; if (reg) break;
   }
   y += 6; sec("Termine");
-  const tl = P.zeitstrahl(daten(), w).filter(x => x.k !== "stufe" || x.d >= todayIso());
+  const tl = P.zeitstrahl(datenEff(), w).filter(x => x.k !== "stufe" || x.d >= todayIso());
   tl.forEach(x => { if (y > 790) return; t(dat(x.d), M, y, {s: 8.5, c: x.k === "jub" ? ACC : INK, b: x.k === "jub" || x.k === "ende"}); t(x.n + (x.z ? "  (" + x.z + ")" : ""), M + 70, y, {s: 8.5, w: W0 - 2 * M - 70}); y += 12; });
   if (r.hinweise.length && y < 780) { y += 4; r.hinweise.forEach(hh => { if (y > 800) return; t("Hinweis: " + hh, M, y, {s: 7.5, c: ACC, w: W0 - 2 * M}); y += 11; }); }
   const n = new Date();
