@@ -11,6 +11,8 @@ Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz
 - Mindestversorgung (35 % bzw. 65 % aus A 4 Endstufe + 30,68 €)
 - Vergleich „früher gehen“ für jedes Alter, Dienstjubiläen 25/40/50 (DJubV), Altersgrenzen nach §§ 51, 52 BBG
 - **Brutto–Netto**: Einkommensteuer nach Tarif § 32a EStG 2026 mit Versorgungsfreibetrag nach Jahr des Ruhestands (§ 19 Abs. 2 EStG), Solidaritätszuschlag, Kirchensteuer 8 %/9 % je Bundesland, Splitting, private Kranken-/Pflegeversicherung
+- **Gesetzliche Rente** aus der Renteninformation mit Ruhensregelung § 55 BeamtVG (Höchstgrenze ab 17, Endstufe, Abschlag), freiwillige Beiträge anrechnungsfrei, Gesamtversorgung brutto/netto mit Besteuerungsanteil
+- Vordienstzeiten (Ausbildung, Bundeswehr, Land, Angestellter) und Kinder mit Kindergeld-Ende und Kindererziehungszuschlag, jeweils mit Info-Knopf
 - PDF „Versorgungsübersicht“ mit Name, Sicherung als Datei
 
 **Zulagen per Haken**: Polizeizulage, Amtszulage, maritime Zulage und eigene Zulagen sind mit aktuellen Beträgen hinterlegt und frei änderbar. Pflichtfelder sind orange, hinterlegte Werte grün markiert.

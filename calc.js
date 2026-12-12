@@ -79,6 +79,9 @@ const WERTE = {
   hochschuleMax: 855,     // § 12 Abs. 1 BeamtVG: Hochschulzeit höchstens 855 Tage
   ausbildungMax: 1095,    // § 12 Abs. 1 BeamtVG: Ausbildungszeiten zusammen höchstens 1 095 Tage
   witwe: 55,
+  rbaBasisJahr: 2023, rbaBasis: 82.5, rbaSchritt: 0.5, // Besteuerungsanteil Rente § 22 Nr. 1 EStG (Wachstumschancengesetz)
+  wkRente: 102,           // Werbungskosten-Pauschbetrag sonstige Einkünfte (§ 9a Nr. 3 EStG)
+  hgAlter: 17,            // § 55 Abs. 2: Höchstgrenze rechnet Dienstzeit ab dem 17. Lebensjahr
   rentenwert: 42.52,      // aktueller Rentenwert ab 1. 7. 2026 (§ 68 SGB VI)
   kezEP: 0.0833,          // Entgeltpunkte je Monat Kindererziehung (§ 70 Abs. 2 SGB VI, § 50a BeamtVG)              // § 20 BeamtVG: Witwengeld 55 %
   jub25: 350, jub40: 500, jub50: 600, // § 2 Abs. 2 DJubV
@@ -370,6 +373,33 @@ function rechnePension(e, wIn, art, wunschDatum) {
   out.st = steuerRechnen(out.brutto, ymd(beginn)[0], e, w);
   out.steuer = out.st.monat;
   out.netto = r2(out.brutto - out.steuer - out.pkv);
+
+  // Gesetzliche Rente und Ruhensregelung § 55 BeamtVG
+  out.rente = null;
+  if (e.rente && num(e.renteBetrag) > 0) {
+    const rente = num(e.renteBetrag), frei = Math.min(rente, Math.max(0, num(e.renteFrei) || 0));
+    const rAb = D(e.renteAb) ?? tRegel;
+    // Höchstgrenze: Endstufe, Dienstzeit vom vollendeten 17. Lebensjahr bis zum Versorgungsfall (+ Zurechnungszeit), Abschlag sinngemäß
+    const ab17 = vollendet(geb, num(w.hgAlter) || 17) + DAY;
+    const hgJahre = r2((jahreTage(ab17, ende).tage + zur) / 365);
+    const hgSatz = Math.min(num(w.hoechstsatz), r2(hgJahre * num(w.steigerung)));
+    const hgDb = r2((rgfDb + (grundgehalt(w, gruppe, 8) - grundgehalt(w, gruppe, st.stufe)) * dyn * faktor));
+    const hgRg = r2(hgDb * hgSatz / 100);
+    const hg = r2(hgRg * (1 - out.abschlag.proz / 100) + fzK);
+    const anr = r2(rente - frei);
+    const versorgung = out.brutto;
+    const zahlbar = r2(Math.min(versorgung, Math.max(0, hg - anr)));
+    const ruhen = r2(versorgung - zahlbar);
+    const rJahr = ymd(rAb)[0];
+    const rba = Math.min(100, Math.max(0, num(w.rbaBasis) + (rJahr - num(w.rbaBasisJahr)) * num(w.rbaSchritt)));
+    const renteStpfl = Math.max(0, rente * 12 * rba / 100 - num(w.wkRente));
+    const e2 = Object.assign({}, e, {sonstEink: (num(e.sonstEink) || 0) + renteStpfl});
+    const st2 = steuerRechnen(zahlbar, ymd(beginn)[0], e2, w);
+    // Versorgungsfreibetrag bleibt am ungekürzten Versorgungsbezug festgeschrieben – Näherung: vom gezahlten Betrag
+    const gesamt = r2(zahlbar + rente);
+    out.rente = {betrag: rente, frei, anr, ab: iso(rAb), hgJahre, hgSatz, hgDb, hgRg, hg, versorgung, zahlbar, ruhen, rba, renteStpfl: r2(renteStpfl), st: st2,
+      gesamt, steuer: st2.monat, netto: r2(gesamt - st2.monat - out.pkv), abRuhestand: rAb <= beginn};
+  }
   out.witwe = r2(brutto * num(w.witwe) / 100);
   out.ok = true;
   return out;

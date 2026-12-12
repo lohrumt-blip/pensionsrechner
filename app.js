@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 1.5";
+const APP_VERSION = "Version 1.6";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -56,6 +56,7 @@ function daten() {
       {n: d.bwArt === "Soldat auf Zeit / Berufssoldat" ? "Bundeswehr, Soldat auf Zeit/Berufssoldat (§ 8)" : "Bundeswehr, Wehr-/Zivildienst (§ 9)", von: d.bwVon, bis: d.bwBis},
       {n: "Beamter bei anderem Dienstherrn (§ 6)", von: d.landVon, bis: d.landBis, anteil: num(d.landProz) > 0 ? Math.min(100, num(d.landProz)) / 100 : 1},
       {n: "Arbeitnehmer im öffentlichen Dienst (§ 10)", von: d.adVon, bis: d.adBis, anteil: num(d.adProz) > 0 ? Math.min(100, num(d.adProz)) / 100 : 1}],
+    rente: yes(d.renteOn), renteBetrag: d.renteBetrag, renteFrei: d.renteFrei, renteAb: d.renteAb,
     kez: d.kez, teilzeit: d.teilzeit, stModus: d.stModus || "Genau", land: d.land || "Nordrhein-Westfalen", kirche: yes(d.kirche), splitting: d.splitting === "Zusammen (Splitting)",
     partnerZve: d.partnerZve, sonstEink: d.sonstEink, pkv: d.pkv, pkvAbz: d.pkvAbz, duDienst: state.auswahl.duDienst === "Ja", heute: todayIso()};
 }
@@ -158,6 +159,7 @@ function render() {
   if (r.mindest.greift) chips.push(`<span class="warn">Mindestversorgung</span>`);
   if (r.pz) chips.push(r.pz.rgf ? `<span class="ok">Polizeizulage ruhegehaltfähig</span>` : `<span class="warn">Polizeizulage noch nicht ruhegehaltfähig</span>`);
   if (r.satz >= num(w.hoechstsatz)) chips.push(`<span class="ok">Höchstsatz</span>`);
+  if (r.rente) chips.push(`<span class="warn">mit Rente: ${de(r.rente.gesamt, 0)} € brutto · ${de(r.rente.netto, 0)} € netto</span>`);
   $("eChips").innerHTML = chips.join("");
   $("hinw").innerHTML = r.hinweise.map(h => `<p class="note warn">${esc(h)}</p>`).join("");
   // Vergleich
@@ -220,6 +222,21 @@ function render() {
     <div class="zrow"><span>Einkommensteuer im Jahr</span><b>${eur(st.estJahr)}</b></div>
     <div class="zrow"><span>Abzüge zusammen</span><b>${de(st.quote, 1)} % vom Brutto</b></div>
     <p class="note">Gerechnet mit dem Steuertarif ${w.estJahr}; künftige Tarifänderungen kommen über „Werte aktualisieren“. Kinderfreibeträge und weitere Abzüge sind nicht berücksichtigt.</p></details>`;
+  if (r.rente) {
+    const R = r.rente;
+    b += `<h4 class="sub" style="margin-top:16px">Mit gesetzlicher Rente ab ${dat(R.ab)} (§ 55 BeamtVG)</h4>
+      <div class="zrow"><span>Höchstgrenze<small>Endstufe ${eur(R.hgDb)} × ${de(R.hgSatz)} % (${de(R.hgJahre)} Jahre ab 17)${r.abschlag.proz ? " − " + de(r.abschlag.proz, 1) + " % Abschlag" : ""}${r.fzKinder ? " + Kinderzuschlag" : ""}</small></span><b>${eur(R.hg)}</b></div>
+      <div class="zrow"><span>− anzurechnende Rente${R.frei ? `<small>${eur(R.betrag)} − ${eur(R.frei)} freiwillige Beiträge</small>` : ""}</span><b>−${eur(R.anr)}</b></div>
+      <div class="zrow"><span>Pension vorher</span><b>${eur(R.versorgung)}</b></div>
+      <div class="zrow"><span>− Ruhensbetrag</span><b>−${eur(R.ruhen)}</b></div>
+      <div class="zrow sum"><span>Pension nach Anrechnung</span><b>${eur(R.zahlbar)}</b></div>
+      <div class="zrow"><span>+ Rente</span><b>+${eur(R.betrag)}</b></div>
+      <div class="zrow sum"><span>Gesamt brutto</span><b>${eur(R.gesamt)}</b></div>
+      <div class="zrow"><span>− Steuern zusammen<small>Rente zu ${de(R.rba, 1)} % steuerpflichtig (Rentenbeginn ${R.ab.slice(0, 4)}); als privat Versicherter keine Kranken-/Pflegebeiträge aus der Rente</small></span><b>−${eur(R.steuer)}</b></div>
+      ${r.pkv ? `<div class="zrow"><span>− Private Kranken- und Pflegeversicherung</span><b>−${eur(r.pkv)}</b></div>` : ""}
+      <div class="zrow sum"><span>Gesamt netto</span><b>${eur(R.netto)}</b></div>
+      <p class="note">${R.ruhen >= R.betrag - 0.01 ? "Die Rente wird voll angerechnet – zusammen bekommst du nicht mehr als ohne Rente." : "Unterm Strich hast du mit Rente " + eur(R.netto - r.netto) + " netto im Monat mehr."}${R.abRuhestand ? "" : " Bis zum Rentenbeginn gilt die Pension oben ohne Anrechnung."}</p>`;
+  }
   b += `<div class="zrow"><span>Witwen-/Witwergeld ${de(w.witwe, 0)} %<small>§ 20 BeamtVG, zur Info</small></span><b>${eur(r.witwe)}</b></div>`;
   $("dBer").innerHTML = b;
   // Zeitstrahl
@@ -275,6 +292,7 @@ const DGROUPS = [
     ["#Studium und Sonstiges", "hs"], ["hochschuleTage", "Hochschul-/Fachschulzeit (Tage)", "nur vorgeschriebene Ausbildung, höchstens 855 Tage Hochschule", "num"],
     ["vorJahre", "Weitere anerkannte Zeiten (Jahre)", "z. B. laut Vorabentscheidung der Versorgungsstelle", "num"], ["vorTage", "… und Tage", "", "num"],
     ["kindJahre", "Kindererziehung/Pflege (Jahre)", "nur für die 45-/40-Jahre-Regel beim Abschlag", "num"]]],
+  ["Gesetzliche Rente", "RENTE"],
   ["Zuschläge", [["kez", "Kindererziehungs-/Pflegezuschlag (€/Monat)", "nur wenn du ihn aus der Versorgungsauskunft kennst – ersetzt die Schätzung aus den Kindern", "num"]]],
   ["Brutto–Netto (Steuern und Versicherung)", [["stModus", "Steuer rechnen", "Genau = Einkommensteuer nach Tarif mit Versorgungsfreibetrag, Soli, Kirchensteuer", ["Genau", "Pauschal"]],
     ["land", "Bundesland (Wohnsitz)", "für die Kirchensteuer: 8 % in Bayern und Baden-Württemberg, sonst 9 %", LAENDER], ["kirche", "Kirchensteuerpflichtig", "", JN],
@@ -298,6 +316,7 @@ function feld(n, l, info, opts, req) {
   return `<div class="${cls}"><div class="lt">${esc(l)}${tag}${infoBtn(n)}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts, has ? d[n] : (def || ""), "")}</div>${infoBox(n)}`;
 }
 const INFO = {
+  rente: "Neben der Pension wird eine gesetzliche Rente nicht einfach dazugezahlt: Pension und Rente zusammen dürfen eine Höchstgrenze nicht übersteigen (§ 55 BeamtVG). Die Grenze ist die Pension, die du hättest, wenn du ab 17 durchgehend Beamter gewesen wärst (Endstufe, höchstens 71,75 %, Abschlag wird übernommen). Was darüber liegt, wird von der Pension abgezogen – die Rente selbst bekommst du voll. Rente aus freiwilligen Beiträgen bleibt frei. Bei vollem Höchstsatz bringt die Rente unterm Strich also meist nichts zusätzlich.",
   kinder: "Familienzuschlag fürs Kind gibt es nur, solange Kindergeld zusteht (meist bis 18, in Ausbildung oder Studium bis 25). Ältere Kinder trotzdem eintragen: Hast du sie als Beamter erzogen, gibt es den Kindererziehungszuschlag (§ 50a BeamtVG) – bis 36 Monate je Kind (vor 1992 geboren: 30), rund 127 € im Monat. Nur für den Elternteil, dem die Erziehung zugeordnet ist, und nur bis zum Höchstsatz.",
   eintritt: "Erster Tag als Beamter beim jetzigen Dienstherrn (Bund/Zoll), auch als Anwärter. Frühere Beamtenzeit bei einem Land oder einer Kommune trägst du unten unter „Zeiten vor dem jetzigen Dienstherrn“ ein.",
   lehre: "Zählt nur, wenn die Ausbildung für deine Laufbahn vorgeschrieben war (Einstellungsvoraussetzung, § 12 BeamtVG) – beim Zoll meist nicht. Kann-Regel, zusammen mit Studium höchstens 1 095 Tage. Sonst bringt sie dir Rentenpunkte bei der Rentenversicherung.",
@@ -319,6 +338,15 @@ function kidsHtml() {
     h += `<div class="kid${c.on === "Nein" ? " off" : ""}"><input type="checkbox" class="zchk" data-kidon="${i}"${c.on !== "Nein" ? " checked" : ""} aria-label="Kind ${i + 1} zählt"><input type="date" data-kid="${i}|geb" value="${esc(c.geb || "")}" class="${c.geb ? "" : "leer"}"><input type="date" data-kid="${i}|bis" value="${esc(c.bis || defBis)}" title="leer = bis 18"><select data-kid="${i}|kez"><option${c.kez !== "Ja" ? " selected" : ""}>Nein</option><option${c.kez === "Ja" ? " selected" : ""}>Ja</option></select><button data-kiddel="${i}" aria-label="Kind löschen">✕</button></div>`;
   });
   h += `<button class="btn small" id="kidAdd">+ Kind</button><p class="note">„Kindergeld bis“ ist mit dem 18. Geburtstag vorbelegt – bei Ausbildung oder Studium auf bis zu 25 Jahre ändern.</p>`;
+  return h;
+}
+function renteHtml() {
+  const d = state.daten, on = d.renteOn === "Ja";
+  let h = `<label class="sw"><input type="checkbox" class="zchk" data-chk="renteOn"${on ? " checked" : ""}><span><b>Ich bekomme später eine gesetzliche Rente</b>${infoBtn("rente")}<small>z. B. aus Ausbildung oder Arbeit vor dem Beamtenverhältnis (mindestens 60 Monate Beiträge)</small></span></label>${infoBox("rente")}`;
+  if (!on) return h;
+  h += feld("renteBetrag", "Rente brutto (€/Monat)", "aus der jährlichen Renteninformation: „Höhe Ihrer künftigen Regelaltersrente“", "num", true);
+  h += feld("renteFrei", "davon aus freiwilligen Beiträgen (€/Monat)", "bleibt anrechnungsfrei (§ 55 Abs. 4) – meist 0", "num");
+  h += feld("renteAb", "Rente ab", "leer = mit deiner Altersgrenze", "date");
   return h;
 }
 function zulagenHtml() {
@@ -351,6 +379,7 @@ function fillDaten() {
   DGROUPS.forEach(([g, items]) => {
     h += `<div class="sec"><h3>${esc(g)}</h3>`;
     if (items === "ZULAGEN") h += zulagenHtml();
+    else if (items === "RENTE") h += renteHtml();
     else items.forEach(([n, l, info, opts]) => {
       if (n === "KIDS") { h += kidsHtml(); return; }
       if (n[0] === "#") { h += `<h4 class="sub">${esc(n.slice(1))}${infoBtn(l)}</h4>${infoBox(l)}`; return; }
@@ -401,7 +430,7 @@ const VGROUPS = [
   ["Ruhegehalt (§§ 5, 14 BeamtVG)", [["faktor", "Faktor ruhegehaltfähige Dienstbezüge", "§ 5 Abs. 1 Satz 2"], ["steigerung", "Steigerung je Dienstjahr (%)", "§ 14 Abs. 1"], ["hoechstsatz", "Höchstsatz (%)", "§ 14 Abs. 1"],
     ["mindestProz", "Mindestversorgung amtsabhängig (%)", "§ 14 Abs. 4 Satz 1"], ["mindestA4Proz", "Mindestversorgung aus A 4 Endstufe (%)", "§ 14 Abs. 4 Satz 2"], ["mindestErh", "Erhöhungsbetrag Mindestversorgung (€)", "§ 14 Abs. 4 Satz 3"],
     ["mindestJahre", "Wartezeit (Jahre)", "§ 4 Abs. 1"], ["amtsJahre", "Mindestzeit im letzten Amt (Jahre)", "§ 5 Abs. 3"], ["hochschuleMax", "Hochschulzeit höchstens (Tage)", "§ 12 Abs. 1"],
-    ["zurechnungBis", "Zurechnungszeit bis Alter", "§ 13 Abs. 1 (zu zwei Dritteln)"], ["witwe", "Witwengeld (%)", "§ 20"], ["rentenwert", "Aktueller Rentenwert (€)", "ab 1. 7. 2026, für den Kindererziehungszuschlag"], ["kezEP", "Entgeltpunkte je Erziehungsmonat", "§ 70 Abs. 2 SGB VI"]]],
+    ["zurechnungBis", "Zurechnungszeit bis Alter", "§ 13 Abs. 1 (zu zwei Dritteln)"], ["witwe", "Witwengeld (%)", "§ 20"], ["rentenwert", "Aktueller Rentenwert (€)", "ab 1. 7. 2026, für den Kindererziehungszuschlag"], ["kezEP", "Entgeltpunkte je Erziehungsmonat", "§ 70 Abs. 2 SGB VI"], ["hgAlter", "Höchstgrenze § 55: Dienstzeit ab Alter", "§ 55 Abs. 2"], ["rbaBasis", "Besteuerungsanteil Rente im Basisjahr (%)", "§ 22 Nr. 1 EStG"], ["rbaBasisJahr", "… Basisjahr", ""], ["rbaSchritt", "… plus je Jahr (%-Punkte)", ""], ["wkRente", "Werbungskosten-Pauschbetrag Rente (€)", "§ 9a Nr. 3 EStG"]]],
   ["Vorzeitiger Ruhestand", [["abschlagJahr", "Abschlag je Jahr (%)", "§ 14 Abs. 3 Satz 1"], ["abschlagMaxAntrag", "Höchstabschlag Antrag ab 63 (%)", "§ 14 Abs. 3 Satz 2"], ["abschlagMax", "Höchstabschlag Schwerbehinderung/Dienstunfähigkeit (%)", "§ 14 Abs. 3 Satz 2"],
     ["frei45Alter", "Kein Abschlag ab Alter …", "§ 14 Abs. 3 Satz 5"], ["frei45Jahre", "… mit Jahren", ""], ["frei40Alter", "Dienstunfähigkeit kein Abschlag ab Alter …", "§ 14 Abs. 3 Satz 6"], ["frei40Jahre", "… mit Jahren", ""]]],
   ["Altersgrenzen (BBG)", [["regelalter", "Regelaltersgrenze", "§ 51 Abs. 1; Jahrgänge bis 1963 automatisch gestaffelt"], ["besondereAlter", "Besondere Altersgrenze", "0 = keine (Zoll); z. B. 62 bei Bundespolizei"], ["antragsalter", "Antragsaltersgrenze", "§ 52 Abs. 3"], ["sbAlter", "Antrag mit Schwerbehinderung", "§ 52 Abs. 1"], ["refAlterSbDu", "Abschlagsfrei ab (Schwerbeh./Dienstunf.)", "§ 14 Abs. 3 Satz 1 Nr. 1 und 3"]]],
@@ -567,6 +596,11 @@ function makePdf() {
   else { row("Lohn-/Einkommensteuer (Tarif " + w.estJahr + ", Versorgungsfreibetrag " + de(r.st.vfbProz, 1) + " %, zvE " + eur(r.st.zve) + "/Jahr)", "-" + eur(r.st.est)); row("Solidaritätszuschlag", "-" + eur(r.st.soli)); row("Kirchensteuer" + (r.st.kistSatz ? " " + r.st.kistSatz + " % (" + daten().land + ")" : ""), "-" + eur(r.st.kist)); }
   if (r.pkv) row("Private Kranken- und Pflegeversicherung", "-" + eur(r.pkv));
   row("Netto", eur(r.netto), {b: true});
+  if (r.rente) { const R = r.rente; y += 4;
+    row("Mit gesetzlicher Rente ab " + dat(R.ab) + ": Höchstgrenze § 55 (" + de(R.hgSatz) + " %, Endstufe)", eur(R.hg));
+    row("Rente " + eur(R.betrag) + (R.frei ? " (frei " + eur(R.frei) + ")" : "") + " - Ruhensbetrag Pension", "-" + eur(R.ruhen));
+    row("Pension nach Anrechnung + Rente = Gesamt brutto", eur(R.gesamt), {b: true});
+    row("Gesamt netto (Steuern " + eur(R.steuer) + (r.pkv ? ", PKV " + eur(r.pkv) : "") + ")", eur(R.netto), {b: true}); }
   y += 6; sec("Früher gehen? Vergleich");
   const geb = P.D(d.geburt), rg = P.regelGrenze(geb, w), tReg = P.ruhestandNach(geb, rg.jahre, rg.monate), minA = state.daten.sb === "Ja" ? P.sbGrenze(geb, w).jahre : num(w.antragsalter);
   const cx = [M, M + 70, M + 170, M + 260, M + 360, W0 - M];
