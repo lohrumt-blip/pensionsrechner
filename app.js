@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.0";
+const APP_VERSION = "Version 2.1";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -294,14 +294,40 @@ function mit(patch, auswahl, fn) {
 const jahreBis = iso => Math.max(0, (P.D(iso) - P.D(todayIso())) / (365.25 * 86400000));
 function kinderHeute() { const d = state.daten, h = todayIso(); if (d.kidsOn === "Nein") return 0; return (d.kids || []).filter(c => c.on !== "Nein" && c.geb && c.geb <= h && (c.bis || P.iso(P.addYears(P.D(c.geb), 18))) >= h).length; }
 
+const r2a = x => Math.round(x * 100) / 100;
 function renderTools(r) {
   const w = W(), d = state.daten, heute = todayIso();
   renderVerlauf(r);
-  // Hinterbliebene
-  const H = r.hinterbl;
-  $("tHinterbl").innerHTML = `<div class="tiles">${tile("Witwen-/Witwergeld " + de(w.witwe, 0) + " %", eur(H.witwe), H.fzK ? "+ Familienzuschlag Kinder " + eur(H.fzK) : "")}${tile("Halbwaisengeld " + de(w.waiseHalb, 0) + " %", eur(H.halb), "je Kind")}${tile("Vollwaisengeld " + de(w.waiseVoll, 0) + " %", eur(H.voll), "je Kind")}${tile("Sterbegeld", eur(r.brutto * num(w.sterbegeld)), de(w.sterbegeld, 0) + " Monatsbezüge, einmalig")}</div>
-    <p class="note">Gerechnet vom Ruhegehalt ${eur(H.basis)} (§§ 18, 20, 24 BeamtVG). Witwen- und Waisengeld zusammen höchstens so viel wie das Ruhegehalt (§ 25). Kein Witwengeld, wenn die Ehe weniger als ein Jahr bestand oder erst nach dem Ruhestand und nach der Altersgrenze geschlossen wurde (§ 19). Waisengeld bis 18, in Ausbildung bis 27. Nach einem Dienstunfall gelten höhere Sätze (§ 39: Witwengeld 60 %, Waisengeld 30 %).</p>`;
-  setSum("hinterbl", "Witwengeld " + eur(H.witwe) + " · Halbwaise " + eur(H.halb));
+  // Hinterbliebene: Beträge und Dauer
+  const kidsAlle = (d.kids || []).filter(c => c.geb);
+  const kae = d.kindAusEhe ? d.kindAusEhe === "Ja" : kidsAlle.length > 0;
+  const todT = d.todAnnahme || r.beginn, imDienst = todT < r.beginn;
+  let rH = r;
+  if (imDienst) { // Tod im Dienst: Ruhegehalt, als wäre er am Todestag in den Ruhestand getreten (mit Zurechnungszeit, ohne Abschlag)
+    const rT = mit(null, {duDienst: "Nein", duQual: "Nein"}, () => rechne("du", P.iso(P.D(todT) + 86400000)));
+    if (rT.ok) { const rg0 = rT.mindest.gilt ? Math.max(rT.ruhegehalt, rT.mindest.betrag) : rT.ruhegehalt; rH = Object.assign({}, rT, {bruttoOhneKinder: rg0, brutto: r2a(rT.summe + rT.fzKinder)}); }
+  }
+  const H = P.hinterbliebene(rH, Object.assign(datenEff(), {partnerGeb: d.partnerGeb, eheSeit: d.eheSeit, kindAusEhe: kae}), w, todT, kidsAlle);
+  const fr = (dd, n, z, cls) => `<div class="frow${cls ? " " + cls : ""}"><span class="d">${dd}</span><span class="n"><b>${n}</b>${z ? `<small>${z}</small>` : ""}</span></div>`;
+  let hb = `<div class="tiles">${tile("Witwen-/Witwergeld", H.anspruch ? eur(H.witwe) : "kein Anspruch", H.kuerz ? "gekürzt um " + H.kuerz + " %" : H.mindest ? "Mindestwitwengeld" : de(w.witwe, 0) + " % vom Ruhegehalt")}${tile("Halbwaisengeld je Kind", eur(H.halb), de(w.waiseHalb, 0) + " %")}${tile("Vollwaisengeld je Kind", eur(H.voll), de(w.waiseVoll, 0) + " %")}${tile("Sterbegeld einmalig", eur(H.sterbegeld), de(w.sterbegeld, 0) + " Monatsbezüge")}</div>`;
+  hb += `<h4 class="sub">Wie lange wird gezahlt?${infoBtn("hbDauer")}</h4>${infoBox("hbDauer")}`;
+  hb += fr(dat(H.tod), "Angenommener Todestag", imDienst ? "noch im Dienst: gerechnet mit dem Ruhegehalt, das am Todestag zugestanden hätte (" + de(rH.satz) + " %, mit Zurechnungszeit, ohne Abschlag)" : "im Ruhestand – Datum unten änderbar");
+  hb += fr("bis " + dat(H.sterbemonatEnde), imDienst ? "Besoldung für den Sterbemonat" : "Ruhegehalt für den Sterbemonat", "wird voll weitergezahlt (§ 17)");
+  hb += fr("einmalig", "Sterbegeld " + eur(H.sterbegeld), "das Zweifache der Monatsbezüge (" + (imDienst ? "Besoldung" : "Ruhegehalt") + "), für Ehepartner und Kinder (§ 18)");
+  if (H.anspruch) {
+    hb += fr("ab " + dat(H.ab), "Witwen-/Witwergeld " + eur(H.witwe) + " monatlich", "lebenslang");
+    hb += fr("bei Heirat", "Witwengeld endet mit Ablauf des Heiratsmonats", "einmalige Abfindung " + de(w.abfindung, 0) + " Monatsbeträge = " + eur(H.abfindung) + " (§§ 21, 61 Abs. 1 Nr. 2); wird die neue Ehe aufgelöst, lebt es wieder auf (§ 61 Abs. 3)");
+  } else hb += fr("–", "Kein Witwengeld", "nur Unterhaltsbeitrag möglich (§ 22)");
+  H.kinder.forEach(k => {
+    hb += fr(k.aktiv ? "bis " + dat(k.jetzt18 ? k.bis18 : k.bis27) : "–", "Kind " + k.nr + " (geb. " + dat(k.geb) + "): Waisengeld" + (k.aktiv ? " " + eur(H.halb) : " – wäre schon beendet"),
+      k.aktiv ? (k.jetzt18 ? "bis zum 18. Geburtstag; in Schule, Ausbildung oder Studium auf Antrag bis " + dat(k.bis27) + " (27)" : "nur noch in Ausbildung, längstens bis " + dat(k.bis27) + " (27)") + "; bei Behinderung (vor 27 eingetreten) ohne Altersgrenze; Vollwaise: " + eur(H.voll) : "18 bzw. 27 sind beim angenommenen Todestag schon erreicht", k.aktiv ? "" : "past");
+  });
+  if (!H.kinder.length) hb += `<p class="note">Kinder trägst du unter Meine Daten → Familie und Kinder ein, dann steht hier für jedes Kind, bis wann Waisengeld gezahlt wird.</p>`;
+  hb += H.hinweise.map(x => `<p class="note warn">${esc(x)}</p>`).join("");
+  hb += `<h4 class="sub">Angaben</h4>` + tf("todAnnahme", "Angenommener Todestag", "leer = Beginn des Ruhestands", "", "date") + tf("partnerGeb", "Geburtsdatum Ehepartner", "nur für die Kürzung bei mehr als " + w.witweDiff + " Jahren Altersunterschied", "", "date") + tf("eheSeit", "Verheiratet seit", "für Mindestehedauer und Kürzung", "", "date") + tf("kindAusEhe", "Gemeinsames Kind aus der Ehe?", "dann keine Kürzung wegen Altersunterschied", "", kae ? ["Ja", "Nein"] : ["Nein", "Ja"]);
+  hb += `<p class="note">Witwen- und Waisengeld zusammen höchstens so viel wie das Ruhegehalt (§ 25). Stirbt der Beamte vor dem Ruhestand, wird mit dem Ruhegehalt gerechnet, das er am Todestag bekommen hätte. Nach einem Dienstunfall gelten höhere Sätze (§ 39: Witwengeld 60 %, Waisengeld 30 %).</p>`;
+  $("tHinterbl").innerHTML = hb;
+  setSum("hinterbl", (H.anspruch ? "Witwengeld " + eur(H.witwe) + " lebenslang" : "kein Witwengeld") + (H.kinder.some(k => k.aktiv) ? " · Waisengeld bis " + H.kinder.filter(k => k.aktiv).map(k => (k.jetzt18 ? k.bis18 : k.bis27).slice(0, 4)).join("/") : ""));
   // Beihilfe und PKV
   const nK = kinderHeute(), bhA = nK >= 2 ? num(w.bhAktivKinder) : num(w.bhAktiv), bhR = num(w.bhRuhe);
   const heuteB = num(d.pkvHeute), est = heuteB > 0 ? Math.round(heuteB * (100 - bhR) / Math.max(1, 100 - bhA) * 100) / 100 : NaN;
@@ -567,6 +593,7 @@ Object.assign(INFO, {
   hzvEink: "Brutto aus Arbeit, Selbständigkeit oder Gewerbe. Angerechnet wird je Monat ein Zwölftel des Jahreseinkommens (§ 53 Abs. 7). Minijob zählt mit.",
   hzvOed: "Arbeit im öffentlichen Dienst (Bund, Land, Kommune und vergleichbare Einrichtungen) heißt Verwendungseinkommen. Es wird auch nach der Altersgrenze angerechnet, Arbeit in der Privatwirtschaft nicht.",
   vaKuerzung: "Nach einer Scheidung wird ein Teil der Anwartschaft auf den Ex-Partner übertragen. Die Versorgungsstelle teilt dir den monatlichen Kürzungsbetrag mit; er steigt mit jeder Besoldungserhöhung. Den Betrag hier eintragen.",
+  hbDauer: "Witwengeld gibt es lebenslang. Es endet nur bei erneuter Heirat – dann gibt es einmalig 24 Monatsbeträge als Abfindung. Waisengeld gibt es bis 18, in Schule, Ausbildung, Studium oder Freiwilligendienst auf Antrag bis 27 (verlängert um Wehr-/Zivildienst), bei Behinderung, die vor 27 eingetreten ist, ohne Altersgrenze (§ 61 BeamtVG).",
   tzProz: "50 = halbe Stelle. 0 = Elternzeit oder Beurlaubung ohne Bezüge. Die Zeit zählt dann anteilig als Dienstzeit."
 });
 const infoBtn = k => INFO[k] ? `<button class="ib" data-info="${k}" aria-label="Erklärung">i</button>` : "";
@@ -693,7 +720,7 @@ const VGROUPS = [
     ["mindestProz", "Mindestversorgung amtsabhängig (%)", "§ 14 Abs. 4 Satz 1"], ["mindestA4Proz", "Mindestversorgung aus A 4 Endstufe (%)", "§ 14 Abs. 4 Satz 2"], ["mindestErh", "Erhöhungsbetrag Mindestversorgung (€)", "§ 14 Abs. 4 Satz 3"],
     ["mindestJahre", "Wartezeit (Jahre)", "§ 4 Abs. 1"], ["amtsJahre", "Mindestzeit im letzten Amt (Jahre)", "§ 5 Abs. 3"], ["hochschuleMax", "Hochschulzeit höchstens (Tage)", "§ 12 Abs. 1"],
     ["zurechnungBis", "Zurechnungszeit bis Alter", "§ 13 Abs. 1 (zu zwei Dritteln)"], ["rentenwert", "Aktueller Rentenwert (€)", "ab 1. 7. 2026, für den Kindererziehungszuschlag"], ["kezEP", "Entgeltpunkte je Erziehungsmonat", "§ 70 Abs. 2 SGB VI"], ["hgAlter", "Höchstgrenze § 55: Dienstzeit ab Alter", "§ 55 Abs. 2"], ["rbaBasis", "Besteuerungsanteil Rente im Basisjahr (%)", "§ 22 Nr. 1 EStG"], ["rbaBasisJahr", "… Basisjahr", ""], ["rbaSchritt", "… plus je Jahr (%-Punkte)", ""], ["wkRente", "Werbungskosten-Pauschbetrag Rente (€)", "§ 9a Nr. 3 EStG"]]],
-  ["Hinterbliebene (§§ 18, 20, 24 BeamtVG)", [["witwe", "Witwen-/Witwergeld (%)", "§ 20"], ["waiseHalb", "Halbwaisengeld (%)", "§ 24 Abs. 1"], ["waiseVoll", "Vollwaisengeld (%)", "§ 24 Abs. 1"], ["sterbegeld", "Sterbegeld (Monatsbezüge)", "§ 18"]]],
+  ["Hinterbliebene (§§ 17–25, 61 BeamtVG)", [["witwe", "Witwen-/Witwergeld (%)", "§ 20"], ["waiseHalb", "Halbwaisengeld (%)", "§ 24 Abs. 1"], ["waiseVoll", "Vollwaisengeld (%)", "§ 24 Abs. 1"], ["sterbegeld", "Sterbegeld (Monatsbezüge)", "§ 18"], ["witweMinProz", "Mindestwitwengeld (% des Mindestruhegehalts)", "§ 20 Abs. 1"], ["witweDiff", "Kürzung ab Altersunterschied (Jahre)", "§ 20 Abs. 2"], ["witweKuerzung", "… Kürzung je Jahr (%)", "§ 20 Abs. 2"], ["witweKuerzungMax", "… höchstens (%)", "§ 20 Abs. 2"], ["witweEheJahre", "… Wiederauffüllung nach Ehejahren", "§ 20 Abs. 2"], ["witweMindestEhe", "Mindestehedauer (Jahre)", "§ 19 Abs. 1 Nr. 1"], ["abfindung", "Abfindung bei Wiederheirat (Monatsbeträge)", "§ 21"], ["waiseAlter", "Waisengeld bis Alter", "§ 61 Abs. 1 Nr. 3"], ["waiseAusbAlter", "… in Ausbildung bis Alter", "§ 61 Abs. 2"]]],
   ["Beihilfe (§§ 6, 46 BBhV)", [["bhAktiv", "Bemessungssatz aktiv (%)", "§ 46 Abs. 2 Nr. 1"], ["bhAktivKinder", "… mit zwei und mehr Kindern (%)", "§ 46 Abs. 3"], ["bhRuhe", "Versorgungsempfänger (%)", "§ 46 Abs. 2 Nr. 2"], ["bhPartner", "Ehepartner (%)", "§ 46 Abs. 2 Nr. 3"], ["bhKind", "Kinder (%)", "§ 46 Abs. 2 Nr. 4"], ["bhPartnerGrenze", "Einkünftegrenze Ehepartner (€/Jahr)", "§ 6 Abs. 2"]]],
   ["Dienstunfall (§§ 36, 37 BeamtVG)", [["unfallPlus", "Erhöhung Ruhegehaltssatz (%-Punkte)", "§ 36 Abs. 3"], ["unfallMin", "Mindestsatz (%)", "§ 36 Abs. 3"], ["unfallMax", "Höchstsatz (%)", "§ 36 Abs. 3"], ["unfallA4Proz", "Mindestens … % aus A 4 Endstufe", "§ 36 Abs. 3 Satz 3"], ["unfallZurFaktor", "Anteil Zurechnungszeit", "§ 36 Abs. 2 (0,5 = Hälfte)"], ["unfallQual", "Erhöhtes Unfallruhegehalt (%)", "§ 37 Abs. 1"]]],
   ["Hinzuverdienst (§ 53 BeamtVG)", [["hzvA4Faktor", "Höchstgrenze mindestens … × A 4 Endstufe", "§ 53 Abs. 2 Nr. 1"], ["hzvMindest", "Mindestbelassung (%)", "§ 53 Abs. 5"], ["geringGrenze", "Geringfügigkeitsgrenze (€/Monat)", "§ 8 Abs. 1a SGB IV, 2026"], ["hzvGeringFaktor", "… davon × (14/12)", "§ 53 Abs. 2 Nr. 3"]]],

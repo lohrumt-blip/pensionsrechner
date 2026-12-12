@@ -97,6 +97,11 @@ const WERTE = {
   kistSatz8: 8, kistSatz9: 9,
   // Hinterbliebene §§ 20, 24 BeamtVG
   waiseHalb: 12, waiseVoll: 20, sterbegeld: 2, // § 18 BeamtVG: Sterbegeld = zweifache Monatsbezüge
+  waiseAlter: 18, waiseAusbAlter: 27, // § 61 Abs. 1 Nr. 3, Abs. 2 BeamtVG
+  witweMinProz: 60,       // § 20 Abs. 1: mindestens 60 % des Mindestruhegehalts
+  witweDiff: 20, witweKuerzung: 5, witweKuerzungMax: 50, witweEheJahre: 5, // § 20 Abs. 2 Altersunterschied
+  witweMindestEhe: 1,     // § 19 Abs. 1 Nr. 1: Ehe mindestens ein Jahr (sonst Versorgungsehe vermutet)
+  abfindung: 24,          // § 21: Witwenabfindung bei Wiederheirat = 24 Monatsbeträge
   // Beihilfe § 46 BBhV (Bemessungssätze in %)
   bhAktiv: 50, bhAktivKinder: 70, bhRuhe: 70, bhKind: 80, bhPartner: 70, bhPartnerGrenze: 20000, // § 6 Abs. 2 BBhV Einkünftegrenze Ehepartner
   // Unfallruhegehalt §§ 36, 37 BeamtVG
@@ -497,6 +502,38 @@ function steuerRechnen(bruttoMonat, jahr, e, wIn) {
 const nf1 = x => (Math.round(x * 10) / 10).toFixed(1).replace(".", ",");
 
 // ---------- Zeitstrahl: Jubiläen, Stufen, Polizeizulage, Altersgrenzen
+// Hinterbliebene §§ 17–25, 61 BeamtVG: Beträge und Dauer, Todesfall am Tag tod (ISO)
+function hinterbliebene(r, e, wIn, tod, kids) {
+  const w = Object.assign({}, WERTE, wIn || {});
+  const T = D(tod) ?? D(r.beginn), geb = D(e.geburt), pg = D(e.partnerGeb), ehe = D(e.eheSeit);
+  const rg = r.bruttoOhneKinder, o = {tod: iso(T), hinweise: []};
+  o.sterbemonatEnde = iso(endOfMonth(T));
+  o.sterbegeld = r2((r.brutto) * num(w.sterbegeld));
+  o.ab = iso(firstOfNextMonth(T));
+  const minW = r2((r.mindest.amtsunabh + num(w.mindestErh)) * num(w.witweMinProz) / 100);
+  let witwe = r2(rg * num(w.witwe) / 100), kuerz = 0;
+  if (pg != null && geb != null) {
+    const diff = (pg - geb) / (365.25 * DAY);
+    if (diff > num(w.witweDiff) && !e.kindAusEhe) {
+      kuerz = Math.min(num(w.witweKuerzungMax), Math.ceil(diff - num(w.witweDiff) - 1e-9) * num(w.witweKuerzung));
+      if (ehe != null) { const ej = (T - ehe) / (365.25 * DAY); if (ej > num(w.witweEheJahre)) kuerz = Math.max(0, kuerz - Math.ceil(ej - num(w.witweEheJahre) - 1e-9) * num(w.witweKuerzung)); }
+      if (kuerz) o.hinweise.push("Partner mehr als " + w.witweDiff + " Jahre jünger und kein gemeinsames Kind: Witwengeld um " + kuerz + " % gekürzt (§ 20 Abs. 2).");
+    }
+  }
+  witwe = r2(witwe * (1 - kuerz / 100));
+  o.mindest = witwe < minW; witwe = Math.max(witwe, minW);
+  o.witwe = witwe; o.kuerz = kuerz; o.minW = minW;
+  o.abfindung = r2(witwe * num(w.abfindung));
+  o.anspruch = true;
+  if (ehe != null && (T - ehe) < num(w.witweMindestEhe) * 365.25 * DAY) o.hinweise.push("Ehe kürzer als " + w.witweMindestEhe + " Jahr: kein Witwengeld, außer es war keine Versorgungsehe (z. B. plötzlicher Tod, Unfall) – § 19 Abs. 1 Nr. 1.");
+  if (ehe != null && ehe >= D(r.beginn) && geb != null && ehe >= ruhestandNach(geb, regelGrenze(geb, w).jahre, regelGrenze(geb, w).monate)) { o.anspruch = false; o.hinweise.push("Ehe erst nach Ruhestand und Altersgrenze geschlossen: kein Witwengeld, nur ein Unterhaltsbeitrag ist möglich (§§ 19 Abs. 1 Nr. 2, 22)."); }
+  o.halb = r2(rg * num(w.waiseHalb) / 100); o.voll = r2(rg * num(w.waiseVoll) / 100);
+  o.kinder = (kids || []).filter(k => D(k.geb) != null).sort((a, b) => D(a.geb) - D(b.geb)).map((k, i) => {
+    const g = D(k.geb), bis18 = endOfMonth(vollendet(g, num(w.waiseAlter))), bis27 = endOfMonth(vollendet(g, num(w.waiseAusbAlter)) - DAY);
+    return {nr: i + 1, geb: k.geb, bis18: iso(bis18), bis27: iso(bis27), aktiv: bis27 >= T, jetzt18: bis18 >= T};
+  });
+  return o;
+}
 // § 53 BeamtVG: Ruhensbetrag bei Erwerbseinkommen (Monat)
 function hinzuverdienst(r, eink, hg, w) {
   const mind = w && !isNaN(num(w.hzvMindest)) ? num(w.hzvMindest) : 20;
@@ -534,6 +571,6 @@ function zeitstrahl(e, wIn) {
 }
 const fmt = x => (Math.round(x * 100) / 100).toLocaleString("de-DE", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
-const API = {hinzuverdienst, addYears, addMonths, tarif, versorgungsfreibetrag, steuerRechnen, TAB_GELTEND, TAB_ENTWURF, GRUPPEN, WERTE, rechnePension, zeitstrahl, regelGrenze, sbGrenze, stufeAm, jahreTage, ruhestandNach, num, D, iso};
+const API = {hinterbliebene, hinzuverdienst, addYears, addMonths, tarif, versorgungsfreibetrag, steuerRechnen, TAB_GELTEND, TAB_ENTWURF, GRUPPEN, WERTE, rechnePension, zeitstrahl, regelGrenze, sbGrenze, stufeAm, jahreTage, ruhestandNach, num, D, iso};
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Pension = API;
 })(this);

@@ -15,7 +15,7 @@ Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz
 - Vordienstzeiten (Ausbildung, Bundeswehr, Land, Angestellter) und Kinder mit Kindergeld-Ende und Kindererziehungszuschlag, jeweils mit Info-Knopf
 - PDF „Versorgungsübersicht“ mit Name, Sicherung als Datei
 - **Neu in Version 2.0** – alles in aufklappbaren Bereichen sortiert (Startseite, Meine Daten, Werte):
-  - Hinterbliebene: Witwen-/Witwergeld 55 %, Halb-/Vollwaisengeld 12/20 %, Sterbegeld (§§ 18–25 BeamtVG)
+  - Hinterbliebene: Witwen-/Witwergeld 55 % (lebenslang, Abfindung 24 Monatsbeträge bei Heirat, Kürzung bei Altersunterschied, Mindestehedauer), Halb-/Vollwaisengeld 12/20 % mit Enddatum je Kind (18, in Ausbildung 27), Sterbemonat und Sterbegeld; Tod im Dienst oder im Ruhestand (§§ 17–25, 61 BeamtVG)
   - Beihilfe im Ruhestand 70 % (§ 46 BBhV) mit Schätzung des PKV-Beitrags, übernehmbar in die Netto-Rechnung
   - Teilzeit/Elternzeit-Rechner: was kostet ein Jahr weniger Arbeit an Pension
   - Länger arbeiten: Hinausschieben bis 3 Jahre (§ 53 BBG) mit 10 % Zuschlag (§ 7a BBesG); Hinweis Altersteilzeit Bund (§ 93 BBG, kein Neubeginn seit 2023)

@@ -11,7 +11,8 @@
   "https://www.gesetze-im-internet.de/beamtvg/__37.html",
   "https://www.gesetze-im-internet.de/bbesg/__7a.html",
   "https://www.gesetze-im-internet.de/bbg_2009/__93.html",
-  "https://www.gesetze-im-internet.de/bbhv/__46.html"
+  "https://www.gesetze-im-internet.de/bbhv/__46.html",
+  "https://www.gesetze-im-internet.de/beamtvg/__61.html"
  ],
  "werte": {
   "fz1": 181.36,
@@ -102,6 +103,15 @@
   "waiseHalb": 12,
   "waiseVoll": 20,
   "sterbegeld": 2,
+  "waiseAlter": 18,
+  "waiseAusbAlter": 27,
+  "witweMinProz": 60,
+  "witweDiff": 20,
+  "witweKuerzung": 5,
+  "witweKuerzungMax": 50,
+  "witweEheJahre": 5,
+  "witweMindestEhe": 1,
+  "abfindung": 24,
   "bhAktiv": 50,
   "bhAktivKinder": 70,
   "bhRuhe": 70,
