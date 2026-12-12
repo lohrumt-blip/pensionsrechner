@@ -290,21 +290,19 @@ function rechnePension(e, wIn, art, wunschDatum) {
   const dz = jahreTage(eintritt, ende);
   const tz = teilzeitAbzug(e.teilzeit, eintritt, ende);
   // Zeiten vor dem Beamtenverhältnis beim jetzigen Dienstherrn (§§ 6, 8–10, 12 BeamtVG)
-  // Zeiten dürfen sich nicht überschneiden: jede Vordienstzeit zählt nur, soweit sie nicht in der Beamtenzeit beim Bund
-  // oder in einer schon gezählten anderen Zeit liegt (§ 14 Abs. 3: „Überschneidungen nur einmal“; Doppelanrechnung ausgeschlossen)
+  // Vordienstzeiten werden voll dazugerechnet; Überschneidungen werden nur als Hinweis gemeldet (Thomas' Wunsch, v2.9)
   const vorListe = [], belegt = [[eintritt, ende]];
   let pflichtTage = 0;
-  const minus = (a, b) => { let seg = [[a, b]]; belegt.forEach(([x, y]) => { const n = []; seg.forEach(([p, q]) => { if (y < p || x > q) n.push([p, q]); else { if (p < x) n.push([p, x - DAY]); if (q > y) n.push([y + DAY, q]); } }); seg = n; }); return seg; };
   (e.vorZeiten || []).forEach(z => {
     const a = D(z.von), b0 = D(z.bis); if (a == null || b0 == null || b0 < a) return;
-    const roh = jahreTage(a, b0).tage, seg = minus(a, b0);
-    const frei = seg.reduce((x, [p, q]) => x + jahreTage(p, q).tage, 0);
-    if (frei < roh - 0.5) out.hinweise.push(z.n.replace(/ \(.*\)| – .*/, "") + ": " + Math.round(roh - frei) + " Tage überschneiden sich mit der Beamtenzeit oder einer anderen Zeit und zählen nur einmal. Bitte die Daten prüfen.");
-    seg.forEach(x => belegt.push(x));
-    let tage = frei * (z.anteil == null ? 1 : z.anteil);
+    const roh = jahreTage(a, b0).tage;
+    const ueb = belegt.reduce((x, [p, q]) => { const s0 = Math.max(p, a), s1 = Math.min(q, b0); return s1 >= s0 ? x + jahreTage(s0, s1).tage : x; }, 0);
+    if (ueb > 0.5) out.hinweise.push(z.n.replace(/ \(.*\)| – .*/, "") + ": " + Math.round(ueb) + " Tage überschneiden sich mit der Beamtenzeit oder einer anderen Zeit. Sie werden trotzdem voll gezählt – bitte die Daten prüfen.");
+    belegt.push([a, b0]);
+    let tage = roh * (z.anteil == null ? 1 : z.anteil);
     if (z.max) tage = Math.min(tage, z.max);
-    if (z.zaehlt === false) { vorListe.push({n: z.n, tage: 0, roh: frei, nicht: true}); if (z.ausb) pflichtTage += frei; return; }
-    vorListe.push({n: z.n, tage, ausb: !!z.ausb, ueber: Math.round(roh - frei)});
+    if (z.zaehlt === false) { vorListe.push({n: z.n, von: z.von, bis: z.bis, tage: 0, roh, nicht: true}); if (z.ausb) pflichtTage += roh; return; }
+    vorListe.push({n: z.n, von: z.von, bis: z.bis, tage, ausb: !!z.ausb, ueber: Math.round(ueb)});
   });
   const hs = Math.min(num(e.hochschuleTage) || 0, num(w.hochschuleMax) || 855);
   // Ausbildungszeiten nach § 12 zusammen höchstens 1 095 Tage

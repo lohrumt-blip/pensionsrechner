@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.8";
+const APP_VERSION = "Version 2.9";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -144,6 +144,19 @@ function diffJMT(aIso, bIso) {
   if (m < 0) { j--; m += 12; }
   return {j, m, t};
 }
+// Dienstzeit einzeln aufgeschlüsselt (App und PDF gleich)
+function zeitRows(r, d, w) {
+  const dz = r.dienst, J = t => de(t / 365, 2) + " J.", rows = [];
+  rows.push({l: "Beamtenverhältnis Bund " + dat(d.eintritt) + " – " + dat(r.letzterTag), v: de(dz.kalTage, 0) + " T. = " + J(dz.kalTage)});
+  dz.tzRows.forEach(t => rows.push({l: "− Teilzeit/Beurlaubung " + dat(t.von) + " – " + dat(t.bis) + " (" + de(t.proz, 0) + " %)", v: "−" + de(t.abzug, 0) + " T. = −" + J(t.abzug)}));
+  dz.vorListe.forEach(v => rows.push({l: (v.nicht ? "" : "+ ") + v.n + (v.von ? " " + dat(v.von) + " – " + dat(v.bis) : ""), v: v.nicht ? "0 T." : "+" + de(v.tage, 0) + " T. = +" + J(v.tage)}));
+  if (dz.vorPausch) rows.push({l: "+ Weitere anerkannte Zeiten", v: "+" + de(dz.vorPausch, 0) + " T. = +" + J(dz.vorPausch)});
+  if (dz.hsTage) rows.push({l: "+ Hochschulzeit (höchstens " + w.hochschuleMax + " Tage)", v: "+" + de(dz.hsTage, 0) + " T. = +" + J(dz.hsTage)});
+  if (dz.zurTage) rows.push({l: "+ Zurechnungszeit (⅔ bis 60, § 13 BeamtVG)", v: "+" + de(dz.zurTage, 0) + " T. = +" + J(dz.zurTage)});
+  const sum = dz.kalTage - dz.tzAbzug + dz.vorTage + dz.hsTage + dz.zurTage;
+  rows.push({l: "= Summe " + de(sum, 0) + " Tage : 365", v: de(dz.jahre) + " Jahre", b: true});
+  return rows;
+}
 function renderTop(r) {
   const d = state.daten, w = W(), heute = todayIso();
   // Countdown
@@ -216,13 +229,7 @@ function render() {
     (r.dynFaktor > 1.0001 ? `<p class="note">Mit angenommener Besoldungserhöhung von ${de(w.dynamik, 1)} % pro Jahr bis zum Ruhestand (Faktor ${de(r.dynFaktor, 3)}).</p>` : `<p class="note">Werte von heute, ohne künftige Besoldungserhöhungen.</p>`);
   // Dienstzeit
   const dz = r.dienst;
-  let z = `<div class="zrow"><span>Beamtenverhältnis ${dat(d.eintritt)} bis ${dat(r.letzterTag)}</span><b>${dz.kalJ} J. ${dz.kalT} T.</b></div>`;
-  dz.tzRows.forEach(t => z += `<div class="zrow"><span>− Teilzeit/Beurlaubung ${dat(t.von)}–${dat(t.bis)} (${de(t.proz, 0)} %)</span><b>−${de(t.abzug, 0)} T.</b></div>`);
-  dz.vorListe.forEach(v => z += `<div class="zrow"><span>${v.nicht ? "" : "+ "}${esc(v.n)}</span><b>${v.nicht ? "0 T." : "+" + de(v.tage, 0) + " T."}</b></div>`);
-  if (dz.vorPausch) z += `<div class="zrow"><span>+ Weitere anerkannte Zeiten</span><b>+${de(dz.vorPausch, 0)} T.</b></div>`;
-  if (dz.hsTage) z += `<div class="zrow"><span>+ Hochschulzeit (höchstens ${w.hochschuleMax} Tage)</span><b>+${de(dz.hsTage, 0)} T.</b></div>`;
-  if (dz.zurTage) z += `<div class="zrow"><span>+ Zurechnungszeit (⅔ bis 60, § 13 BeamtVG)</span><b>+${de(dz.zurTage, 0)} T.</b></div>`;
-  z += `<div class="zrow sum"><span>Ruhegehaltfähige Dienstjahre</span><b>${de(dz.jahre)}</b></div>`;
+  let z = zeitRows(r, d, w).map(x => `<div class="zrow${x.b ? " sum" : ""}"><span>${esc(x.l)}</span><b>${esc(x.v)}</b></div>`).join("");
   $("dZeit").innerHTML = z;
   // Berechnung
   let b = `<div class="zrow"><span>Ruhegehaltssatz ${de(dz.jahre)} × ${String(w.steigerung).replace(".", ",")} %<small>höchstens ${de(w.hoechstsatz)} % (§ 14 Abs. 1 BeamtVG)</small></span><b>${de(r.satz)} %</b></div>`;
@@ -1241,10 +1248,7 @@ function makePdf(gespraech) {
   sec("Ruhegehaltfähige Dienstbezüge");
   r.posten.forEach(p => row(p.n, eur(p.b))); row("Summe x Faktor " + String(r.faktor).replace(".", ",") + " (§ 5 Abs. 1 BeamtVG)", eur(r.rgfDb), {b: true});
   y += 6; sec("Ruhegehaltfähige Dienstzeit");
-  row("Beamtenverhältnis " + dat(d.eintritt) + " bis " + dat(r.letzterTag), r.dienst.kalJ + " J. " + r.dienst.kalT + " T.");
-  r.dienst.tzRows.forEach(x => row("Teilzeit/Beurlaubung " + dat(x.von) + " - " + dat(x.bis) + " (" + de(x.proz, 0) + " %)", "-" + de(x.abzug, 0) + " T."));
-  r.dienst.vorListe.forEach(v => row(v.n, v.nicht ? "0 T." : "+" + de(v.tage, 0) + " T.")); if (r.dienst.vorPausch) row("Weitere anerkannte Zeiten", "+" + de(r.dienst.vorPausch, 0) + " T."); if (r.dienst.hsTage) row("Hochschulzeit", "+" + de(r.dienst.hsTage, 0) + " T."); if (r.dienst.zurTage) row("Zurechnungszeit (2/3 bis 60)", "+" + de(r.dienst.zurTage, 0) + " T.");
-  row("Ruhegehaltfähige Dienstjahre", de(r.dienst.jahre), {b: true});
+  zeitRows(r, d, w).forEach(x => row(x.l.replace("⅔", "2/3").replace(/−/g, "-").replace(/–/g, "-"), x.v.replace(/−/g, "-"), {b: x.b}));
   y += 6; sec("Berechnung");
   row("Ruhegehaltssatz " + de(r.dienst.jahre) + " x " + String(w.steigerung).replace(".", ",") + " % (höchstens " + de(w.hoechstsatz) + " %)", de(r.satz) + " %");
   row("Ruhegehalt", eur(r.ruhegehalt));
