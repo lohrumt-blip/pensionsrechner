@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.12";
+const APP_VERSION = "Version 2.13";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -364,7 +364,7 @@ $("vgl").addEventListener("click", e => {
 });
 
 // ---------- Werkzeuge in den aufklappbaren Bereichen
-const tf = (n, l, info, ph, opts) => `<div class="set"><div class="lt">${esc(l)}${infoBtn(n)}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts || "num", state.daten[n], ph)}</div>${infoBox(n)}`;
+const tf = (n, l, info, ph, opts) => `<div class="set"><div class="lt">${esc(l)}${infoBtn(n)}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts || "num", state.daten[n], ph, state.daten[n] !== undefined && state.daten[n] !== "")}</div>${infoBox(n)}`;
 const tile = (l, v, sub) => `<div><span>${esc(l)}</span><b>${v}</b>${sub ? `<span>${esc(sub)}</span>` : ""}</div>`;
 const setSum = (k, t) => { const el = $("sum-" + k); if (el) el.textContent = t; };
 function mit(patch, auswahl, fn) {
@@ -614,6 +614,14 @@ function renderVst(r) {
   setSum("vst", F.length + " Fragen und Unterlagen als PDF");
 }
 
+// ✕ an jedem ausgefüllten Feld: leeren (auch Datumsfelder, die sich auf dem iPhone sonst nicht löschen lassen)
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-clr]"); if (!b) return; e.preventDefault(); e.stopPropagation();
+  const n = b.dataset.clr; delete state.daten[n]; persist();
+  if (b.closest("#datBody")) { const sc = $("datBody").scrollTop; fillDaten(); $("datBody").scrollTop = sc; }
+  if (b.closest("#wizBody")) fillWiz();
+  render(); toast("Feld geleert.");
+}, true);
 // Eingaben in den Bereichen
 document.querySelector("main.wrap").addEventListener("change", e => {
   const i = e.target.closest(".ab [data-d]"); if (!i) return;
@@ -956,7 +964,8 @@ const STAMM = [["geburt", "Geburtsdatum", "bestimmt die Altersgrenzen", "date"],
   ["laufbahn", "Laufbahn", "bestimmt Besoldungsgruppen und Endamt", ["mittlerer Dienst", "gehobener Dienst"]], ["eintrittsamt", "Eintrittsamt", "Besoldungsgruppe bei der Einstellung bzw. nach der Ausbildung", "GRUPPE"],
   ["gruppe", "Besoldungsgruppe heute", "", "GRUPPE"], ["stufe", "Erfahrungsstufe heute", "von der Bezügemitteilung", STUFEN], ["stufeSeit", "In dieser Stufe seit", "für den automatischen Stufenaufstieg (2/3/3/3/4/4/4 Jahre)", "date"],
   ["fz1", "Verheiratet / eingetragene Lebenspartnerschaft", "Familienzuschlag Stufe 1 – zählt fürs Ruhegehalt", JN]];
-function ctl(n, opts, v, ph) {
+function ctl(n, opts, v, ph, clr) {
+  if (!Array.isArray(opts) && clr) return `<span class="inx">${ctl(n, opts, v, ph)}<button type="button" class="x" data-clr="${n}" aria-label="Feld leeren">✕</button></span>`;
   if (Array.isArray(opts)) return `<select data-d="${n}">${opts.map(o => { const [val, lab] = Array.isArray(o) ? o : [o, o || "–"]; return `<option value="${esc(val)}"${String(val) === String(v == null ? "" : v) ? " selected" : ""}>${esc(lab)}</option>`; }).join("")}</select>`;
   const type = opts === "date" ? "date" : "text", im = opts === "num" ? ' inputmode="decimal"' : opts === "text" ? ' autocomplete="off"' : "";
   return `<input data-d="${n}" type="${type}"${im} value="${esc(v || "")}" placeholder="${esc(ph || "")}">`;
@@ -972,7 +981,7 @@ function feld(n, l, info, opts, req) {
   const cls = "set" + (opts === "text" ? " wide" : "") + (req ? " req" + (has ? "" : " leer") : "") + (def !== undefined && !(has && String(d[n]) !== def) ? " def" : "");
   if (info && info.length > 48) { if (!INFO[n]) INFO[n] = info; else if (!INFO[n].startsWith(info)) INFO[n] = info + " " + INFO[n]; info = ""; }
   const ib2 = infoBtn(n), ibx = infoBox(n);
-  return `<div class="${cls}"><div class="lt">${esc(l)}${tag}${ib2}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts, has ? d[n] : (def || ""), "")}</div>${ibx}`;
+  return `<div class="${cls}"><div class="lt">${esc(l)}${tag}${ib2}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts, has ? d[n] : (def || ""), "", has)}</div>${ibx}`;
 }
 const INFO = {
   rente: "Neben der Pension wird eine gesetzliche Rente nicht einfach dazugezahlt: Pension und Rente zusammen dürfen eine Höchstgrenze nicht übersteigen (§ 55 BeamtVG). Die Grenze ist die Pension, die du hättest, wenn du ab 17 durchgehend Beamter gewesen wärst (Endstufe, höchstens 71,75 %, Abschlag wird übernommen). Was darüber liegt, wird von der Pension abgezogen – die Rente selbst bekommst du voll. Rente aus freiwilligen Beiträgen bleibt frei. Bei vollem Höchstsatz bringt die Rente unterm Strich also meist nichts zusätzlich.",
