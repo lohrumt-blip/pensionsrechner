@@ -161,6 +161,28 @@ button{cursor:pointer}
 .ab .set{grid-template-columns:minmax(0,1fr) 140px}
 .ab .grid2 .set,#tSzen .set{grid-template-columns:1fr}.ab .grid2{align-items:end}
 .srow>*{white-space:nowrap}.srow{font-size:13px}
+.modebar{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.seg{display:inline-flex;background:var(--chip);border-radius:12px;padding:3px;flex:none}
+.seg button{border:0;background:transparent;border-radius:9px;min-height:38px;padding:0 16px;font-weight:700;font-size:15px;color:var(--mute)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.modebar .btn{margin-left:auto}
+#meilen{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px}
+#meilen:empty{display:none}
+.ms{display:inline-flex;align-items:center;gap:7px;background:var(--chip);border-radius:999px;padding:6px 12px 6px 9px;font-size:13px;line-height:1.2}
+.ms i{width:10px;height:10px;border-radius:50%;flex:none;background:var(--mute)}
+.ms.ok i{background:var(--good)}.ms.soon i{background:var(--acc)}.ms.bad i{background:var(--bad)}
+.ms b{font-weight:700}
+.sl{margin:12px 0 4px}
+.sl .lt{display:flex;justify-content:space-between;gap:8px;font-size:15px;align-items:baseline}
+.sl .lt b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.sl input[type=range]{width:100%;accent-color:var(--acc);height:34px;margin:2px 0 0}
+.sl .ends{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+.vrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.vrow:last-child{border-bottom:0}.vrow span{flex:1}.vrow small{display:block;font-size:12px;color:var(--mute)}
+.wizstep{font-size:13px;color:var(--mute);margin:0 0 4px}
+.wizq{font-size:21px;font-weight:800;margin:0 0 6px;line-height:1.2}
+.wizdots{display:flex;gap:6px;margin:4px 0 14px}.wizdots i{flex:1;height:5px;border-radius:3px;background:var(--chip)}.wizdots i.on{background:var(--acc)}
+.wiznav{display:flex;gap:10px;margin-top:16px}
 a{color:var(--navy2)}
 .src li{margin-bottom:6px;font-size:14px}
 @media(max-width:420px){.konto{grid-template-columns:1fr}.konto .big{font-size:36px}.set{grid-template-columns:minmax(0,1fr) 130px}.mrow{font-size:14px}}
@@ -174,6 +196,7 @@ a{color:var(--navy2)}
 </div></header>
 
 <main class="wrap">
+  <div class="modebar"><div class="seg" id="modeSeg" role="group" aria-label="Ansicht"><button data-mode="einfach">Einfach</button><button data-mode="experte">Experte</button></div><button class="btn ghost small" id="viewBtn">Ansicht anpassen</button></div>
   <div id="start" class="sec" hidden>
     <h3>Willkommen</h3>
     <p style="margin:0 0 10px">Trag zuerst deine Daten ein: Geburtsdatum, Beginn des Beamtenverhältnisses, Besoldungsgruppe und Stufe. Alles bleibt auf deinem Gerät.</p>
@@ -193,9 +216,12 @@ a{color:var(--navy2)}
     <div class="chips" id="eChips"></div>
   </section>
 
+  <section class="sec" id="meilen" aria-label="Meilensteine"></section>
+
   <div class="sec">
     <h3>Wann in den Ruhestand?</h3>
     <div class="grid3" id="artCh"></div>
+    <div id="alterSl"></div>
     <div id="maxBox"></div>
     <div id="wunschBox" hidden style="margin-top:10px">
       <div class="set"><div class="lt">Ruhestand ab (Datum)<small id="wunschInfo">Beginn des Ruhestands, meist der 1. eines Monats</small></div><input type="date" id="wunsch"></div>
@@ -221,6 +247,7 @@ a{color:var(--navy2)}
   <details class="acc" data-acc="szen"><summary><span class="ai">▤</span><span class="at"><b>Szenarien speichern und vergleichen</b><small id="sum-szen">verschiedene Annahmen nebeneinander</small></span></summary><div class="ab"><div id="tSzen"></div></div></details>
   <details class="acc" data-acc="fristen"><summary><span class="ai">⏰</span><span class="at"><b>Fristen und Erinnerungen</b><small id="sum-fristen">Anträge rechtzeitig stellen – auch als Kalendertermine</small></span></summary><div class="ab"><div id="tFristen"></div></div></details>
   <details class="acc" data-acc="vst"><summary><span class="ai">📄</span><span class="at"><b>Gespräch mit der Versorgungsstelle</b><small id="sum-vst">PDF mit Daten, Zeiten und Fragen zum Mitnehmen</small></span></summary><div class="ab"><div id="tVst"></div></div></details>
+  <button class="btn ghost small" id="viewBtn2" style="width:100%;margin-top:4px">Bereiche ein- und ausblenden</button>
   <p class="hint" id="stand"></p>
 </main>
 
@@ -246,12 +273,27 @@ a{color:var(--navy2)}
   </div>
 </section>
 
+<section class="sheet" id="viewS" aria-modal="true" role="dialog">
+  <div class="bd" data-close></div>
+  <div class="pn">
+    <div class="sh"><h2>Ansicht</h2><button class="btn pri small" data-close>Fertig</button></div>
+    <div class="sb" id="viewBody"></div>
+  </div>
+</section>
+
+<section class="sheet" id="wizS" aria-modal="true" role="dialog">
+  <div class="bd"></div>
+  <div class="pn">
+    <div class="sh"><h2 id="wizT">Einrichtung</h2><button class="btn ghost small" id="wizSkip">Überspringen</button></div>
+    <div class="sb" id="wizBody"></div>
+  </div>
+</section>
+
 <div class="dlg" id="dlg"><div class="box"><p id="dlgT"></p><div class="row"><button class="btn small" id="dlgNo">Abbrechen</button><button class="btn acc small" id="dlgYes">OK</button></div></div></div>
 <div class="toast" id="toast"></div>
 <input type="file" id="restoreIn" accept=".json,application/json" hidden>
 
-<script src="calc.js"></script>
-<script src="jspdf.umd.min.js"></script>
-<script src="app.js"></script>
+<script src="calc.js" defer></script>
+<script src="app.js" defer></script>
 </body>
 </html>

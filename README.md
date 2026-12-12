@@ -27,6 +27,7 @@ Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz
   - Fristen und Erinnerungen, als Kalenderdatei (.ics)
   - Verlauf des Ruhegehaltssatzes je Dienstjahr als Grafik
   - PDF „Unterlage für die Versorgungsstelle“ mit Daten, Zeiten, Fragen, Unterlagen-Checkliste und Notizfeld
+- **Neu in Version 2.2:** Einrichtungs-Assistent beim ersten Start (5 Fragen), Umschalter Einfach/Experte, Schieberegler mit Live-Ergebnis (Ruhestandsbeginn, Teilzeit, Todestag), Bereiche ein-/ausblendbar, Meilenstein-Ampel (Höchstsatz, Polizeizulage, Stufe 8, Abschlag, Jubiläum), Farben Auto/Hell/Dunkel, PDF-Modul und aufwendige Bereiche werden erst bei Bedarf geladen
 - Alle Gesetzeswerte (auch die neuen) stehen in `werte.json` und werden mit „Werte aktualisieren“ übernommen
 
 **Zulagen per Haken**: Polizeizulage, Amtszulage, maritime Zulage und eigene Zulagen sind mit aktuellen Beträgen hinterlegt und frei änderbar. Pflichtfelder sind orange, hinterlegte Werte grün markiert.
