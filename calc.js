@@ -77,8 +77,15 @@ const WERTE = {
   witwe: 55,              // § 20 BeamtVG: Witwengeld 55 %
   jub25: 350, jub40: 500, jub50: 600, // § 2 Abs. 2 DJubV
   dynamik: 0,             // angenommene Besoldungserhöhung pro Jahr bis zum Ruhestand (%)
-  steuer: 15,             // grobe Schätzung Lohnsteuer + Soli + KiSt (% vom Brutto)
-  pkv: 0                  // Kranken-/Pflegeversicherung (€/Monat) im Ruhestand
+  steuer: 15,             // nur Modus „Pauschal“: Steuern in % vom Brutto
+  pkv: 0,                 // Kranken-/Pflegeversicherung (€/Monat) im Ruhestand
+  // Einkommensteuer-Tarif § 32a EStG 2026 (wird auch für spätere Jahre genutzt, bis neue Werte kommen)
+  estJahr: 2026, gfb: 12348, z2: 17799, a2: 914.51, b2: 1400, z3: 69878, a3: 173.10, b3: 2397, c3: 1034.87,
+  s4: 0.42, d4: 11135.63, z4: 277825, s5: 0.45, d5: 19470.38,
+  soliSatz: 5.5, soliFrei: 20350, soliMild: 11.9, // § 3, § 4 SolZG 1995, Freigrenze 2026 (Zusammenveranlagung doppelt)
+  wkVers: 102, saPausch: 36, // § 9a Satz 1 Nr. 1 b, § 10c EStG
+  vfbBasisJahr: 2023, vfbProz: 14.0, vfbMax: 1050, vfbZus: 315, vfbSchrittProz: 0.4, vfbSchrittMax: 30, vfbSchrittZus: 9, // § 19 Abs. 2 EStG
+  kistSatz8: 8, kistSatz9: 9
 };
 
 // ---------- Datum
@@ -311,12 +318,50 @@ function rechnePension(e, wIn, art, wunschDatum) {
   out.zuschlaege = r2(num(e.kez) || 0); // Kindererziehungs-/Pflegezuschlag, aus Versorgungsauskunft
   out.brutto = r2(brutto + fzK + out.zuschlaege);
   out.bruttoOhneKinder = brutto;
-  const steuer = r2(out.brutto * (num(w.steuer) || 0) / 100);
-  out.steuer = steuer; out.pkv = num(w.pkv) || 0;
-  out.netto = r2(out.brutto - steuer - out.pkv);
+  out.pkv = num(w.pkv) || 0;
+  out.st = steuerRechnen(out.brutto, ymd(beginn)[0], e, w);
+  out.steuer = out.st.monat;
+  out.netto = r2(out.brutto - out.steuer - out.pkv);
   out.witwe = r2(brutto * num(w.witwe) / 100);
   out.ok = true;
   return out;
+}
+// ---------- Steuern auf das Ruhegehalt (Einkommensteuer, Soli, Kirchensteuer)
+function tarif(x, w) {
+  x = Math.floor(Math.max(0, x)); let t;
+  if (x <= w.gfb) t = 0;
+  else if (x <= w.z2) { const y = (x - w.gfb) / 10000; t = (w.a2 * y + w.b2) * y; }
+  else if (x <= w.z3) { const z = (x - w.z2) / 10000; t = (w.a3 * z + w.b3) * z + w.c3; }
+  else if (x <= w.z4) t = w.s4 * x - w.d4;
+  else t = w.s5 * x - w.d5;
+  return Math.floor(t);
+}
+function versorgungsfreibetrag(jahr, w) {
+  const n = Math.max(0, jahr - num(w.vfbBasisJahr));
+  return {proz: Math.max(0, r2(num(w.vfbProz) - n * num(w.vfbSchrittProz))), max: Math.max(0, num(w.vfbMax) - n * num(w.vfbSchrittMax)), zus: Math.max(0, num(w.vfbZus) - n * num(w.vfbSchrittZus))};
+}
+const KIST8 = ["Baden-Württemberg", "Bayern"];
+function steuerRechnen(bruttoMonat, jahr, e, wIn) {
+  const w = {}; Object.keys(wIn).forEach(k => w[k] = typeof WERTE[k] === "number" ? num(wIn[k]) : wIn[k]);
+  const o = {modus: e.stModus || "Genau", jahr};
+  if (o.modus === "Pauschal") { o.monat = r2(bruttoMonat * (w.steuer || 0) / 100); o.est = o.monat; o.soli = 0; o.kist = 0; return o; }
+  const jahrB = bruttoMonat * 12;
+  const v = versorgungsfreibetrag(jahr, w);
+  const vfb = Math.min(v.max, Math.ceil(jahrB * v.proz / 100)), zus = Math.min(v.zus, Math.max(0, jahrB - vfb));
+  const kv = (num(e.pkv) || 0) * 12 * (isNaN(num(e.pkvAbz)) ? 0.8 : num(e.pkvAbz) / 100);
+  const zve = Math.max(0, jahrB - vfb - zus - w.wkVers - w.saPausch - kv + (num(e.sonstEink) || 0));
+  const zus2 = e.splitting ? Math.max(0, num(e.partnerZve) || 0) : 0;
+  let est;
+  if (e.splitting) { const ges = 2 * tarif((zve + zus2) / 2, w); est = zve + zus2 > 0 ? ges * zve / (zve + zus2) : 0; o.estGesamt = ges; }
+  else est = tarif(zve, w);
+  const frei = w.soliFrei * (e.splitting ? 2 : 1), estF = e.splitting ? o.estGesamt : est;
+  let soli = 0; if (estF > frei) soli = Math.min(estF * w.soliSatz / 100, (estF - frei) * w.soliMild / 100);
+  if (e.splitting && estF > 0) soli = soli * est / estF;
+  const satz = KIST8.includes(e.land) ? w.kistSatz8 : w.kistSatz9;
+  const kist = e.kirche ? est * satz / 100 : 0;
+  Object.assign(o, {jahrB: r2(jahrB), vfbProz: v.proz, vfb, zus, wk: w.wkVers, sa: w.saPausch, kv: r2(kv), zve: Math.floor(zve), est: r2(est / 12), soli: r2(soli / 12), kist: r2(kist / 12), kistSatz: e.kirche ? satz : 0,
+    estJahr: r2(est), monat: r2((est + soli + kist) / 12), quote: jahrB ? (est + soli + kist) / jahrB * 100 : 0});
+  return o;
 }
 const nf1 = x => (Math.round(x * 10) / 10).toFixed(1).replace(".", ",");
 
@@ -346,6 +391,6 @@ function zeitstrahl(e, wIn) {
 }
 const fmt = x => (Math.round(x * 100) / 100).toLocaleString("de-DE", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
-const API = {TAB_GELTEND, TAB_ENTWURF, GRUPPEN, WERTE, rechnePension, zeitstrahl, regelGrenze, sbGrenze, stufeAm, jahreTage, ruhestandNach, num, D, iso};
+const API = {tarif, versorgungsfreibetrag, steuerRechnen, TAB_GELTEND, TAB_ENTWURF, GRUPPEN, WERTE, rechnePension, zeitstrahl, regelGrenze, sbGrenze, stufeAm, jahreTage, ruhestandNach, num, D, iso};
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Pension = API;
 })(this);

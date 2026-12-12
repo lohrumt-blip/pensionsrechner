@@ -10,6 +10,7 @@ Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz
 - Versorgungsabschlag 3,6 % je Jahr (max. 14,4 % Antrag ab 63, max. 10,8 % Schwerbehinderung/Dienstunfähigkeit), Ausnahmen 65/45 und 63/40
 - Mindestversorgung (35 % bzw. 65 % aus A 4 Endstufe + 30,68 €)
 - Vergleich „früher gehen“ für jedes Alter, Dienstjubiläen 25/40/50 (DJubV), Altersgrenzen nach §§ 51, 52 BBG
+- **Brutto–Netto**: Einkommensteuer nach Tarif § 32a EStG 2026 mit Versorgungsfreibetrag nach Jahr des Ruhestands (§ 19 Abs. 2 EStG), Solidaritätszuschlag, Kirchensteuer 8 %/9 % je Bundesland, Splitting, private Kranken-/Pflegeversicherung
 - PDF „Versorgungsübersicht“ mit Name, Sicherung als Datei
 
 **Alle Werte sind in der App änderbar** (⚙︎ Werte und Gesetz). Der Knopf **„Werte jetzt aktualisieren“** holt `werte.json` aus diesem Repo.

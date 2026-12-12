@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 1.0";
+const APP_VERSION = "Version 1.1";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -50,7 +50,8 @@ function daten() {
     amtszulage: d.amtszulage || "keine", amtszulageBetrag: d.amtszulageBetrag, amtSeit: d.amtSeit, gruppeVorher: d.gruppeVorher, amtszulageVorher: d.amtszulageVorher || "keine",
     fz1: yes(d.fz1), kinder: num(d.kinder) || 0, sb: yes(d.sb), pz: yes(d.pz), pzVon: d.pzVon, pzBis: d.pzBis, pzVorher: num(d.pzVorher) || 0, pzBetrag: d.pzBetrag,
     mz: yes(d.mz), mzBetrag: d.mzBetrag, mzJahre: d.mzJahre, zulagen: zul, vorJahre: d.vorJahre, vorTage: d.vorTage, hochschuleTage: d.hochschuleTage, kindJahre: d.kindJahre,
-    kez: d.kez, teilzeit: d.teilzeit, duDienst: state.auswahl.duDienst === "Ja", heute: todayIso()};
+    kez: d.kez, teilzeit: d.teilzeit, stModus: d.stModus || "Genau", land: d.land || "Nordrhein-Westfalen", kirche: yes(d.kirche), splitting: d.splitting === "Zusammen (Splitting)",
+    partnerZve: d.partnerZve, sonstEink: d.sonstEink, pkv: d.pkv, pkvAbz: d.pkvAbz, duDienst: state.auswahl.duDienst === "Ja", heute: todayIso()};
 }
 function rechne(art, wunsch) { return P.rechnePension(daten(), W(), art, wunsch); }
 function aktuell() { const a = state.auswahl; return rechne(a.art || "regel", a.wunsch); }
@@ -133,7 +134,7 @@ function render() {
   $("cChips").innerHTML = `<span>${de(prz, 1)} % der Dienstzeit geschafft</span><span>ca. ${at.toLocaleString("de-DE")} Arbeitstage Mo–Fr</span><span>${Math.floor(rest / 7).toLocaleString("de-DE")} Wochen</span>`;
   // Ergebnis
   $("eBrutto").textContent = eur(r.brutto);
-  $("eNetto").textContent = "netto ca. " + eur(r.netto) + " (grobe Schätzung)";
+  $("eNetto").textContent = "netto " + eur(r.netto) + (r.st.modus === "Pauschal" ? " (pauschal geschätzt)" : " nach Steuern" + (r.pkv ? " und PKV" : ""));
   $("eSatz").textContent = de(r.satz) + " %"; $("eJahre").textContent = de(r.dienst.jahre); $("eAbs").textContent = de(r.abschlag.proz, 1) + " %";
   const chips = [`<span>${esc(r.gruppe)} Stufe ${r.stufe}</span>`, `<span>mit ${r.alter} Jahren</span>`];
   if (r.mindest.greift) chips.push(`<span class="warn">Mindestversorgung</span>`);
@@ -151,7 +152,7 @@ function render() {
     if (t > tRegel) t = tRegel;
     const istRegel = t >= tRegel, x = istRegel ? rechne("regel") : rechne("datum", P.iso(t));
     const cur = x.beginn === r.beginn;
-    h += `<button class="mrow${cur ? " cur" : ""}" data-vgl="${istRegel ? "regel" : x.beginn}"><span>${istRegel ? rg.jahre + (rg.monate ? "/" + rg.monate : "") : a}</span><span>${dat(x.beginn)}</span><span>${de(x.satz)} %</span><span>${x.abschlag.proz ? "−" + de(x.abschlag.proz, 1) + " %" : "0"}</span><span>${de(x.brutto, 0)} €</span></button>`;
+    h += `<button class="mrow${cur ? " cur" : ""}" data-vgl="${istRegel ? "regel" : x.beginn}"><span>${istRegel ? rg.jahre + (rg.monate ? "/" + rg.monate : "") : a}</span><span>${dat(x.beginn).slice(3)}</span><span>${de(x.satz)} %</span><span>${x.abschlag.proz ? "−" + de(x.abschlag.proz, 1) + " %" : "0"}</span><span>${de(x.brutto, 0)} €</span><span>${de(x.netto, 0)} €</span></button>`;
     if (istRegel) break;
   }
   $("vgl").innerHTML = h;
@@ -178,9 +179,27 @@ function render() {
   if (r.fzKinder) b += `<div class="zrow"><span>+ Familienzuschlag Kinder<small>wird zusätzlich gezahlt (§ 50 Abs. 1 BeamtVG)</small></span><b>+${eur(r.fzKinder)}</b></div>`;
   if (r.zuschlaege) b += `<div class="zrow"><span>+ Kindererziehungs-/Pflegezuschläge<small>§§ 50a–50e BeamtVG, aus deiner Versorgungsauskunft</small></span><b>+${eur(r.zuschlaege)}</b></div>`;
   b += `<div class="zrow sum"><span>Brutto</span><b>${eur(r.brutto)}</b></div>`;
-  b += `<div class="zrow"><span>− Steuern (Schätzung ${de(w.steuer, 1)} %)</span><b>−${eur(r.steuer)}</b></div>`;
-  if (r.pkv) b += `<div class="zrow"><span>− Kranken- und Pflegeversicherung</span><b>−${eur(r.pkv)}</b></div>`;
-  b += `<div class="zrow sum"><span>Netto (grobe Schätzung)</span><b>${eur(r.netto)}</b></div>`;
+  const st = r.st;
+  if (st.modus === "Pauschal") b += `<div class="zrow"><span>− Steuern (pauschal ${de(w.steuer, 1)} %)</span><b>−${eur(r.steuer)}</b></div>`;
+  else {
+    b += `<div class="zrow"><span>− Lohn-/Einkommensteuer<small>Tarif § 32a EStG ${w.estJahr}${daten().splitting ? ", Splitting (dein Anteil)" : ""}</small></span><b>−${eur(st.est)}</b></div>`;
+    b += `<div class="zrow"><span>− Solidaritätszuschlag<small>${st.soli ? "5,5 %, Milderungszone beachtet" : "unter der Freigrenze"}</small></span><b>${st.soli ? "−" + eur(st.soli) : eur(0)}</b></div>`;
+    b += `<div class="zrow"><span>− Kirchensteuer<small>${st.kistSatz ? st.kistSatz + " % (" + esc(daten().land) + ")" : "nicht kirchensteuerpflichtig"}</small></span><b>${st.kist ? "−" + eur(st.kist) : eur(0)}</b></div>`;
+  }
+  if (r.pkv) b += `<div class="zrow"><span>− Private Kranken- und Pflegeversicherung</span><b>−${eur(r.pkv)}</b></div>`;
+  b += `<div class="zrow sum"><span>Netto</span><b>${eur(r.netto)}</b></div>`;
+  if (st.modus !== "Pauschal") b += `<details style="margin-top:6px"><summary class="note" style="cursor:pointer">So wird die Steuer gerechnet (Jahreswerte)</summary>
+    <div class="zrow"><span>Versorgungsbezüge im Jahr</span><b>${eur(st.jahrB)}</b></div>
+    <div class="zrow"><span>− Versorgungsfreibetrag ${de(st.vfbProz, 1)} %<small>Versorgungsbeginn ${st.jahr}, festgeschrieben auf Lebenszeit (§ 19 Abs. 2 EStG)</small></span><b>−${eur(st.vfb)}</b></div>
+    <div class="zrow"><span>− Zuschlag zum Versorgungsfreibetrag</span><b>−${eur(st.zus)}</b></div>
+    <div class="zrow"><span>− Werbungskosten-Pauschbetrag Versorgung</span><b>−${eur(st.wk)}</b></div>
+    <div class="zrow"><span>− Sonderausgaben-Pauschbetrag</span><b>−${eur(st.sa)}</b></div>
+    <div class="zrow"><span>− Kranken-/Pflegeversicherung (Basis)</span><b>−${eur(st.kv)}</b></div>
+    ${num(state.daten.sonstEink) ? `<div class="zrow"><span>+ Weitere Einkünfte</span><b>+${eur(num(state.daten.sonstEink))}</b></div>` : ""}
+    <div class="zrow sum"><span>Zu versteuerndes Einkommen</span><b>${eur(st.zve)}</b></div>
+    <div class="zrow"><span>Einkommensteuer im Jahr</span><b>${eur(st.estJahr)}</b></div>
+    <div class="zrow"><span>Abzüge zusammen</span><b>${de(st.quote, 1)} % vom Brutto</b></div>
+    <p class="note">Gerechnet mit dem Steuertarif ${w.estJahr}; künftige Tarifänderungen kommen über „Werte aktualisieren“. Kinderfreibeträge und weitere Abzüge sind nicht berücksichtigt.</p></details>`;
   b += `<div class="zrow"><span>Witwen-/Witwergeld ${de(w.witwe, 0)} %<small>§ 20 BeamtVG, zur Info</small></span><b>${eur(r.witwe)}</b></div>`;
   $("dBer").innerHTML = b;
   // Zeitstrahl
@@ -219,6 +238,7 @@ $("dlgYes").onclick = () => { $("dlg").classList.remove("open"); if (dlgYes) dlg
 // ---------- Meine Daten
 const JN = ["Nein", "Ja"], STUFEN = ["1", "2", "3", "4", "5", "6", "7", "8"];
 const AZ = [["keine", "keine"], ["A9", "A 9 + Amtszulage (mD)"], ["A13", "A 13 + Amtszulage (gD)"], ["eigene", "eigener Betrag"]];
+const LAENDER = ["Baden-Württemberg", "Bayern", "Berlin", "Brandenburg", "Bremen", "Hamburg", "Hessen", "Mecklenburg-Vorpommern", "Niedersachsen", "Nordrhein-Westfalen", "Rheinland-Pfalz", "Saarland", "Sachsen", "Sachsen-Anhalt", "Schleswig-Holstein", "Thüringen"];
 const DGROUPS = [
   ["Zur Person (steht auf dem PDF)", [["name", "Name", "steht oben auf dem PDF", "text"], ["amtsbez", "Amtsbezeichnung", "z. B. Zollobersekretär", "text"], ["dienststelle", "Dienststelle", "z. B. HZA …, Kontrolleinheit", "text"],
     ["geburt", "Geburtsdatum", "bestimmt die Altersgrenzen", "date"], ["sb", "Schwerbehindert (GdB ab 50)", "Antrag ab 62, Abschlag höchstens 10,8 %", JN],
@@ -233,7 +253,14 @@ const DGROUPS = [
     ["z1n", "Weitere ruhegehaltfähige Zulage 1", "Bezeichnung", "text"], ["z1b", "… Betrag (€/Monat)", "", "num"], ["z2n", "Weitere ruhegehaltfähige Zulage 2", "Bezeichnung", "text"], ["z2b", "… Betrag (€/Monat)", "", "num"]]],
   ["Weitere Zeiten", [["vorJahre", "Vordienstzeiten (Jahre)", "Wehr-/Zivildienst, Arbeitnehmer im öffentlichen Dienst (§§ 8–10 BeamtVG) – laut Vorabentscheidung", "num"], ["vorTage", "Vordienstzeiten (Tage)", "", "num"],
     ["hochschuleTage", "Hochschulzeit (Tage)", "höchstens 855 Tage (§ 12 BeamtVG)", "num"], ["kindJahre", "Kindererziehung/Pflege (Jahre)", "nur für die 45-/40-Jahre-Regel beim Abschlag", "num"]]],
-  ["Zuschläge und Netto", [["kez", "Kindererziehungs-/Pflegezuschlag (€)", "aus der Versorgungsauskunft (§§ 50a ff. BeamtVG)", "num"], ["steuer", "Steuern im Ruhestand (%)", "grobe Schätzung, Standard 15 %", "num"], ["pkv", "Kranken-/Pflegeversicherung (€/Monat)", "Beitrag im Ruhestand", "num"]]]];
+  ["Zuschläge", [["kez", "Kindererziehungs-/Pflegezuschlag (€)", "aus der Versorgungsauskunft (§§ 50a ff. BeamtVG)", "num"]]],
+  ["Brutto–Netto (Steuern und Versicherung)", [["stModus", "Steuer rechnen", "Genau = Einkommensteuer nach Tarif mit Versorgungsfreibetrag, Soli, Kirchensteuer", ["Genau", "Pauschal"]],
+    ["land", "Bundesland (Wohnsitz)", "für die Kirchensteuer: 8 % in Bayern und Baden-Württemberg, sonst 9 %", LAENDER], ["kirche", "Kirchensteuerpflichtig", "", JN],
+    ["splitting", "Veranlagung", "Splitting bei Verheirateten", ["Einzeln", "Zusammen (Splitting)"]], ["partnerZve", "Zu versteuerndes Einkommen Partner (€/Jahr)", "nur bei Splitting, z. B. aus dem Steuerbescheid", "num"],
+    ["sonstEink", "Weitere Einkünfte (€/Jahr)", "z. B. Rente, Mieteinnahmen (zu versteuern)", "num"],
+    ["pkv", "Private Kranken- und Pflegeversicherung (€/Monat)", "Beitrag im Ruhestand (Beihilfe meist 70 %)", "num"], ["pkvAbz", "davon steuerlich absetzbar (%)", "Basisabsicherung, steht in der Bescheinigung der PKV; Standard 80 %", "num"],
+    ["steuer", "Nur bei „Pauschal“: Steuern (%)", "Standard 15 %", "num"]]]];
+
 function ctl(n, opts, v, ph) {
   if (Array.isArray(opts)) return `<select data-d="${n}">${opts.map(o => { const [val, lab] = Array.isArray(o) ? o : [o, o || "–"]; return `<option value="${esc(val)}"${String(val) === String(v == null ? "" : v) ? " selected" : ""}>${esc(lab)}</option>`; }).join("")}</select>`;
   const type = opts === "date" ? "date" : "text", im = opts === "num" ? ' inputmode="decimal"' : opts === "text" ? ' autocomplete="off"' : "";
@@ -244,7 +271,7 @@ function fillDaten() {
   let h = `<p class="hint">Alles bleibt auf deinem Gerät. Die Daten aus der Bezügemitteilung und, wenn vorhanden, aus der Versorgungsauskunft machen die Schätzung genauer.</p>`;
   DGROUPS.forEach(([g, items]) => {
     h += `<div class="sec"><h3>${esc(g)}</h3>`;
-    items.forEach(([n, l, info, opts]) => h += `<div class="set${opts === "text" ? " wide" : ""}"><div class="lt">${esc(l)}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts, d[n], n === "steuer" ? "15" : n === "pzBetrag" ? "Tabelle" : "")}</div>`);
+    items.forEach(([n, l, info, opts]) => h += `<div class="set${opts === "text" ? " wide" : ""}"><div class="lt">${esc(l)}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts, d[n] || (n === "land" ? "Nordrhein-Westfalen" : n === "kirche" ? "Nein" : ""), n === "steuer" ? "15" : n === "pzBetrag" ? "Tabelle" : n === "pkvAbz" ? "80" : "")}</div>`);
     if (g === "Weitere Zeiten") {
       h += `<h3 style="margin-top:12px">Teilzeit und Beurlaubung ohne Bezüge</h3><p class="note" style="margin:0 0 8px">Zählt nur anteilig (§ 6 BeamtVG). Beurlaubung ohne Bezüge = 0 %.</p>`;
       h += `<div class="tz lbl"><span>von</span><span>bis</span><span>%</span><span></span></div>`;
@@ -278,6 +305,11 @@ const VGROUPS = [
     ["frei45Alter", "Kein Abschlag ab Alter …", "§ 14 Abs. 3 Satz 5"], ["frei45Jahre", "… mit Jahren", ""], ["frei40Alter", "Dienstunfähigkeit kein Abschlag ab Alter …", "§ 14 Abs. 3 Satz 6"], ["frei40Jahre", "… mit Jahren", ""]]],
   ["Altersgrenzen (BBG)", [["regelalter", "Regelaltersgrenze", "§ 51 Abs. 1; Jahrgänge bis 1963 automatisch gestaffelt"], ["besondereAlter", "Besondere Altersgrenze", "0 = keine (Zoll); z. B. 62 bei Bundespolizei"], ["antragsalter", "Antragsaltersgrenze", "§ 52 Abs. 3"], ["sbAlter", "Antrag mit Schwerbehinderung", "§ 52 Abs. 1"], ["refAlterSbDu", "Abschlagsfrei ab (Schwerbeh./Dienstunf.)", "§ 14 Abs. 3 Satz 1 Nr. 1 und 3"]]],
   ["Polizeizulage (Vorbem. Nr. 9 und 3a BBesO)", [["pz1", "Polizeizulage nach 1 Jahr (€)", "Anlage IX BBesG"], ["pz2", "Polizeizulage nach 2 Jahren (€)", "Anlage IX BBesG"], ["pzJahre", "Ruhegehaltfähig nach … Jahren", "Nr. 3a Abs. 1 Satz 1"], ["pzJahreDu", "… bei Dienstunfall-Dienstunfähigkeit nach Jahren", "Nr. 3a Abs. 1 Satz 2"]]],
+  ["Steuern (EStG, SolZG)", [["estJahr", "Tarifjahr", "§ 32a EStG"], ["gfb", "Grundfreibetrag (€)", ""], ["z2", "Zone 2 bis (€)", ""], ["a2", "Zone 2 Faktor a", "(a·y + b)·y"], ["b2", "Zone 2 Faktor b", ""], ["z3", "Zone 3 bis (€)", ""], ["a3", "Zone 3 Faktor a", "(a·z + b)·z + c"], ["b3", "Zone 3 Faktor b", ""], ["c3", "Zone 3 Faktor c", ""],
+    ["s4", "Zone 4 Satz", "0,42 · x − d"], ["d4", "Zone 4 Abzug d", ""], ["z4", "Zone 4 bis (€)", ""], ["s5", "Zone 5 Satz", "0,45 · x − d"], ["d5", "Zone 5 Abzug d", ""],
+    ["soliSatz", "Solidaritätszuschlag (%)", ""], ["soliFrei", "Soli-Freigrenze Einzelveranlagung (€ Steuer)", "Zusammenveranlagung doppelt"], ["soliMild", "Soli-Milderungszone (%)", ""],
+    ["kistSatz8", "Kirchensteuer BY/BW (%)", ""], ["kistSatz9", "Kirchensteuer übrige Länder (%)", ""], ["wkVers", "Werbungskosten-Pauschbetrag Versorgung (€)", "§ 9a Nr. 1 b EStG"], ["saPausch", "Sonderausgaben-Pauschbetrag (€)", "§ 10c EStG"],
+    ["vfbBasisJahr", "Versorgungsfreibetrag: Basisjahr", "§ 19 Abs. 2 EStG"], ["vfbProz", "… Prozent im Basisjahr", ""], ["vfbMax", "… Höchstbetrag im Basisjahr (€)", ""], ["vfbZus", "… Zuschlag im Basisjahr (€)", ""], ["vfbSchrittProz", "… weniger je Jahr (%-Punkte)", "0,4 seit Wachstumschancengesetz"], ["vfbSchrittMax", "… Höchstbetrag weniger je Jahr (€)", ""], ["vfbSchrittZus", "… Zuschlag weniger je Jahr (€)", ""]]],
   ["Dienstjubiläum (DJubV)", [["jub25", "Zuwendung 25 Jahre (€)", "§ 2 Abs. 2 DJubV"], ["jub40", "Zuwendung 40 Jahre (€)", ""], ["jub50", "Zuwendung 50 Jahre (€)", ""]]]];
 const QUELLEN = [
   ["BeamtVG (Bund), §§ 4–6, 12–14, 20, 50, 69n", "https://www.gesetze-im-internet.de/beamtvg/"],
@@ -288,6 +320,8 @@ const QUELLEN = [
   ["dbb Besoldungstabelle Bund ab 1. Mai 2026 (Entwurf, Abschlag)", "https://www.dbb.de/fileadmin/user_upload/globale_elemente/pdfs/2026/Besoldungstabellen/260526__Entwurf_Bund.pdf"],
   ["Entwurf Bundesalimentationsgesetz – Tabelle ab Mai 2026", "https://oeffentlicher-dienst-news.de/neue-besoldungstabellen-bund-2026/"],
   ["Stand Besoldung Bund Dezember 2026 (Abschläge, Gesetz offen)", "https://oeffentlicher-dienst-news.de/oeffentlicher-dienst-im-dezember-2026-diese-fristen-und-termine-muessen-beamte-und-angestellte-kennen/"],
+  ["EStG § 32a (Tarif 2026) und § 19 Abs. 2 (Versorgungsfreibetrag)", "https://www.gesetze-im-internet.de/estg/__19.html"],
+  ["Tarifformeln 2026 und Soli-Freigrenze", "https://meinrechner.eu/ratgeber/einkommensteuer-tabelle-2026/"],
   ["Dienstjubiläumsverordnung (DJubV)", "https://www.gesetze-im-internet.de/djubv/BJNR226700014.html"]];
 function fillWerte() {
   const w = W(), base = baseWerte(), u = state.update;
@@ -424,11 +458,15 @@ function makePdf() {
   if (r.abschlag.grund) row("Versorgungsabschlag " + de(r.abschlag.proz) + " % - " + r.abschlag.grund, "-" + eur(r.abschlag.betrag));
   row("Mindestversorgung (§ 14 Abs. 4)" + (r.mindest.greift ? " - greift" : ""), eur(r.mindest.betrag));
   if (r.fzKinder) row("Familienzuschlag Kinder", "+" + eur(r.fzKinder)); if (r.zuschlaege) row("Kindererziehungs-/Pflegezuschläge", "+" + eur(r.zuschlaege));
-  row("Ruhegehalt brutto", eur(r.brutto), {b: true}); row("Netto (grobe Schätzung: " + de(w.steuer, 1) + " % Steuern" + (r.pkv ? ", KV/PV " + eur(r.pkv) : "") + ")", eur(r.netto));
+  row("Ruhegehalt brutto", eur(r.brutto), {b: true});
+  if (r.st.modus === "Pauschal") row("Steuern pauschal " + de(w.steuer, 1) + " %", "-" + eur(r.steuer));
+  else { row("Lohn-/Einkommensteuer (Tarif " + w.estJahr + ", Versorgungsfreibetrag " + de(r.st.vfbProz, 1) + " %, zvE " + eur(r.st.zve) + "/Jahr)", "-" + eur(r.st.est)); row("Solidaritätszuschlag", "-" + eur(r.st.soli)); row("Kirchensteuer" + (r.st.kistSatz ? " " + r.st.kistSatz + " % (" + daten().land + ")" : ""), "-" + eur(r.st.kist)); }
+  if (r.pkv) row("Private Kranken- und Pflegeversicherung", "-" + eur(r.pkv));
+  row("Netto", eur(r.netto), {b: true});
   y += 6; sec("Früher gehen? Vergleich");
   const geb = P.D(d.geburt), rg = P.regelGrenze(geb, w), tReg = P.ruhestandNach(geb, rg.jahre, rg.monate), minA = state.daten.sb === "Ja" ? P.sbGrenze(geb, w).jahre : num(w.antragsalter);
   const cx = [M, M + 70, M + 170, M + 260, M + 360, W0 - M];
-  ["Alter", "Ruhestand ab", "Satz", "Abschlag", "Brutto", "Netto ca."].forEach((h, i) => t(h, cx[i], y, {s: 7.5, c: GREY, a: i === 5 ? "right" : "left"})); y += 12;
+  ["Alter", "Ruhestand ab", "Satz", "Abschlag", "Brutto", "Netto"].forEach((h, i) => t(h, cx[i], y, {s: 7.5, c: GREY, a: i === 5 ? "right" : "left"})); y += 12;
   for (let a = minA; a <= rg.jahre + 1; a++) {
     let tt = P.ruhestandNach(geb, a, 0); const reg = tt >= tReg; if (reg) tt = tReg;
     const x = reg ? rechne("regel") : rechne("datum", P.iso(tt));
