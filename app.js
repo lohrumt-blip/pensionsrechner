@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.14";
+const APP_VERSION = "Version 2.15";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -558,7 +558,7 @@ function renderFristen(r, rR) {
   const hatVor = ["lehreVon", "bwVon", "landVon", "adVon", "hochschuleTage"].some(k => d[k]);
   if (hatVor) L.push({d: heute, n: "Vorabentscheidung über Vordienstzeiten beantragen", z: "Ausbildung, Bundeswehr, Land, Arbeitnehmerzeiten verbindlich anerkennen lassen (§ 49 Abs. 2 BeamtVG) – so früh wie möglich", k: "jetzt"});
   const auskunft = P.iso(P.ruhestandNach(geb, num(w.fristAuskunftAlter) || 55, 0));
-  L.push({d: auskunft < heute ? heute : auskunft, n: "Versorgungsauskunft beantragen", z: "verbindlichere Berechnung deiner Pension bei der Versorgungsstelle (§ 49 Abs. 10 BeamtVG), Empfehlung ab " + w.fristAuskunftAlter});
+  L.push({d: auskunft < heute ? heute : auskunft, n: "Versorgungsauskunft beantragen", z: "jederzeit auf Antrag möglich (§ 49 Abs. 10 BeamtVG), sinnvoll ab " + w.fristAuskunftAlter + " und vor jeder wichtigen Entscheidung – Antrag fertig unter „Anträge und Vorlagen“"});
   if (["antrag", "sb", "datum"].includes(state.auswahl.art)) L.push({d: mon(r.beginn, num(w.fristAntragMon)), n: "Antrag auf Ruhestand stellen", z: "für den Ruhestand ab " + dat(r.beginn) + " – Empfehlung " + w.fristAntragMon + " Monate vorher über den Dienstweg"});
   if (state.auswahl.art === "hinaus" && rR.ok) L.push({d: mon(rR.beginn, num(w.hinausAntragMon)), n: "Antrag auf Hinausschieben – letzter Termin", z: "spätestens " + w.hinausAntragMon + " Monate vor der Altersgrenze (§ 53 Abs. 1 BBG)"});
   L.push({d: mon(r.beginn, num(w.fristPkvMon)), n: "PKV auf Beihilfe " + de(num(w.bhRuhe), 0) + " % umstellen", z: "Tarifanpassung zum Ruhestand bei der Krankenversicherung beantragen"});
