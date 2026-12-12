@@ -67,7 +67,10 @@ const WERTE = {
   frei40Alter: 63, frei40Jahre: 40, // § 14 Abs. 3 Satz 6 (kein Abschlag Dienstunfähigkeit)
   zurechnungBis: 60,      // § 13 Abs. 1 BeamtVG: zwei Drittel bis 60
   zurechnungAnteil: 2 / 3,
-  pz1: 95, pz2: 228,      // Polizeizulage Vorbem. Nr. 9, Anlage IX BBesG (nach 1 bzw. 2 Jahren)
+  pz1: 95, pz2: 228,
+  mz1: 350, mz2: 700, mz3: 225, mz4: 136, mz5: 76, // Zulage maritimer Bereich Nr. 9a, Anlage IX BBesG
+  pruefMd: 110, pruefGd: 160, fiu1: 200, fiu2: 210, fiu3: 220, // Nr. 13 (nicht ruhegehaltfähig, nur Info)
+  duzSf: 6.68, duzSa: 1.57, duzNacht: 3.15, // § 4 EZulV (nicht ruhegehaltfähig, nur Info)      // Polizeizulage Vorbem. Nr. 9, Anlage IX BBesG (nach 1 bzw. 2 Jahren)
   pzJahre: 10,            // Vorbem. Nr. 3a Abs. 1: mind. zehn Jahre zulageberechtigend
   pzJahreDu: 2,           // Vorbem. Nr. 3a Abs. 1 Satz 2 / Abs. 2 (Dienstunfall, Polizeidienstuntauglichkeit)
   azA9: 392.01,           // Amtszulage A 9 (mittlerer Dienst), Anlage IX, 370,22 € x 1,03 x 1,028

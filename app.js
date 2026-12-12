@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 1.1";
+const APP_VERSION = "Version 1.2";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -45,14 +45,27 @@ function W() {
 }
 function daten() {
   const d = state.daten, yes = v => v === "Ja";
-  const zul = [1, 2, 3].map(i => ({name: d["z" + i + "n"], betrag: d["z" + i + "b"]})).filter(z => num(z.betrag) > 0);
+  const zul = [1, 2].map(i => ({on: d["z" + i + "on"] ? yes(d["z" + i + "on"]) : num(d["z" + i + "b"]) > 0, name: d["z" + i + "n"], betrag: d["z" + i + "b"]})).filter(z => z.on && num(z.betrag) > 0);
+  const azOn = d.azOn ? yes(d.azOn) : (d.amtszulage && d.amtszulage !== "keine");
   return {geburt: d.geburt, eintritt: d.eintritt, jubStart: d.jubStart, gruppe: d.gruppe, stufe: num(d.stufe) || 1, stufeSeit: d.stufeSeit,
-    amtszulage: d.amtszulage || "keine", amtszulageBetrag: d.amtszulageBetrag, amtSeit: d.amtSeit, gruppeVorher: d.gruppeVorher, amtszulageVorher: d.amtszulageVorher || "keine",
+    amtszulage: azOn ? "eigene" : "keine", amtszulageBetrag: zulBetrag("az"), amtSeit: d.amtSeit, gruppeVorher: d.gruppeVorher, amtszulageVorher: d.amtszulageVorher || "keine",
     fz1: yes(d.fz1), kinder: num(d.kinder) || 0, sb: yes(d.sb), pz: yes(d.pz), pzVon: d.pzVon, pzBis: d.pzBis, pzVorher: num(d.pzVorher) || 0, pzBetrag: d.pzBetrag,
-    mz: yes(d.mz), mzBetrag: d.mzBetrag, mzJahre: d.mzJahre, zulagen: zul, vorJahre: d.vorJahre, vorTage: d.vorTage, hochschuleTage: d.hochschuleTage, kindJahre: d.kindJahre,
+    mz: yes(d.mz), mzBetrag: zulBetrag("mz"), mzJahre: d.mzJahre, zulagen: zul, vorJahre: d.vorJahre, vorTage: d.vorTage, hochschuleTage: d.hochschuleTage, kindJahre: d.kindJahre,
     kez: d.kez, teilzeit: d.teilzeit, stModus: d.stModus || "Genau", land: d.land || "Nordrhein-Westfalen", kirche: yes(d.kirche), splitting: d.splitting === "Zusammen (Splitting)",
     partnerZve: d.partnerZve, sonstEink: d.sonstEink, pkv: d.pkv, pkvAbz: d.pkvAbz, duDienst: state.auswahl.duDienst === "Ja", heute: todayIso()};
 }
+// Hinterlegter Betrag einer Zulage (aus den Werten) und wirksamer Betrag (eigener Wert, sonst hinterlegt)
+const AZTYP = [["A9", "A 9 + Amtszulage (mittlerer Dienst)"], ["A13", "A 13 + Amtszulage (gehobener Dienst)"], ["eigene", "andere Amtszulage"]];
+const MZART = [["1", "Abs. 1 Nr. 1"], ["2", "Abs. 1 Nr. 2"], ["3", "Abs. 1 Nr. 3"], ["4", "Abs. 3 Nr. 1"], ["5", "Abs. 3 Nr. 2 und 3"]];
+function zulDefault(k) {
+  const w = W(), d = state.daten;
+  if (k === "pz") return num(w.pz2);
+  if (k === "az") { const t = d.amtszulage || "A9"; return t === "A9" ? num(w.azA9) : t === "A13" ? num(w.azA13) : NaN; }
+  if (k === "mz") return num(w["mz" + (d.mzArt || "3")]);
+  return NaN;
+}
+const ZKEY = {pz: "pzBetrag", az: "amtszulageBetrag", mz: "mzBetrag"};
+function zulBetrag(k) { const v = num(state.daten[ZKEY[k]]); return !isNaN(v) && v > 0 ? v : zulDefault(k); }
 function rechne(art, wunsch) { return P.rechnePension(daten(), W(), art, wunsch); }
 function aktuell() { const a = state.auswahl; return rechne(a.art || "regel", a.wunsch); }
 
@@ -245,12 +258,8 @@ const DGROUPS = [
     ["fz1", "Familienzuschlag Stufe 1", "verheiratet / eingetragene Partnerschaft – ruhegehaltfähig", JN], ["kinder", "Kinder mit Familienzuschlag", "Anzahl, wird zusätzlich zum Ruhegehalt gezahlt", "num"]]],
   ["Dienst und Besoldung", [["eintritt", "Beginn Beamtenverhältnis", "erster Tag, auch als Anwärter (Beamter auf Widerruf)", "date"], ["jubStart", "Beginn Dienstzeit fürs Jubiläum", "leer = wie oben; frühere Zeiten im öffentlichen Dienst zählen mit (DJubV)", "date"],
     ["gruppe", "Besoldungsgruppe", "", [""].concat(P.GRUPPEN)], ["stufe", "Erfahrungsstufe heute", "von der Bezügemitteilung", STUFEN], ["stufeSeit", "In dieser Stufe seit", "für den automatischen Stufenaufstieg (2/3/3/3/4/4/4 Jahre)", "date"],
-    ["amtszulage", "Amtszulage", "ruhegehaltfähig (§ 42 Abs. 2 BBesG)", AZ], ["amtszulageBetrag", "Amtszulage eigener Betrag (€)", "nur bei „eigener Betrag“", "num"],
     ["amtSeit", "Im jetzigen Amt seit", "letzte Beförderung – Bezüge zählen erst nach 2 Jahren (§ 5 Abs. 3 BeamtVG)", "date"], ["gruppeVorher", "Besoldungsgruppe vorher", "falls Ruhestand vor Ablauf der 2 Jahre", [""].concat(P.GRUPPEN)], ["amtszulageVorher", "Amtszulage vorher", "", AZ]]],
-  ["Ruhegehaltfähige Zulagen", [["pz", "Polizeizulage (Vorbem. Nr. 9)", "z. B. Kontrolleinheit, FKS, Grenzabfertigung, Zollfahndung", JN], ["pzVon", "Polizeizulage seit", "Beginn der zulageberechtigenden Verwendung", "date"],
-    ["pzBis", "Polizeizulage bis", "leer = bis zum Ruhestand", "date"], ["pzVorher", "Frühere Zeiten mit Polizeizulage (Jahre)", "z. B. 3,5 – auch andere Verwendungen/Behörden", "num"], ["pzBetrag", "Polizeizulage (€/Monat)", "leer = Tabelle (95 € / 228 €)", "num"],
-    ["mz", "Zulage maritimer Bereich (Nr. 9a)", "z. B. Wasserzoll – gleiche 10-Jahres-Regel", JN], ["mzBetrag", "Maritime Zulage (€/Monat)", "", "num"], ["mzJahre", "Maritime Zulage bezogen (Jahre)", "bis zum Ruhestand", "num"],
-    ["z1n", "Weitere ruhegehaltfähige Zulage 1", "Bezeichnung", "text"], ["z1b", "… Betrag (€/Monat)", "", "num"], ["z2n", "Weitere ruhegehaltfähige Zulage 2", "Bezeichnung", "text"], ["z2b", "… Betrag (€/Monat)", "", "num"]]],
+  ["Ruhegehaltfähige Zulagen", "ZULAGEN"],
   ["Weitere Zeiten", [["vorJahre", "Vordienstzeiten (Jahre)", "Wehr-/Zivildienst, Arbeitnehmer im öffentlichen Dienst (§§ 8–10 BeamtVG) – laut Vorabentscheidung", "num"], ["vorTage", "Vordienstzeiten (Tage)", "", "num"],
     ["hochschuleTage", "Hochschulzeit (Tage)", "höchstens 855 Tage (§ 12 BeamtVG)", "num"], ["kindJahre", "Kindererziehung/Pflege (Jahre)", "nur für die 45-/40-Jahre-Regel beim Abschlag", "num"]]],
   ["Zuschläge", [["kez", "Kindererziehungs-/Pflegezuschlag (€)", "aus der Versorgungsauskunft (§§ 50a ff. BeamtVG)", "num"]]],
@@ -266,12 +275,46 @@ function ctl(n, opts, v, ph) {
   const type = opts === "date" ? "date" : "text", im = opts === "num" ? ' inputmode="decimal"' : opts === "text" ? ' autocomplete="off"' : "";
   return `<input data-d="${n}" type="${type}"${im} value="${esc(v || "")}" placeholder="${esc(ph || "")}">`;
 }
+const REQ = ["geburt", "eintritt", "gruppe", "stufe", "stufeSeit"];
+const DEFD = {stModus: "Genau", land: "Nordrhein-Westfalen", splitting: "Einzeln", steuer: "15", pkvAbz: "80"};
+const TG_DEF = `<span class="tg def">Wert hinterlegt</span>`, TG_OWN = `<span class="tg own">eigener Wert</span>`, TG_REQ = `<span class="tg req">Pflichtfeld</span>`;
+function feld(n, l, info, opts, req) {
+  const d = state.daten, has = d[n] !== undefined && d[n] !== "", def = DEFD[n];
+  const tag = req ? TG_REQ : def !== undefined ? (has && String(d[n]) !== def ? TG_OWN : TG_DEF) : "";
+  const cls = "set" + (opts === "text" ? " wide" : "") + (req ? " req" + (has ? "" : " leer") : "") + (def !== undefined && !(has && String(d[n]) !== def) ? " def" : "");
+  return `<div class="${cls}"><div class="lt">${esc(l)}${tag}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts, has ? d[n] : (def || ""), "")}</div>`;
+}
+function zulagenHtml() {
+  const d = state.daten, w = W();
+  const chk = (k, on) => `<input type="checkbox" class="zchk" data-chk="${k}"${on ? " checked" : ""}>`;
+  const betrag = k => { const key = ZKEY[k], has = num(d[key]) > 0, def = zulDefault(k);
+    return `<div class="set${has ? "" : " def"}"><div class="lt">Betrag (€/Monat)${has ? TG_OWN : isNaN(def) ? TG_REQ : TG_DEF}<small>${isNaN(def) ? "bitte eintragen" : "hinterlegt: " + eur(def) + " – Feld leeren = hinterlegter Wert"}</small></div><input data-d="${key}" inputmode="decimal" value="${has ? esc(d[key]) : isNaN(def) ? "" : de(def)}"></div>`; };
+  const azOn = d.azOn ? d.azOn === "Ja" : (d.amtszulage && d.amtszulage !== "keine");
+  const z = (k, on, titel, info, inner) => `<div class="zul${on ? " on" : ""}"><label class="zh">${chk(k, on)}<span><b>${titel}</b><small>${info}</small></span></label>${on ? `<div class="zb">${inner}</div>` : ""}</div>`;
+  let h = `<p class="note" style="margin:0 0 8px">Haken setzen, was du bekommst. Die Beträge sind mit dem aktuellen Stand hinterlegt (Anlage IX BBesG, Besoldung ab 05/2026) und frei änderbar.</p>`;
+  h += z("pz", d.pz === "Ja", "Polizeizulage (Vorbem. Nr. 9)", "95 € nach 1 Jahr, " + de(w.pz2) + " € nach 2 Jahren · ruhegehaltfähig nach " + w.pzJahre + " Jahren Bezug",
+    betrag("pz") + feld("pzVon", "Polizeizulage seit", "Beginn der zulageberechtigenden Verwendung (Kontrolleinheit, FKS, Grenzabfertigung, Zollfahndung …)", "date", true) +
+    feld("pzBis", "Polizeizulage bis", "leer = bis zum Ruhestand", "date") + feld("pzVorher", "Frühere Zeiten mit Polizeizulage (Jahre)", "z. B. 3,5 – auch andere Verwendungen oder Behörden", "num"));
+  h += z("azOn", azOn, "Amtszulage", "A 9 mD " + eur(num(w.azA9)) + " · A 13 gD " + eur(num(w.azA13)) + " · immer ruhegehaltfähig (§ 42 Abs. 2 BBesG)",
+    `<div class="set"><div class="lt">Welche Amtszulage?</div>${ctl("amtszulage", AZTYP, d.amtszulage && d.amtszulage !== "keine" ? d.amtszulage : "A9")}</div>` + betrag("az"));
+  h += z("mz", d.mz === "Ja", "Zulage maritimer Bereich (Nr. 9a)", "z. B. Wasserzoll · 76 € bis 700 € · ruhegehaltfähig nach " + w.pzJahre + " Jahren",
+    `<div class="set"><div class="lt">Art laut Bezügemitteilung</div>${ctl("mzArt", MZART.map(([v, l]) => [v, l + " – " + de(num(w["mz" + v]), 0) + " €"]), d.mzArt || "3")}</div>` + betrag("mz") + feld("mzJahre", "Bezogen (Jahre bis zum Ruhestand)", "", "num", true));
+  [1, 2].forEach(i => { const on = d["z" + i + "on"] ? d["z" + i + "on"] === "Ja" : num(d["z" + i + "b"]) > 0;
+    h += z("z" + i + "on", on, "Weitere ruhegehaltfähige Zulage " + i, "eigene Bezeichnung und Betrag", feld("z" + i + "n", "Bezeichnung", "", "text") + feld("z" + i + "b", "Betrag (€/Monat)", "", "num", true)); });
+  h += `<details style="margin-top:10px"><summary class="note" style="cursor:pointer">Nicht ruhegehaltfähig (aktuelle Beträge zur Info)</summary>
+    <div class="zrow"><span>Prüfer-/Außendienstzulage Nr. 13 Abs. 1</span><b>mD ${de(num(w.pruefMd), 0)} € · gD ${de(num(w.pruefGd), 0)} €</b></div>
+    <div class="zrow"><span>FIU-Zulage Nr. 13 Abs. 2</span><b>${de(num(w.fiu1), 0)} / ${de(num(w.fiu2), 0)} / ${de(num(w.fiu3), 0)} €</b></div>
+    <div class="zrow"><span>DuZ je Std. (§ 4 EZulV): Sonn-/Feiertag · Samstag · Nacht</span><b>${de(num(w.duzSf))} · ${de(num(w.duzSa))} · ${de(num(w.duzNacht))} €</b></div>
+    <div class="zrow"><span>Wechselschicht-/Schichtzulage, Zulage Dienst zu wechselnden Zeiten, Erschwerniszulagen (§ 22 EZulV), Mehrarbeit</span><b>nein</b></div></details>`;
+  return h;
+}
 function fillDaten() {
   const d = state.daten;
-  let h = `<p class="hint">Alles bleibt auf deinem Gerät. Die Daten aus der Bezügemitteilung und, wenn vorhanden, aus der Versorgungsauskunft machen die Schätzung genauer.</p>`;
+  let h = `<p class="hint"><span class="tg req">Pflichtfeld</span> muss ausgefüllt sein · <span class="tg def">Wert hinterlegt</span> ist schon mit aktuellem Wert vorbelegt · alle anderen Felder sind leer und freiwillig. Alles bleibt auf deinem Gerät. Die Daten aus der Bezügemitteilung und, wenn vorhanden, aus der Versorgungsauskunft machen die Schätzung genauer.</p>`;
   DGROUPS.forEach(([g, items]) => {
     h += `<div class="sec"><h3>${esc(g)}</h3>`;
-    items.forEach(([n, l, info, opts]) => h += `<div class="set${opts === "text" ? " wide" : ""}"><div class="lt">${esc(l)}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts, d[n] || (n === "land" ? "Nordrhein-Westfalen" : n === "kirche" ? "Nein" : ""), n === "steuer" ? "15" : n === "pzBetrag" ? "Tabelle" : n === "pkvAbz" ? "80" : "")}</div>`);
+    if (items === "ZULAGEN") h += zulagenHtml();
+    else items.forEach(([n, l, info, opts]) => h += feld(n, l, info, opts, REQ.includes(n)));
     if (g === "Weitere Zeiten") {
       h += `<h3 style="margin-top:12px">Teilzeit und Beurlaubung ohne Bezüge</h3><p class="note" style="margin:0 0 8px">Zählt nur anteilig (§ 6 BeamtVG). Beurlaubung ohne Bezüge = 0 %.</p>`;
       h += `<div class="tz lbl"><span>von</span><span>bis</span><span>%</span><span></span></div>`;
@@ -284,8 +327,18 @@ function fillDaten() {
   $("tzAdd").onclick = () => { d.teilzeit.push({von: "", bis: "", proz: "50"}); persist(); fillDaten(); };
 }
 $("datBody").addEventListener("change", e => {
+  const c = e.target.closest("[data-chk]");
+  if (c) { state.daten[c.dataset.chk] = c.checked ? "Ja" : "Nein"; persist(); fillDaten(); render(); return; }
   const i = e.target.closest("[data-d]");
-  if (i) { state.daten[i.dataset.d] = i.value.trim(); persist(); render(); return; }
+  if (i) {
+    const n = i.dataset.d; let v = i.value.trim();
+    const zk = Object.keys(ZKEY).find(k => ZKEY[k] === n);
+    if (zk && !isNaN(zulDefault(zk)) && Math.abs(num(v) - zulDefault(zk)) < 0.005) v = "";
+    if (DEFD[n] !== undefined && v === DEFD[n]) v = "";
+    state.daten[n] = v; persist(); render();
+    if (zk || DEFD[n] !== undefined || REQ.includes(n) || n === "amtszulage" || n === "mzArt") { const sc = $("datBody").scrollTop; fillDaten(); $("datBody").scrollTop = sc; }
+    return;
+  }
   const t = e.target.closest("[data-tz]");
   if (t) { const [k, f] = t.dataset.tz.split("|"); state.daten.teilzeit[+k][f] = t.value.trim(); persist(); render(); }
 });
@@ -304,6 +357,9 @@ const VGROUPS = [
   ["Vorzeitiger Ruhestand", [["abschlagJahr", "Abschlag je Jahr (%)", "§ 14 Abs. 3 Satz 1"], ["abschlagMaxAntrag", "Höchstabschlag Antrag ab 63 (%)", "§ 14 Abs. 3 Satz 2"], ["abschlagMax", "Höchstabschlag Schwerbehinderung/Dienstunfähigkeit (%)", "§ 14 Abs. 3 Satz 2"],
     ["frei45Alter", "Kein Abschlag ab Alter …", "§ 14 Abs. 3 Satz 5"], ["frei45Jahre", "… mit Jahren", ""], ["frei40Alter", "Dienstunfähigkeit kein Abschlag ab Alter …", "§ 14 Abs. 3 Satz 6"], ["frei40Jahre", "… mit Jahren", ""]]],
   ["Altersgrenzen (BBG)", [["regelalter", "Regelaltersgrenze", "§ 51 Abs. 1; Jahrgänge bis 1963 automatisch gestaffelt"], ["besondereAlter", "Besondere Altersgrenze", "0 = keine (Zoll); z. B. 62 bei Bundespolizei"], ["antragsalter", "Antragsaltersgrenze", "§ 52 Abs. 3"], ["sbAlter", "Antrag mit Schwerbehinderung", "§ 52 Abs. 1"], ["refAlterSbDu", "Abschlagsfrei ab (Schwerbeh./Dienstunf.)", "§ 14 Abs. 3 Satz 1 Nr. 1 und 3"]]],
+  ["Zulagen (Anlage IX BBesG)", [["mz1", "Maritime Zulage Nr. 9a Abs. 1 Nr. 1 (€)", ""], ["mz2", "… Abs. 1 Nr. 2 (€)", ""], ["mz3", "… Abs. 1 Nr. 3 (€)", ""], ["mz4", "… Abs. 3 Nr. 1 (€)", ""], ["mz5", "… Abs. 3 Nr. 2 und 3 (€)", ""],
+    ["pruefMd", "Prüferzulage Nr. 13 mD (€, nicht rgf.)", ""], ["pruefGd", "Prüferzulage Nr. 13 gD (€, nicht rgf.)", ""], ["fiu1", "FIU-Zulage A 6–A 9 (€, nicht rgf.)", ""], ["fiu2", "FIU-Zulage A 10–A 13 (€, nicht rgf.)", ""], ["fiu3", "FIU-Zulage A 14–A 16 (€, nicht rgf.)", ""],
+    ["duzSf", "DuZ Sonn-/Feiertag (€/Std., nicht rgf.)", "§ 4 EZulV"], ["duzSa", "DuZ Samstag (€/Std.)", ""], ["duzNacht", "DuZ Nacht (€/Std.)", ""]]],
   ["Polizeizulage (Vorbem. Nr. 9 und 3a BBesO)", [["pz1", "Polizeizulage nach 1 Jahr (€)", "Anlage IX BBesG"], ["pz2", "Polizeizulage nach 2 Jahren (€)", "Anlage IX BBesG"], ["pzJahre", "Ruhegehaltfähig nach … Jahren", "Nr. 3a Abs. 1 Satz 1"], ["pzJahreDu", "… bei Dienstunfall-Dienstunfähigkeit nach Jahren", "Nr. 3a Abs. 1 Satz 2"]]],
   ["Steuern (EStG, SolZG)", [["estJahr", "Tarifjahr", "§ 32a EStG"], ["gfb", "Grundfreibetrag (€)", ""], ["z2", "Zone 2 bis (€)", ""], ["a2", "Zone 2 Faktor a", "(a·y + b)·y"], ["b2", "Zone 2 Faktor b", ""], ["z3", "Zone 3 bis (€)", ""], ["a3", "Zone 3 Faktor a", "(a·z + b)·z + c"], ["b3", "Zone 3 Faktor b", ""], ["c3", "Zone 3 Faktor c", ""],
     ["s4", "Zone 4 Satz", "0,42 · x − d"], ["d4", "Zone 4 Abzug d", ""], ["z4", "Zone 4 bis (€)", ""], ["s5", "Zone 5 Satz", "0,45 · x − d"], ["d5", "Zone 5 Abzug d", ""],
@@ -337,7 +393,7 @@ function fillWerte() {
     <p class="note">Monatsbeträge in Euro. Feld leeren = Standardwert ${bt.A9 ? "" : ""}aus der Werte-Datei.</p></div>`;
   VGROUPS.forEach(([g, items]) => {
     h += `<div class="sec"><h3>${esc(g)}</h3>`;
-    items.forEach(([n, l, info]) => { const v = state.werte[n]; h += `<div class="set"><div class="lt">${esc(l)}${info ? `<small>${esc(info)}</small>` : ""}</div><input data-w="${n}" inputmode="decimal" class="${v !== undefined && v !== "" ? "man" : ""}" value="${esc(v !== undefined && v !== "" ? v : String(base[n]).replace(".", ","))}"></div>`; });
+    items.forEach(([n, l, info]) => { const v = state.werte[n]; const own = v !== undefined && v !== ""; h += `<div class="set${own ? "" : " def"}"><div class="lt">${esc(l)}${own ? TG_OWN : TG_DEF}${info ? `<small>${esc(info)}</small>` : ""}</div><input data-w="${n}" inputmode="decimal" class="${own ? "man" : ""}" value="${esc(v !== undefined && v !== "" ? v : String(base[n]).replace(".", ","))}"></div>`; });
     h += `</div>`;
   });
   h += `<div class="sec"><h3>Nicht ruhegehaltfähig (zur Info)</h3><p class="note" style="margin:0">Zulage für Dienst zu ungünstigen Zeiten (DuZ), Wechselschicht- und Schichtzulage, Zulage für Dienst zu wechselnden Zeiten, Erschwerniszulagen nach EZulV, Prüfer-/Außendienstzulage Nr. 13, Mehrarbeitsvergütung, Auslandszuschläge. Die Polizeizulage ist seit 1. 1. 2024 wieder ruhegehaltfähig, wenn sie mindestens 10 Jahre bezogen wurde – auch wenn sie bei Ruhestandsbeginn nicht mehr gezahlt wird; maßgeblich ist der Betrag beim letzten Bezug (Vorbem. Nr. 3a Abs. 4).</p></div>`;

@@ -13,6 +13,8 @@ Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz
 - **Brutto–Netto**: Einkommensteuer nach Tarif § 32a EStG 2026 mit Versorgungsfreibetrag nach Jahr des Ruhestands (§ 19 Abs. 2 EStG), Solidaritätszuschlag, Kirchensteuer 8 %/9 % je Bundesland, Splitting, private Kranken-/Pflegeversicherung
 - PDF „Versorgungsübersicht“ mit Name, Sicherung als Datei
 
+**Zulagen per Haken**: Polizeizulage, Amtszulage, maritime Zulage und eigene Zulagen sind mit aktuellen Beträgen hinterlegt und frei änderbar. Pflichtfelder sind orange, hinterlegte Werte grün markiert.
+
 **Alle Werte sind in der App änderbar** (⚙︎ Werte und Gesetz). Der Knopf **„Werte jetzt aktualisieren“** holt `werte.json` aus diesem Repo.
 Ändert sich ein Prozentsatz oder die Besoldung, wird nur `werte.json` angepasst und `stand` erhöht.
 
