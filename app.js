@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.10";
+const APP_VERSION = "Version 2.11";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -733,6 +733,12 @@ function ladePdf() {
   return pdfLib;
 }
 
+// Übergangsregel Altersgrenze (§ 51 Abs. 2 BBG) – einfach erklärt, mit Tabelle aus regelGrenze
+function uebergangBox(gj) {
+  const w = W(), rows = [[1946, "bis 1946"], [1947, "1947"], [1950, "1950"], [1955, "1955"], [1958, "1958"], [1959, "1959"], [1960, "1960"], [1961, "1961"], [1962, "1962"], [1963, "1963"], [1964, "ab 1964"]];
+  const t = rows.map(([y, l]) => { const g = P.regelGrenze(P.D(y + "-06-15"), w); return `<tr${y === gj || (y === 1964 && gj > 1964) || (y === 1946 && gj < 1946) ? ' class="me"' : ""}><td>${l}</td><td>${g.jahre} Jahre${g.monate ? " + " + g.monate + (g.monate === 1 ? " Monat" : " Monate") : ""}</td></tr>`; }).join("");
+  return `<div class="info" id="info-uebergang" hidden><b>Was ist die Übergangsregel?</b><br>Früher gingen Bundesbeamte mit 65 in Pension. Seit 2012 steigt die Grenze Schritt für Schritt auf 67 – je nachdem, wann du geboren bist: bis Jahrgang 1958 je Jahrgang 1 Monat mehr, ab 1959 je Jahrgang 2 Monate mehr. Wer 1964 oder später geboren ist, geht glatt mit 67 – für ihn gibt es keine Übergangsregel mehr (§ 51 BBG).<table class="ueb"><tr><th>Jahrgang</th><th>Altersgrenze</th></tr>${t}</table></div>`;
+}
 // ---------- Früher ohne Abschlag: alle gesetzlichen Wege
 function renderFrei(r) {
   const d = state.daten, w = W(); if (!d.geburt) return;
@@ -742,7 +748,7 @@ function renderFrei(r) {
   const take = (iso, art) => `<button class="btn small" data-take="${art || "datum"}|${iso}">Diesen Termin übernehmen</button>`;
   let h = "";
   // 1. Regelaltersgrenze
-  h += box("ok", "Altersgrenze: " + dat(P.iso(tReg)), "Jahrgang " + gj + ": Ruhestand mit " + rg.jahre + (rg.monate ? " Jahren und " + rg.monate + " Monaten" : " Jahren") + " (§ 51 BBG), immer ohne Abschlag." + (gj >= 1964 ? " Für Jahrgänge ab 1964 gilt 67 ohne Übergangsregel." : " Für deinen Jahrgang gilt eine Übergangsregel."));
+  h += box("ok", "Altersgrenze: " + dat(P.iso(tReg)), "Jahrgang " + gj + ": Ruhestand mit " + rg.jahre + (rg.monate ? " Jahren und " + rg.monate + " Monaten" : " Jahren") + " (§ 51 BBG), immer ohne Abschlag." + (gj >= 1964 ? " Für Jahrgänge ab 1964 gilt 67 ohne Übergangsregel." : " Für deinen Jahrgang gilt eine Übergangsregel.") + ` <button class="ib sm" data-info="uebergang" aria-label="Was ist die Übergangsregel?">i</button>`, uebergangBox(gj));
   // 2. Mit 65 nach 45 Jahren (§ 52 Abs. 3 BBG + § 14 Abs. 3 BeamtVG)
   const t65 = P.ruhestandNach(geb, num(w.frei45Alter) || 65, 0);
   if (t65 < tReg) {
