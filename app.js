@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 1.4";
+const APP_VERSION = "Version 1.5";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -49,7 +49,7 @@ function daten() {
   const azOn = d.azOn ? yes(d.azOn) : (d.amtszulage && d.amtszulage !== "keine");
   return {geburt: d.geburt, eintritt: d.eintritt, jubStart: d.jubStart, gruppe: d.gruppe, stufe: num(d.stufe) || 1, stufeSeit: d.stufeSeit,
     amtszulage: azOn ? "eigene" : "keine", amtszulageBetrag: zulBetrag("az"), amtSeit: d.amtSeit, gruppeVorher: d.gruppeVorher, amtszulageVorher: d.amtszulageVorher || "keine",
-    fz1: yes(d.fz1), kinder: 0, kinderListe: (d.kids || []).map(c => ({geb: c.geb, bis: c.bis, kez: c.kez === "Ja"})), beamtStart: [d.eintritt, d.landVon].filter(Boolean).sort()[0], sb: yes(d.sb), pz: yes(d.pz), pzVon: d.pzVon, pzBis: d.pzBis, pzVorher: num(d.pzVorher) || 0, pzBetrag: d.pzBetrag,
+    fz1: yes(d.fz1), kinder: 0, kinderListe: d.kidsOn === "Nein" ? [] : (d.kids || []).filter(c => c.on !== "Nein").map(c => ({geb: c.geb, bis: c.bis, kez: c.kez === "Ja"})), beamtStart: [d.eintritt, d.landVon].filter(Boolean).sort()[0], sb: yes(d.sb), pz: yes(d.pz), pzVon: d.pzVon, pzBis: d.pzBis, pzVorher: num(d.pzVorher) || 0, pzBetrag: d.pzBetrag,
     mz: yes(d.mz), mzBetrag: zulBetrag("mz"), mzJahre: d.mzJahre, zulagen: zul, vorJahre: d.vorJahre, vorTage: d.vorTage, hochschuleTage: d.hochschuleTage, kindJahre: d.kindJahre,
     vorZeiten: [
       {n: "Berufsausbildung" + (yes(d.lehreVorg) ? " (für die Laufbahn vorgeschrieben, § 12)" : " – zählt nicht"), von: d.lehreVon, bis: d.lehreBis, zaehlt: yes(d.lehreVorg), ausb: true},
@@ -310,10 +310,13 @@ const infoBtn = k => INFO[k] ? `<button class="ib" data-info="${k}" aria-label="
 const infoBox = k => INFO[k] ? `<p class="info" id="info-${k}" hidden>${esc(INFO[k])}</p>` : "";
 function kidsHtml() {
   const d = state.daten; if (!Array.isArray(d.kids)) d.kids = [];
-  let h = d.kids.length ? `<div class="kid lbl"><span>Geburtsdatum</span><span>Kindergeld bis</span><span>Erziehung mir zugeordnet</span><span></span></div>` : `<p class="note" style="margin:0 0 6px">Noch keine Kinder eingetragen.</p>`;
+  const on = d.kidsOn !== "Nein";
+  let h = `<label class="sw"><input type="checkbox" class="zchk" data-chk="kidsOn"${on ? " checked" : ""}><span><b>Kinder berücksichtigen</b><small>${on ? "eingeschaltet – ausschalten, wenn bis zur Pension keine Kinder mehr zählen" : "ausgeschaltet – die eingetragenen Kinder bleiben gespeichert"}</small></span></label>`;
+  if (!on) return h;
+  h += d.kids.length ? `<div class="kid lbl"><span>zählt</span><span>Geburtsdatum</span><span>Kindergeld bis</span><span>Erziehung mir zugeordnet</span><span></span></div>` : `<p class="note" style="margin:0 0 6px">Noch keine Kinder eingetragen.</p>`;
   d.kids.forEach((c, i) => {
     const defBis = c.geb ? (() => { const [y, m, dd] = c.geb.split("-").map(Number); const t = new Date(Date.UTC(y + 18, m - 1, dd - 1)); return new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).toISOString().slice(0, 10); })() : "";
-    h += `<div class="kid"><input type="date" data-kid="${i}|geb" value="${esc(c.geb || "")}" class="${c.geb ? "" : "leer"}"><input type="date" data-kid="${i}|bis" value="${esc(c.bis || defBis)}" title="leer = bis 18"><select data-kid="${i}|kez"><option${c.kez !== "Ja" ? " selected" : ""}>Nein</option><option${c.kez === "Ja" ? " selected" : ""}>Ja</option></select><button data-kiddel="${i}" aria-label="Kind löschen">✕</button></div>`;
+    h += `<div class="kid${c.on === "Nein" ? " off" : ""}"><input type="checkbox" class="zchk" data-kidon="${i}"${c.on !== "Nein" ? " checked" : ""} aria-label="Kind ${i + 1} zählt"><input type="date" data-kid="${i}|geb" value="${esc(c.geb || "")}" class="${c.geb ? "" : "leer"}"><input type="date" data-kid="${i}|bis" value="${esc(c.bis || defBis)}" title="leer = bis 18"><select data-kid="${i}|kez"><option${c.kez !== "Ja" ? " selected" : ""}>Nein</option><option${c.kez === "Ja" ? " selected" : ""}>Ja</option></select><button data-kiddel="${i}" aria-label="Kind löschen">✕</button></div>`;
   });
   h += `<button class="btn small" id="kidAdd">+ Kind</button><p class="note">„Kindergeld bis“ ist mit dem 18. Geburtstag vorbelegt – bei Ausbildung oder Studium auf bis zu 25 Jahre ändern.</p>`;
   return h;
@@ -362,12 +365,12 @@ function fillDaten() {
     h += `</div>`;
   });
   $("datBody").innerHTML = h;
-  $("kidAdd").onclick = () => { d.kids.push({geb: "", bis: "", kez: "Nein"}); persist(); fillDaten(); };
+  if ($("kidAdd")) $("kidAdd").onclick = () => { d.kids.push({geb: "", bis: "", kez: "Nein"}); persist(); fillDaten(); };
   $("tzAdd").onclick = () => { d.teilzeit.push({von: "", bis: "", proz: "50"}); persist(); fillDaten(); };
 }
 $("datBody").addEventListener("change", e => {
   const c = e.target.closest("[data-chk]");
-  if (c) { state.daten[c.dataset.chk] = c.checked ? "Ja" : "Nein"; persist(); fillDaten(); render(); return; }
+  if (c) { state.daten[c.dataset.chk] = c.checked ? "Ja" : "Nein"; persist(); const sc = $("datBody").scrollTop; fillDaten(); $("datBody").scrollTop = sc; render(); return; }
   const i = e.target.closest("[data-d]");
   if (i) {
     const n = i.dataset.d; let v = i.value.trim();
@@ -378,6 +381,8 @@ $("datBody").addEventListener("change", e => {
     if (zk || DEFD[n] !== undefined || REQ.includes(n) || n === "amtszulage" || n === "mzArt") { const sc = $("datBody").scrollTop; fillDaten(); $("datBody").scrollTop = sc; }
     return;
   }
+  const ko = e.target.closest("[data-kidon]");
+  if (ko) { state.daten.kids[+ko.dataset.kidon].on = ko.checked ? "Ja" : "Nein"; persist(); render(); const sc = $("datBody").scrollTop; fillDaten(); $("datBody").scrollTop = sc; return; }
   const kd = e.target.closest("[data-kid]");
   if (kd) { const [k, f] = kd.dataset.kid.split("|"); state.daten.kids[+k][f] = kd.value.trim(); persist(); render(); if (f === "geb") { const sc = $("datBody").scrollTop; fillDaten(); $("datBody").scrollTop = sc; } return; }
   const t = e.target.closest("[data-tz]");
