@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.18";
+const APP_VERSION = "Version 2.19";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -20,6 +20,8 @@ let state = {daten: {teilzeit: []}, werte: {}, tab: {geltend: {}, entwurf: {}}, 
 try { const raw = localStorage.getItem(LS); if (raw) state = Object.assign(state, JSON.parse(raw)); } catch (e) {}
 // Eine früher geholte Werte-Datei, die älter ist als die eingebauten Werte, darf neuere Werte nicht überdecken
 if (state.basis && !(state.basis.stand >= WERTE_STAND)) state.basis = null;
+// Alte Anschrift (ein Feld) in die neuen Felder Straße/PLZ/Ort übernehmen
+if (state.daten && state.daten.anschrift && !state.daten.strasse) { const m = String(state.daten.anschrift).match(/^(.*?),?\s*(\d{5})\s+(.+)$/); if (m) { state.daten.strasse = m[1].trim(); state.daten.plz = m[2]; if (!state.daten.ort) state.daten.ort = m[3].trim(); } else state.daten.strasse = state.daten.anschrift; delete state.daten.anschrift; }
 ["daten", "werte", "tab", "auswahl", "update"].forEach(k => { if (!state[k]) state[k] = {}; });
 if (!state.tab.geltend) state.tab.geltend = {}; if (!state.tab.entwurf) state.tab.entwurf = {};
 if (!Array.isArray(state.daten.teilzeit)) state.daten.teilzeit = [];
@@ -858,7 +860,7 @@ function makeAntrag(typ) {
   const t = (s, o = {}) => { doc.setFont("helvetica", o.b ? "bold" : "normal"); doc.setFontSize(o.s || 10.5); const L = doc.splitTextToSize(pdfTxt(s), o.w || W0 - 2 * M); doc.text(L, o.x || M, y, {align: o.a || "left"}); y += (o.lh || 14.5) * L.length + (o.gap || 0); };
   const heute = todayIso(), geb = P.D(d.geburt), rg = P.regelGrenze(geb, w), tReg = P.iso(P.ruhestandNach(geb, rg.jahre, rg.monate));
   // Absender
-  [d.name || "____________________", d.amtsbez, d.dienststelle, d.persNr ? "Personalnummer: " + d.persNr : "Personalnummer: __________", d.stellenz ? "Stellenzeichen: " + d.stellenz : null, d.anschrift].filter(Boolean).forEach(x => t(x, {lh: 13}));
+  [d.name || "____________________", d.amtsbez, d.dienststelle, d.persNr ? "Personalnummer: " + d.persNr : "Personalnummer: __________", d.stellenz ? "Stellenzeichen: " + d.stellenz : null, d.strasse, [d.plz, d.ort].filter(Boolean).join(" ")].filter(Boolean).forEach(x => t(x, {lh: 13}));
   y += 8; t((d.ort || "__________") + ", den " + dat(heute), {a: "right", x: W0 - M}); y += 10;
   t("An die Dienststellenleitung", {lh: 13}); t((d.dienststelle || "__________") + " – auf dem Dienstweg –", {lh: 13}); y += 18;
   const a = aktuell();
@@ -987,7 +989,7 @@ const JN = ["Nein", "Ja"], STUFEN = ["1", "2", "3", "4", "5", "6", "7", "8"];
 const AZ = [["keine", "keine"], ["A9", "A 9 + Amtszulage (mD)"], ["A13", "A 13 + Amtszulage (gD)"], ["eigene", "eigener Betrag"]];
 const LAENDER = ["Baden-Württemberg", "Bayern", "Berlin", "Brandenburg", "Bremen", "Hamburg", "Hessen", "Mecklenburg-Vorpommern", "Niedersachsen", "Nordrhein-Westfalen", "Rheinland-Pfalz", "Saarland", "Sachsen", "Sachsen-Anhalt", "Schleswig-Holstein", "Thüringen"];
 const DGROUPS = [
-  ["Zur Person (steht auf dem PDF)", [["name", "Name", "steht oben auf dem PDF", "text"], ["persNr", "Personalnummer", "steht auf der Bezügemitteilung", "text"], ["stellenz", "Stellenzeichen", "z. B. Aktenzeichen deiner Personalakte/Stelle", "text"], ["anschrift", "Anschrift", "für die Musteranträge", "text"], ["ort", "Ort", "für Ort und Datum in den Anträgen", "text"], ["amtsbez", "Amtsbezeichnung", "z. B. Zollobersekretär", "text"], ["dienststelle", "Dienststelle", "z. B. HZA …, Kontrolleinheit", "text"],
+  ["Zur Person (steht auf dem PDF)", [["name", "Name", "steht oben auf dem PDF", "text"], ["persNr", "Personalnummer", "steht auf der Bezügemitteilung", "text"], ["stellenz", "Stellenzeichen", "z. B. Aktenzeichen deiner Personalakte/Stelle", "text"], ["ADR"], ["amtsbez", "Amtsbezeichnung", "z. B. Zollobersekretär", "text"], ["dienststelle", "Dienststelle", "z. B. HZA …, Kontrolleinheit", "text"],
     ["sb", "Schwerbehindert (GdB ab 50)", "Antrag ab 62, Abschlag höchstens 10,8 %", JN]]],
   ["Familie und Kinder", [["#Kinder", "kinder"], ["KIDS"]]],
   ["Dienst und Besoldung", [["jubStart", "Beginn Dienstzeit fürs Jubiläum", "leer = wie oben; frühere Zeiten im öffentlichen Dienst zählen mit (DJubV)", "date"],
@@ -1111,7 +1113,7 @@ function zulagenHtml(teil) {
 function gruppenStatus(g, items) {
   const d = state.daten, has = k => d[k] !== undefined && d[k] !== "";
   if (Array.isArray(items)) {
-    const keys = items.filter(x => x[0] && x[0][0] !== "#" && x[0] !== "KIDS").map(x => x[0]);
+    const keys = [].concat(...items.filter(x => x[0] && x[0][0] !== "#" && x[0] !== "KIDS").map(x => x[0] === "ADR" ? ["strasse", "plz", "ort"] : [x[0]]));
     const offen = keys.filter(k => REQ.includes(k) && !has(k)).length, n = keys.filter(has).length;
     if (offen) return {cls: "open", txt: offen + (offen === 1 ? " Pflichtfeld offen" : " Pflichtfelder offen")};
     if (items.some(x => x[0] === "KIDS")) { const k = (d.kids || []).length; return {cls: k || has("fz1") ? "done" : "", txt: (d.fz1 === "Ja" ? "verheiratet" : has("fz1") ? "nicht verheiratet" : "Familienstand") + " · " + (k ? k + (k === 1 ? " Kind" : " Kinder") + (d.kidsOn === "Nein" ? " (aus)" : "") : "keine Kinder")}; }
@@ -1143,6 +1145,7 @@ function fillDaten() {
     else if (items === "TZ") {}
     else items.forEach(([n, l, info, opts]) => {
       if (n === "KIDS") { h += kidsHtml(); return; }
+      if (n === "ADR") { h += `<div class="adr"><h4 class="sub" style="margin-top:0">Anschrift <small>für die Anträge</small></h4>` + feld("strasse", "Straße und Hausnummer", "", "text") + `<div class="adr2">` + feld("plz", "PLZ", "", "text") + feld("ort", "Ort", "", "text") + `</div></div>`; return; }
       if (n[0] === "#") { h += `<h4 class="sub">${esc(n.slice(1))}${infoBtn(l)}</h4>${infoBox(l)}`; return; }
       h += feld(n, l, info, opts, REQ.includes(n));
     });
