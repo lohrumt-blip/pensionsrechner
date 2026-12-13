@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.28";
+const APP_VERSION = "Version 2.29";
 const WERTE_STAND = "2026-12-13"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -731,9 +731,47 @@ function renderVors(r) {
   setSum("vors", "z. B. " + de(B, 0) + " €/Monat ab heute: ca. " + de(entnahme(kr0, ent, rE), 0) + " € im Monat extra");
 }
 
+
+// ---------- Datenschutzhinweis (einmal beim ersten Öffnen, später unter ⚙)
+// Betreiber für die Datenschutzerklärung (Art. 13 DSGVO): Name und Kontakt hier eintragen
+const BETREIBER = {name: "", kontakt: ""};
+function dsHtml() {
+  const art = !!(window.claude && window.claude.use);
+  const H = t => `<b style="display:block;margin:10px 0 2px">${t}</b>`;
+  return `<b>Datenschutz – kurz gesagt</b>
+    <ul style="margin:8px 0 0 18px;padding:0">
+    <li>${art ? "Deine Eingaben werden auf diesem Gerät und in <b>deinem eigenen Claude-Konto</b> gespeichert. Der Betreiber dieser App sieht sie nicht." : "Deine Eingaben werden <b>nur auf diesem Gerät</b> gespeichert. Der Betreiber dieser App sieht sie nicht."}</li>
+    <li><b>Keine Weitergabe</b>, keine Cookies, kein Tracking, keine Werbung.</li>
+    <li>PDFs, Anträge und Sicherungen verlassen das Gerät nur, wenn du sie selbst teilst – dafür bist <b>du selbst verantwortlich</b>.</li>
+    <li>Schätzung ohne Gewähr, keine Rechts-, Steuer- oder Anlageberatung.</li></ul>
+    <details style="margin-top:10px"><summary style="font-weight:700;color:var(--navy2)">Datenschutzerklärung ausführlich</summary><div style="font-size:14px">
+    ${H("1. Wer ist verantwortlich?")}Diese App wird privat und nicht kommerziell bereitgestellt${BETREIBER.name ? " von " + esc(BETREIBER.name) : ""}. Kontakt: ${BETREIBER.kontakt ? esc(BETREIBER.kontakt) : "über das Projekt auf GitHub (github.com/lohrumt-blip/pensionsrechner)"}.${art ? " Die App läuft in Claude (Anthropic). Für die Speicherung in deinem Claude-Konto ist Anthropic zuständig; dort gilt dessen Datenschutzerklärung." : ""}
+    ${H("2. Welche Daten und wofür?")}Was du einträgst: z. B. Name, Anschrift, Geburtsdatum, Dienstzeiten, Besoldung, Familie, Kinder, Rente, PKV und gegebenenfalls Schwerbehinderung oder Dienstunfähigkeit (Gesundheitsdaten). Die Daten dienen nur dazu, deine Versorgung zu berechnen und auf Wunsch PDFs und Anträge zu erstellen. Pflicht ist keine Angabe.
+    ${H("3. Wo werden sie gespeichert?")}${art ? "Im Speicher dieses Geräts und in deinem Claude-Konto, damit deine Daten auf deinen Geräten gleich sind." : "Ausschließlich im Speicher dieses Browsers bzw. der installierten App (localStorage) auf deinem Gerät."} Die Berechnung läuft vollständig auf dem Gerät. Es werden keine Cookies gesetzt; die Speicherung auf dem Gerät ist für die von dir gewünschte Funktion unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG).
+    ${H("4. Internetverbindungen")}${art ? "Claude lädt die App von den Servern von Anthropic." : "Öffnest du die App über eine Webseite (z. B. GitHub Pages), lädt dein Gerät nur die Programmdateien; deine Eingaben werden nicht gesendet."} Die Funktion „Werte aktualisieren“ lädt nur eine Datei mit Gesetzeswerten von GitHub (raw.githubusercontent.com). Dabei werden <b>keine Eingaben</b> übertragen. Wie bei jedem Seitenaufruf verarbeitet der Anbieter (GitHub Inc., USA) technisch die IP-Adresse und Browserangaben in Server-Protokollen (Art. 6 Abs. 1 lit. f DSGVO, sicherer Betrieb); es gilt die Datenschutzerklärung von GitHub. Der Betreiber erhält davon keine Auswertung. Das automatische Werte-Update kannst du unter ⚙ ausschalten.
+    ${H("5. Keine Weitergabe")}Keine Übermittlung an Dienststellen, Versicherungen, Banken oder sonstige Dritte. Kein Tracking, keine Analyse, keine Werbung, keine Profilbildung.
+    ${H("6. Deine Verantwortung bei PDFs, Anträgen und Sicherungen")}Erzeugte PDFs, Musteranträge und Sicherungsdateien enthalten deine persönlichen Daten. Sobald du sie speicherst, druckst, per Mail, Messenger oder Cloud teilst oder an andere schickst, entscheidest und verantwortest du selbst, wer sie erhält und auf welchem Weg. Unverschlüsselte E-Mails können von Dritten gelesen werden. Beachte dienstliche Vorgaben (z. B. Anträge auf dem Dienstweg). Sicherungsdateien sind nicht verschlüsselt – bewahre sie sicher auf. Daten anderer Personen (z. B. in einem Profil für Partner oder Kollegen) gib nur mit deren Einverständnis ein.
+    ${H("7. Deine Rechte")}Da der Betreiber keine Daten von dir erhält, kannst du alles jederzeit selbst einsehen, ändern und löschen. Du hast das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren (Art. 77 DSGVO).
+    ${H("8. Löschen")}Unter ⚙ → „Alle Daten löschen“ entfernst du alle Eingaben${art ? " auf diesem Gerät und in deinem Claude-Konto" : " auf diesem Gerät"}. Alternativ die Website-Daten im Browser löschen oder die App entfernen.
+    ${H("9. Haftungsausschluss")}Alle Ergebnisse sind Schätzungen ohne Gewähr nach bestem Wissen zum angegebenen Rechtsstand. Sie ersetzen keine Rechts-, Steuer- oder Anlageberatung. Verbindlich sind nur die Versorgungsauskunft und die Festsetzung deiner Versorgungsdienststelle.
+    <p style="margin:10px 0 0;color:var(--mut,#6b7385);font-size:12px">Stand: ${dat(WERTE_STAND)}</p></div></details>`;
+}
+async function allesLoeschen() {
+  try { if (db && uid) { const ref = db.collection("data/users/" + uid).doc("pension"); if (ref.delete) await ref.delete(); else await ref.set({v: "{}", t: Date.now()}); } } catch (e) {}
+  try { localStorage.removeItem(LS); } catch (e) {}
+  location.reload();
+}
+document.addEventListener("click", e => { if (e.target.id === "allDel") confirmDlg("Wirklich alle Daten löschen? Alle Profile, Eingaben, Szenarien und eigenen Werte werden entfernt. Vorher ggf. eine Sicherung speichern.", "Alles löschen", allesLoeschen); });
+function zeigeDS(danach) {
+  confirmDlg("", "Verstanden", () => { state.dsOk = todayIso(); persist(); if (danach) setTimeout(danach, 250); }, false);
+  $("dlgT").style.whiteSpace = "normal"; $("dlgT").innerHTML = dsHtml();
+}
+document.addEventListener("click", e => { if (e.target.closest("[data-ds]")) { e.preventDefault(); zeigeDS(); } });
+
 // ---------- Was ist neu?
 document.addEventListener("click", e => { if (e.target.closest("[data-neu]")) { e.preventDefault(); zeigeNeu(true); } });
 const NEU = [
+  ["2.29", ["Datenschutzhinweis beim ersten Öffnen mit ausführlicher Datenschutzerklärung und Haftungsausschluss, jederzeit unter ⚙ „Datenschutz“", "Knopf „Alle Daten löschen“ unter ⚙"]],
   ["2.28", ["Neuer Bereich „Pensionsaufbesserung“: ETF, neues Altersvorsorgedepot, Riester, freiwillige Rente, Rürup, private Rente, Immobilie – mit kleinen Rechnern", "Tabelle: Was hätte ein früherer Start gebracht?"]],
   ["2.27", ["Erinnerungen: fällige Termine stehen oben auf der Startseite (mit „Erledigt“)", "Netto-Vergleich: letztes Gehalt gegen Pension, mit Steuern und PKV", "Pension in heutigem Geld direkt unter dem Betrag", "Prüfung der Eingaben: unstimmige Daten werden gemeldet", "Mehrere Profile, z. B. für Partner oder Kollegen (Meine Daten oben)", "Dieses Fenster „Was ist neu?“"]],
   ["2.26", ["Altersgrenze ohne Abschlag als Tabelle je Jahrgang", "Beförderung beim Länger-Arbeiten: geprüft und erklärt"]],
@@ -1517,7 +1555,7 @@ const QUELLEN = [
 const wAcc = (t, sub) => `<details class="acc dacc" data-wg="${esc(t)}"${state.wOffen && state.wOffen[t] ? " open" : ""}><summary><span class="at"><b>${esc(t)}</b><small>${esc(sub)}</small></span></summary><div class="ab">`;
 function fillWerte() {
   const w = W(), base = baseWerte(), u = state.update;
-  let h = `<div class="sec" style="padding:10px 12px"><h3 style="margin:0;display:flex;align-items:center;gap:8px">${APP_VERSION}<button class="btn small" data-neu>Was ist neu?</button></h3><p class="note" style="margin:2px 0 0">Werte-Stand ${dat(state.basis && state.basis.stand || WERTE_STAND)}${state.basis && state.basis.hinweis ? " · " + esc(state.basis.hinweis) : ""}</p></div>`;
+  let h = `<div class="sec" style="padding:10px 12px"><h3 style="margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap">${APP_VERSION}<button class="btn small" data-neu>Was ist neu?</button><button class="btn small" data-ds>Datenschutz</button></h3><p class="note" style="margin:2px 0 0">Werte-Stand ${dat(state.basis && state.basis.stand || WERTE_STAND)}${state.basis && state.basis.hinweis ? " · " + esc(state.basis.hinweis) : ""}</p></div>`;
   h += `<div class="sec"><h3>Werte aktualisieren</h3><p class="note" style="margin:0 0 8px">Holt die aktuelle Werte-Datei (Besoldungstabelle, Zulagen, Gesetzeswerte) aus dem GitHub-Repo. Deine eigenen Änderungen (orange umrandet) bleiben erhalten.</p>
     <button class="btn pri" id="upNow" style="width:100%">Werte jetzt aktualisieren</button>
     <div class="set"><div class="lt">Beim Start automatisch prüfen<small>höchstens einmal am Tag</small></div><select id="upAuto">${JN.slice().reverse().map(o => `<option${o === (u.auto || "Ja") ? " selected" : ""}>${o}</option>`).join("")}</select></div>
@@ -1538,6 +1576,7 @@ function fillWerte() {
     <p class="note">Besoldung Bund: 3,0 % ab 1. 4. 2025 und 2,8 % ab 1. 5. 2026 werden nur als Abschlag unter Vorbehalt gezahlt; das Anpassungs- und Alimentationsgesetz war im Dezember 2026 noch nicht beschlossen. Sobald es verkündet ist, wird die Werte-Datei aktualisiert.</p></div></details>`;
   h += `<div class="sec"><h3>Sicherung</h3><p class="note" style="margin:0 0 10px">Daten und eigene Werte als Datei sichern oder auf ein neues Handy übertragen.</p>
     <div class="grid2"><button class="btn" id="bkSave">Sicherung speichern</button><button class="btn" id="bkLoad">Sicherung laden</button></div>
+    <button class="btn ghost" id="allDel" style="width:100%;margin-top:6px;color:#C0392B">Alle Daten löschen</button>
     <button class="btn ghost" id="setReset" style="width:100%;margin-top:6px">Eigene Werte auf Standard zurücksetzen</button>
     <p class="note" id="syncSet">${esc(syncNote)}</p></div>`;
   const sc = $("setBody").scrollTop;
@@ -1726,8 +1765,8 @@ window.__pension = {makePdf, makeAntrag, ladePdf, aktuell, state: () => state};
 // ---------- Start
 applyTheme();
 render();
-if (!state.daten.geburt && !state.wizDone) setTimeout(() => openWiz(0), 300);
-neuBeimStart();
+const startWeiter = () => { if (!state.daten.geburt && !state.wizDone) setTimeout(() => openWiz(0), 300); neuBeimStart(); };
+if (!state.dsOk) setTimeout(() => zeigeDS(startWeiter), 300); else startWeiter();
 connectDb();
 if ((state.update.auto || "Ja") === "Ja" && Date.now() - (state.update.last || 0) > 20 * 3600 * 1000) setTimeout(() => checkUpdate(false), 1500);
 if ("serviceWorker" in navigator && location.protocol === "https:" && !/claude/.test(location.hostname) && !window.claude) { navigator.serviceWorker.register("sw.js").catch(() => {}); }
