@@ -42,6 +42,7 @@ Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz
 - **Version 2.15:** Frist Versorgungsauskunft: jederzeit auf Antrag möglich (§ 49 Abs. 10 BeamtVG), Hinweis auf den fertigen Antrag
 - **Version 2.16:** Neuer Bereich „Gegenrechnung mit der Rente“: je Ruhestandsalter Pension bis Rentenbeginn, Pension + Rente nach § 55 und wie viel die Rente auffüllt; Mindestversorgung mit Rente nach § 14 Abs. 5 BeamtVG
 - **Version 2.17:** Schnellinfo „Wege, früher zu Hause zu bleiben“ unter „Wann in den Ruhestand?“ – persönlich ausgerechnet (45 Jahre, Antrag 63, Schwerbehinderung, Blockmodell § 9 AZV, Langzeitkonto § 7a AZV, Rente § 55)
+- **Version 2.18:** Hintergrund ist gesperrt, solange ein Fenster (Meine Daten, Werte, Ansicht, Prüfung, Dialog) offen ist – auch auf dem iPhone; Scrollposition bleibt erhalten
 
 📖 **Anleitung mit Bildern:** [docs/Anleitung.pdf](docs/Anleitung.pdf)
 - Alle Gesetzeswerte (auch die neuen) stehen in `werte.json` und werden mit „Werte aktualisieren“ übernommen

@@ -88,7 +88,7 @@ button{cursor:pointer}
 @media (prefers-reduced-motion:reduce){.sheet .pn{animation:none}}
 .sh{display:flex;align-items:center;gap:6px;padding:12px 12px 10px;border-bottom:1px solid var(--line);background:var(--card);border-radius:20px 20px 0 0}
 .sh .btn{flex:none}.sh h2{flex:1;margin:0;font-size:19px;text-align:center;line-height:1.15}
-.sb{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px calc(16px + env(safe-area-inset-bottom))}
+.sb{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 14px calc(16px + env(safe-area-inset-bottom))}
 .set{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:6px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .set:last-child{border-bottom:0}
 .set.wide{grid-template-columns:1fr}
@@ -131,7 +131,7 @@ button{cursor:pointer}
 .tabw{overflow-x:auto}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#152238;color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;z-index:40;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 .toast.on{opacity:1}
-.dlg{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(5,10,20,.5);padding:20px}
+.dlg{position:fixed;inset:0;z-index:50;overscroll-behavior:contain;display:none;align-items:center;justify-content:center;background:rgba(5,10,20,.5);padding:20px}
 .dlg.open{display:flex}
 .dlg .box{background:var(--card);border-radius:18px;padding:18px;max-width:420px;width:100%;max-height:80vh;overflow:auto}
 .dlg p{margin:0 0 14px;white-space:pre-line}

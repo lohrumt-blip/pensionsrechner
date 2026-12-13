@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.17";
+const APP_VERSION = "Version 2.18";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -964,16 +964,23 @@ $("chkBody").addEventListener("change", e => { const i = e.target.closest("[data
 $("chkBody").addEventListener("click", e => { const b = e.target.closest("[data-z45del]"); if (b) { state.daten.z45.splice(+b.dataset.z45del, 1); persist(); fillChk(); render(); return; } const ib = e.target.closest("[data-info]"); if (ib) { const p = $("info-" + ib.dataset.info); if (p) p.hidden = !p.hidden; } });
 
 // ---------- Blätter
-function openSheet(id) { $(id).classList.add("open"); document.body.style.overflow = "hidden"; }
-function closeSheet(id) { $(id).classList.remove("open"); document.body.style.overflow = ""; render(); }
+// Hintergrund sperren, solange ein Blatt oder Dialog offen ist (auch iOS: body fixieren, Position merken)
+let lockN = 0, lockY = 0;
+function lockScroll() { if (lockN++ > 0) return; lockY = window.scrollY; const b = document.body.style; b.position = "fixed"; b.top = -lockY + "px"; b.left = "0"; b.right = "0"; b.width = "100%"; b.overflow = "hidden"; }
+function unlockScroll() { if (lockN === 0 || --lockN > 0) return; const b = document.body.style; b.position = b.top = b.left = b.right = b.width = b.overflow = ""; window.scrollTo(0, lockY); }
+function openSheet(id) { if ($(id).classList.contains("open")) return; $(id).classList.add("open"); lockScroll(); }
+function closeSheet(id) { if (!$(id).classList.contains("open")) return; $(id).classList.remove("open"); unlockScroll(); render(); }
+// Wischen auf dem abgedunkelten Hintergrund oder am Rand eines Blatts darf die Seite dahinter nicht bewegen
+document.addEventListener("touchmove", e => { if (lockN && !e.target.closest(".sb, .dlg .box")) e.preventDefault(); }, {passive: false});
 document.querySelectorAll(".sheet").forEach(s => s.addEventListener("click", e => { if (e.target.closest("[data-close]")) closeSheet(s.id); }));
 document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".sheet.open").forEach(s => closeSheet(s.id)); });
 let toastT = null;
 function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), 2600); }
 let dlgYes = null;
-function confirmDlg(text, yesLabel, fn, noLabel) { $("dlgT").textContent = text; $("dlgYes").textContent = yesLabel; $("dlgNo").textContent = noLabel || "Abbrechen"; $("dlgNo").hidden = noLabel === false; dlgYes = fn; $("dlg").classList.add("open"); }
-$("dlgNo").onclick = () => $("dlg").classList.remove("open");
-$("dlgYes").onclick = () => { $("dlg").classList.remove("open"); if (dlgYes) dlgYes(); };
+function confirmDlg(text, yesLabel, fn, noLabel) { $("dlgT").textContent = text; $("dlgYes").textContent = yesLabel; $("dlgNo").textContent = noLabel || "Abbrechen"; $("dlgNo").hidden = noLabel === false; dlgYes = fn; if (!$("dlg").classList.contains("open")) { $("dlg").classList.add("open"); lockScroll(); } }
+const dlgZu = () => { if ($("dlg").classList.contains("open")) { $("dlg").classList.remove("open"); unlockScroll(); } };
+$("dlgNo").onclick = dlgZu;
+$("dlgYes").onclick = () => { dlgZu(); if (dlgYes) dlgYes(); };
 
 // ---------- Meine Daten
 const JN = ["Nein", "Ja"], STUFEN = ["1", "2", "3", "4", "5", "6", "7", "8"];
