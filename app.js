@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.20";
+const APP_VERSION = "Version 2.21";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -848,10 +848,12 @@ const ANTR = [
   ["auskunft", "Antrag auf Versorgungsauskunft", "§ 49 Abs. 10 BeamtVG"],
   ["vorab", "Antrag auf Vorabentscheidung über Vordienstzeiten", "§ 49 Abs. 2 Satz 2 BeamtVG"]];
 function renderAntr(r) {
-  $("tAntr").innerHTML = `<p class="note" style="margin-top:0">Fertige Musteranträge mit deinen Daten und dem aktuellen Rechtsstand – ausdrucken, unterschreiben, auf dem Dienstweg abgeben. Die Paragrafen und Fristen kommen aus der Werte-Datei und sind damit immer aktuell.</p>` +
+  const dienst = state.daten.absender === "Dienstanschrift";
+  $("tAntr").innerHTML = `<div class="absSeg" role="group" aria-label="Absender"><span class="lbl">Absender:</span><button data-absw="Privatanschrift" class="${dienst ? "" : "on"}">privat</button><button data-absw="Dienstanschrift" class="${dienst ? "on" : ""}">dienstlich</button></div>` + `<p class="note" style="margin-top:0">Fertige Musteranträge mit deinen Daten und dem aktuellen Rechtsstand – ausdrucken, unterschreiben, auf dem Dienstweg abgeben. Die Paragrafen und Fristen kommen aus der Werte-Datei und sind damit immer aktuell.</p>` +
     ANTR.map(([k, t, s]) => `<button class="vrow" data-antr="${k}" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left"><span><b>${esc(t)}</b><small>${esc(s)}</small></span><b style="color:var(--navy2)">PDF</b></button>`).join("") +
     `<p class="note">Offizielle Vordrucke: Beim Zoll gibt es sie im Intranet bzw. bei deiner Personalstelle; die Musteranträge enthalten alle nötigen Angaben und können formlos eingereicht werden. Der Ruhestand zur Altersgrenze kommt automatisch – dafür ist kein Antrag nötig. Fehlende Angaben (Personalnummer, Stellenzeichen, Anschrift) unter Meine Daten ergänzen.</p>`;
 }
+$("tAntr").addEventListener("click", e => { const sw = e.target.closest("[data-absw]"); if (!sw) return; e.stopPropagation(); state.daten.absender = sw.dataset.absw; persist(); renderAntr(aktuell()); if ((sw.dataset.absw === "Dienstanschrift" ? !(state.daten.dStrasse || state.daten.dOrt) : !(state.daten.strasse || state.daten.ort))) toast("Bitte unter Meine Daten → Zur Person die " + sw.dataset.absw + " eintragen."); }, true);
 $("tAntr").addEventListener("click", async e => { const b = e.target.closest("[data-antr]"); if (!b) return; try { await ladePdf(); const {blob, name} = makeAntrag(b.dataset.antr); deliver(blob, name, name.replace(".pdf", "")); } catch (err) { console.error(err); toast("PDF konnte nicht erstellt werden – Daten vollständig?"); } });
 function makeAntrag(typ) {
   const d = state.daten, w = W(), {jsPDF} = window.jspdf, doc = new jsPDF({unit: "pt", format: "a4"}), M = 60, W0 = 595;
@@ -1123,7 +1125,7 @@ function zulagenHtml(teil) {
 function gruppenStatus(g, items) {
   const d = state.daten, has = k => d[k] !== undefined && d[k] !== "";
   if (Array.isArray(items)) {
-    const keys = [].concat(...items.filter(x => x[0] && x[0][0] !== "#" && x[0] !== "KIDS").map(x => x[0] === "ADR" ? ["strasse", "plz", "ort", "dStrasse", "dPlz", "dOrt", "absender"] : [x[0]]));
+    const keys = [].concat(...items.filter(x => x[0] && x[0][0] !== "#" && x[0] !== "KIDS").map(x => x[0] === "ADR" ? ["strasse", "plz", "ort", "dStrasse", "dPlz", "dOrt"] : [x[0]]));
     const offen = keys.filter(k => REQ.includes(k) && !has(k)).length, n = keys.filter(has).length;
     if (offen) return {cls: "open", txt: offen + (offen === 1 ? " Pflichtfeld offen" : " Pflichtfelder offen")};
     if (items.some(x => x[0] === "KIDS")) { const k = (d.kids || []).length; return {cls: k || has("fz1") ? "done" : "", txt: (d.fz1 === "Ja" ? "verheiratet" : has("fz1") ? "nicht verheiratet" : "Familienstand") + " · " + (k ? k + (k === 1 ? " Kind" : " Kinder") + (d.kidsOn === "Nein" ? " (aus)" : "") : "keine Kinder")}; }
@@ -1155,9 +1157,10 @@ function fillDaten() {
     else if (items === "TZ") {}
     else items.forEach(([n, l, info, opts]) => {
       if (n === "KIDS") { h += kidsHtml(); return; }
-      if (n === "ADR") { h += `<div class="adr"><h4 class="sub" style="margin-top:0">Privatanschrift</h4>` + feld("strasse", "Straße und Hausnummer", "", "text") + `<div class="adr2">` + feld("plz", "PLZ", "", "text") + feld("ort", "Ort", "", "text") + `</div></div>`
-        + `<div class="adr"><h4 class="sub" style="margin-top:0">Dienstanschrift</h4>` + feld("dStrasse", "Straße und Hausnummer", "", "text") + `<div class="adr2">` + feld("dPlz", "PLZ", "", "text") + feld("dOrt", "Ort", "", "text") + `</div></div>`
-        + feld("absender", "Absender in den Anträgen", "", ["Privatanschrift", "Dienstanschrift"]); return; }
+      if (n === "ADR") { const dienst = d.absender === "Dienstanschrift";
+        const kopf = (titel, wert, on) => `<label class="abs"><input type="checkbox" class="zchk" data-abs="${wert}"${on ? " checked" : ""}><span><b>${titel}</b><small>${on ? "wird als Absender in den Anträgen verwendet" : "als Absender verwenden"}</small></span></label>`;
+        h += `<div class="adr${dienst ? "" : " on"}">` + kopf("Privatanschrift", "Privatanschrift", !dienst) + feld("strasse", "Straße und Hausnummer", "", "text") + `<div class="adr2">` + feld("plz", "PLZ", "", "text") + feld("ort", "Ort", "", "text") + `</div></div>`
+        + `<div class="adr${dienst ? " on" : ""}">` + kopf("Dienstanschrift", "Dienstanschrift", dienst) + feld("dStrasse", "Straße und Hausnummer", "", "text") + `<div class="adr2">` + feld("dPlz", "PLZ", "", "text") + feld("dOrt", "Ort", "", "text") + `</div></div>`; return; }
       if (n[0] === "#") { h += `<h4 class="sub">${esc(n.slice(1))}${infoBtn(l)}</h4>${infoBox(l)}`; return; }
       h += feld(n, l, info, opts, REQ.includes(n));
     });
@@ -1175,6 +1178,8 @@ function fillDaten() {
   if ($("tzAdd")) $("tzAdd").onclick = () => { d.teilzeit.push({von: "", bis: "", proz: "50"}); persist(); fillDaten(); };
 }
 $("datBody").addEventListener("change", e => {
+  const ab = e.target.closest("[data-abs]");
+  if (ab) { const v = ab.dataset.abs; state.daten.absender = ab.checked ? v : (v === "Privatanschrift" ? "Dienstanschrift" : "Privatanschrift"); persist(); const sc = $("datBody").scrollTop; fillDaten(); $("datBody").scrollTop = sc; return; }
   const c = e.target.closest("[data-chk]");
   if (c) { state.daten[c.dataset.chk] = c.checked ? "Ja" : "Nein"; persist(); const sc = $("datBody").scrollTop; fillDaten(); $("datBody").scrollTop = sc; render(); return; }
   const i = e.target.closest("[data-d]");

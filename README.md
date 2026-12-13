@@ -45,6 +45,7 @@ Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz
 - **Version 2.18:** Hintergrund ist gesperrt, solange ein Fenster (Meine Daten, Werte, Ansicht, Prüfung, Dialog) offen ist – auch auf dem iPhone; Scrollposition bleibt erhalten
 - **Version 2.19:** Anschrift als umrandeter Block mit Straße, PLZ und Ort (alte Anschrift wird automatisch übernommen); in den Anträgen sauber zweizeilig
 - **Version 2.20:** Briefkopf der Anträge neu (Absender links, Personalnummer/Datum/Ort rechts, Trennlinie, Empfänger abgesetzt); Dienstanschrift als eigener Block und Auswahl „Absender: Privat-/Dienstanschrift“; Antrag 45 Jahre listet die Zeiten bis zum beantragten Ruhestand
+- **Version 2.21:** Haken „als Absender verwenden“ direkt an Privat- und Dienstanschrift; Umschalter privat/dienstlich auch bei „Anträge und Vorlagen“
 
 📖 **Anleitung mit Bildern:** [docs/Anleitung.pdf](docs/Anleitung.pdf)
 - Alle Gesetzeswerte (auch die neuen) stehen in `werte.json` und werden mit „Werte aktualisieren“ übernommen
