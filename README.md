@@ -55,6 +55,7 @@ Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz
 - **Version 2.29:** Datenschutzhinweis beim ersten Öffnen (kurz + ausführliche Datenschutzerklärung nach Art. 13 DSGVO, § 25 TDDDG, Eigenverantwortung bei PDFs und Sicherungen, Haftungsausschluss), jederzeit unter ⚙; Knopf „Alle Daten löschen“
 - **Version 2.30:** ⓘ an fälligen Terminen (was ist zu prüfen/zu tun), doppelte Hinweise aufgeräumt, Erklärtext am Bundesland korrigiert
 - **Version 2.31:** Stammdaten-Frage „Rentenzeiten vor der Verbeamtung?“; Renten-Erinnerungen (Renteninformation, Kontenklärung) nur bei Versorgungslücke, bei „Nein“ keine Renten-Hinweise und keine Gegenrechnung
+- **Version 2.32:** „Werte aktualisieren“ zeigt Werte-Stand und Liste der Änderungen; alle Gesetzeswerte (auch in Erklärtexten) kommen aus WERTE/werte.json; Werte-Blatt um Rente/Vorsorge, Arbeitszeit, Unfall-Hinterbliebene ergänzt
 
 📖 **Anleitung mit Bildern:** [docs/Anleitung.pdf](docs/Anleitung.pdf)
 - Alle Gesetzeswerte (auch die neuen) stehen in `werte.json` und werden mit „Werte aktualisieren“ übernommen

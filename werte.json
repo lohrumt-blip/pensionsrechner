@@ -1,7 +1,7 @@
 {
  "app": "pensionsrechner",
  "stand": "2026-12-13",
- "hinweis": "Neu in Version 2.0: Hinterbliebene, Beihilfe, Dienstunfall, Hinzuverdienst, Hinausschieben, Fristen. Besoldung 3,0 % (4/2025) und 2,8 % (5/2026) als Abschlag.",
+ "hinweis": "Besoldung Bund: 3,0 % ab 1. 4. 2025 und 2,8 % ab 1. 5. 2026 werden nur als Abschlag unter Vorbehalt gezahlt; das Bundesalimentationsgesetz war am 13. 12. 2026 noch nicht beschlossen. Sobald es verkündet ist, wird die Werte-Datei aktualisiert.",
  "quellen": [
   "https://www.gesetze-im-internet.de/beamtvg/",
   "https://www.gesetze-im-internet.de/bbesg/anlage_i.html",
@@ -175,7 +175,10 @@
   "fristPkvMon": 3,
   "lzkMax": 1400,
   "lzkZollJahr": 196,
-  "blockFreiMax": 1
+  "blockFreiMax": 1,
+  "sparerPB": 1000,
+  "unfallWitwe": 60,
+  "unfallWaise": 30
  },
  "tabellen": {
   "geltend": {

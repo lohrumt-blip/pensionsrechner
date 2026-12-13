@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.31";
+const APP_VERSION = "Version 2.32";
 const WERTE_STAND = "2026-12-13"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -280,7 +280,7 @@ function render() {
   let b = `<div class="zrow"><span>Ruhegehaltssatz ${de(dz.jahre)} × ${String(w.steigerung).replace(".", ",")} %<small>höchstens ${de(w.hoechstsatz)} % (§ 14 Abs. 1 BeamtVG)</small></span><b>${de(r.satz)} %</b></div>`;
   if (r.unfall) b += `<div class="zrow"><span>Unfallruhegehalt<small>${r.unfall.qual ? "§ 37: " + de(r.satz) + " % aus Endstufe " + r.unfall.gruppe + " = " + eur(r.unfall.db) + " ruhegehaltfähig" : "§ 36: Satz " + de(r.satzNormal) + " % + " + de(w.unfallPlus, 0) + " Punkte, mindestens " + de(w.unfallMin) + " %, höchstens " + de(w.unfallMax) + " %; Zurechnungszeit nur zur Hälfte"}</small></span><b>${de(r.satz)} %</b></div>`;
   b += `<div class="zrow"><span>Ruhegehalt ${eur(r.unfall && r.unfall.qual ? r.unfall.db : r.rgfDb)} × ${de(r.satz)} %</span><b>${eur(r.ruhegehalt)}</b></div>`;
-  if (r.abschlag.grund) b += `<div class="zrow"><span>− Versorgungsabschlag ${de(r.abschlag.proz, 2)} %<small>${esc(r.abschlag.grund)}${r.abschlag.monate ? " · " + r.abschlag.monate + " Monate × 0,3 % · höchstens " + de(r.abschlag.max, 1) + " %" : ""}</small></span><b>−${eur(r.abschlag.betrag)}</b></div>`;
+  if (r.abschlag.grund) b += `<div class="zrow"><span>− Versorgungsabschlag ${de(r.abschlag.proz, 2)} %<small>${esc(r.abschlag.grund)}${r.abschlag.monate ? " · " + r.abschlag.monate + " Monate × " + de(num(W().abschlagJahr) / 12, 1) + " % · höchstens " + de(r.abschlag.max, 1) + " %" : ""}</small></span><b>−${eur(r.abschlag.betrag)}</b></div>`;
   b += `<div class="zrow"><span>Mindestversorgung<small>${de(w.mindestProz, 0)} % = ${eur(r.mindest.amtsabh)} oder ${de(w.mindestA4Proz, 0)} % aus A 4 Endstufe = ${eur(r.mindest.amtsunabh)} + ${eur(r.mindest.erh)} Erhöhungsbetrag (§ 14 Abs. 4)${r.mindest.gilt ? "" : " · gilt erst ab 5 Jahren"}</small></span><b>${eur(r.mindest.betrag)}</b></div>`;
   b += `<div class="zrow sum"><span>Ruhegehalt${r.mindest.greift ? " (Mindestversorgung)" : ""}</span><b>${eur(r.bruttoOhneKinder)}</b></div>`;
   if (r.va) b += `<div class="zrow"><span>− Versorgungsausgleich<small>Kürzung nach § 57 BeamtVG (eigener Wert)</small></span><b>−${eur(r.va)}</b></div>`;
@@ -292,7 +292,7 @@ function render() {
   if (st.modus === "Pauschal") b += `<div class="zrow"><span>− Steuern (pauschal ${de(w.steuer, 1)} %)</span><b>−${eur(r.steuer)}</b></div>`;
   else {
     b += `<div class="zrow"><span>− Lohn-/Einkommensteuer<small>Tarif § 32a EStG ${w.estJahr}${daten().splitting ? ", Splitting (dein Anteil)" : ""}</small></span><b>−${eur(st.est)}</b></div>`;
-    b += `<div class="zrow"><span>− Solidaritätszuschlag<small>${st.soli ? "5,5 %, Milderungszone beachtet" : "unter der Freigrenze"}</small></span><b>${st.soli ? "−" + eur(st.soli) : eur(0)}</b></div>`;
+    b += `<div class="zrow"><span>− Solidaritätszuschlag<small>${st.soli ? de(W().soliSatz, 1) + " %, Milderungszone beachtet" : "unter der Freigrenze"}</small></span><b>${st.soli ? "−" + eur(st.soli) : eur(0)}</b></div>`;
     b += `<div class="zrow"><span>− Kirchensteuer<small>${st.kistSatz ? st.kistSatz + " % (" + esc(daten().land) + ")" : "nicht kirchensteuerpflichtig"}</small></span><b>${st.kist ? "−" + eur(st.kist) : eur(0)}</b></div>`;
   }
   if (r.pkv) b += `<div class="zrow"><span>− Private Kranken- und Pflegeversicherung</span><b>−${eur(r.pkv)}</b></div>`;
@@ -440,7 +440,7 @@ function hbBlock(r) {
   if (!H.kinder.length) hb += `<p class="note">Kinder trägst du unter Meine Daten → Familie und Kinder ein, dann steht hier für jedes Kind, bis wann Waisengeld gezahlt wird.</p>`;
   hb += H.hinweise.map(x => `<p class="note warn">${esc(x)}</p>`).join("");
   let ang = `<h4 class="sub">Angaben</h4>` + tf("todAnnahme", "Angenommener Todestag", "leer = Beginn des Ruhestands", "", "date") + tf("partnerGeb", "Geburtsdatum Ehepartner", "nur für die Kürzung bei mehr als " + w.witweDiff + " Jahren Altersunterschied", "", "date") + tf("eheSeit", "Verheiratet seit", "für Mindestehedauer und Kürzung", "", "date") + tf("kindAusEhe", "Gemeinsames Kind aus der Ehe?", "dann keine Kürzung wegen Altersunterschied", "", [["", "automatisch (" + (kae ? "Ja" : "Nein") + ")"], "Ja", "Nein"]);
-  ang += `<p class="note">Witwen- und Waisengeld zusammen höchstens so viel wie das Ruhegehalt (§ 25). Stirbt der Beamte vor dem Ruhestand, wird mit dem Ruhegehalt gerechnet, das er am Todestag bekommen hätte. Nach einem Dienstunfall gelten höhere Sätze (§ 39: Witwengeld 60 %, Waisengeld 30 %).</p>`;
+  ang += `<p class="note">Witwen- und Waisengeld zusammen höchstens so viel wie das Ruhegehalt (§ 25). Stirbt der Beamte vor dem Ruhestand, wird mit dem Ruhegehalt gerechnet, das er am Todestag bekommen hätte. Nach einem Dienstunfall gelten höhere Sätze (§ 39: Witwengeld ${de(W().unfallWitwe, 0)} %, Waisengeld ${de(W().unfallWaise, 0)} %).</p>`;
   return {res: hb, ang, tod: todT, sum: (H.anspruch ? "Witwengeld " + eur(H.witwe) + " lebenslang" : "kein Witwengeld") + (H.kinder.some(k => k.aktiv) ? " · Waisengeld bis " + H.kinder.filter(k => k.aktiv).map(k => (k.jetzt18 ? k.bis18 : k.bis27).slice(0, 4)).join("/") : "")};
 }
 function tzBlock(r) {
@@ -713,7 +713,7 @@ function renderVors(r) {
   const M = (id, titel, kurz, inhalt) => `<details class="opt vm"${state.offen["vm_" + id] ? " open" : ""} data-vm="${id}"><summary><b>${titel}</b><small>${kurz}</small></summary>${inhalt}</details>`;
   // ETF
   const e0 = etf(n), kr0 = real(e0.netto, n);
-  h += M("etf", "ETF-Sparplan (Depot)", "flexibel, günstig, Kursschwankungen", `<p class="note" style="margin-top:4px">Breit gestreuter Aktien-Indexfonds (z. B. Welt-Index), monatlich besparbar ab wenigen Euro, jederzeit verfügbar. Kosten meist unter 0,3 % im Jahr. Gewinne kosten Abgeltungsteuer (bei Aktienfonds sind 30 % steuerfrei), 1.000 € Sparerpauschbetrag pro Jahr. Risiko: Kurseinbrüche, daher eher für 10+ Jahre.</p>
+  h += M("etf", "ETF-Sparplan (Depot)", "flexibel, günstig, Kursschwankungen", `<p class="note" style="margin-top:4px">Breit gestreuter Aktien-Indexfonds (z. B. Welt-Index), monatlich besparbar ab wenigen Euro, jederzeit verfügbar. Kosten meist unter 0,3 % im Jahr. Gewinne kosten Abgeltungsteuer (bei Aktienfonds sind ${de(w.teilfreistellung, 0)} % steuerfrei), ${de(w.sparerPB, 0)} € Sparerpauschbetrag pro Jahr. Risiko: Kurseinbrüche, daher eher für 10+ Jahre.</p>
     <div class="tiles">${tile("Bis zum Ruhestand", eur(kr0), "nach Steuer, heutiges Geld")}${tile("Entnahme", eur(entnahme(kr0, ent, rE)), "pro Monat über " + ent + " Jahre")}</div>`);
   // Altersvorsorgedepot
   const nK = kinderHeute(), E = B * 12, gz = Math.min(E, num(w.avdGrenze1)) * num(w.avdSatz1) / 100 + Math.max(0, Math.min(E, num(w.avdGrenze2)) - num(w.avdGrenze1)) * num(w.avdSatz2) / 100;
@@ -726,7 +726,7 @@ function renderVors(r) {
   h += M("riester", "Riester-Rente (Bestand)", "keine neuen Verträge mehr ab " + w.avdStartJahr, `<p class="note" style="margin-top:4px">Bestehende Verträge laufen weiter. Du kannst sie ins neue Altersvorsorgedepot wechseln, ohne Zulagen zurückzuzahlen – vorher Kosten des Wechsels prüfen. Beamte waren und bleiben förderberechtigt. Tipp: Prüfen, ob die Zulagen jedes Jahr wirklich ankommen (Zulagenantrag bzw. Dauerzulagenantrag).</p>`);
   // Freiwillige gesetzliche Rente
   const rvB = Math.max(num(w.rvMinBeitrag), Math.min(num(w.rvMaxBeitrag), B)), ep = rvB * 12 / (num(w.rvSatz) / 100 * num(w.rvDurchschnitt)), jR = Math.floor(n);
-  const renteM = ep * jR * num(w.rvRentenwert);
+  const renteM = ep * jR * num(w.rentenwert);
   h += M("grv", "Freiwillige Beiträge zur gesetzlichen Rente", "bleibt bei der Pension anrechnungsfrei", `<p class="note" style="margin-top:4px">Auch Beamte dürfen freiwillig einzahlen (§ 7 SGB VI): ${eur(num(w.rvMinBeitrag))} bis ${eur(num(w.rvMaxBeitrag))} im Monat, jederzeit änderbar. Vorteil: Die Rente aus freiwilligen Beiträgen wird <b>nicht</b> auf die Pension angerechnet (§ 55 BeamtVG), sie ist lebenslang, steigt mit den Rentenerhöhungen und hat Hinterbliebenenschutz. Voraussetzung für eine Rente: mindestens 5 Jahre Beiträge (Wartezeit) – frühere Zeiten aus Ausbildung oder Bundeswehr zählen mit. Die Rente ist größtenteils steuerpflichtig.</p>
     <div class="tiles">${tile("Beitrag", eur(rvB), rvB !== B ? "auf Mindest-/Höchstbeitrag gesetzt" : "pro Monat")}${tile("Rente dafür", jR > 0 ? "ca. " + eur(renteM) : "–", jR > 0 ? "pro Monat nach " + jR + " Jahren, heutige Werte" : "")}</div>
     ${jR > 0 && jR < 5 ? `<p class="note warn">Weniger als 5 Jahre: Rente nur, wenn du mit früheren Zeiten auf 60 Monate kommst.</p>` : ""}`);
@@ -789,6 +789,7 @@ document.addEventListener("click", e => { if (e.target.closest("[data-ds]")) { e
 // ---------- Was ist neu?
 document.addEventListener("click", e => { if (e.target.closest("[data-neu]")) { e.preventDefault(); zeigeNeu(true); } });
 const NEU = [
+  ["2.32", ["„Werte aktualisieren“ zeigt jetzt genau, welche Werte sich ändern, und den Werte-Stand", "Alle Gesetzeswerte (auch Rente, Altersvorsorgedepot, Steuer, Kirchensteuer, Zulagen in Texten) kommen aus der Werte-Datei"]],
   ["2.31", ["Meine Daten → Stammdaten: neue Frage „Rentenzeiten vor der Verbeamtung?“", "Renten-Erinnerungen nur noch bei einer echten Versorgungslücke, bei „Nein“ verschwinden alle Renten-Hinweise"]],
   ["2.30", ["ⓘ an jedem fälligen Termin auf der Startseite: was gemeint ist und was zu tun ist", "Doppelte Hinweise aufgeräumt, falscher Erklärtext am Bundesland korrigiert"]],
   ["2.29", ["Datenschutzhinweis beim ersten Öffnen mit ausführlicher Datenschutzerklärung und Haftungsausschluss, jederzeit unter ⚙ „Datenschutz“", "Knopf „Alle Daten löschen“ unter ⚙"]],
@@ -1147,7 +1148,7 @@ function renderFrei(r) {
   h += box(d.sb === "Ja" ? "ok" : "", "Schwerbehinderung (GdB ab 50)", "Antrag ab " + dat(P.iso(tSb)) + " (§ 52 Abs. 1 BBG) mit Abschlag 0,3 % je Monat, höchstens " + de(w.abschlagMax, 1) + " %; <b>ohne Abschlag ab " + dat(P.iso(tSb0)) + "</b> (mit " + w.refAlterSbDu + "). " + (d.sb === "Ja" ? "Bei dir eingetragen." : "Gilt nur mit Schwerbehindertenausweis – unter Meine Daten einschalten."), d.sb === "Ja" && tSb0 < tReg ? take(P.iso(tSb0)) : "");
   // 4. Dienstunfähigkeit
   const t63 = P.ruhestandNach(geb, num(w.frei40Alter) || 63, 0), x63 = rechne("datum", P.iso(t63));
-  h += box("", "Dienstunfähigkeit", "Ohne Abschlag, wenn du bei Ruhestandsbeginn mindestens " + w.frei40Alter + " bist und " + w.frei40Jahre + " Jahre hast (§ 14 Abs. 3 Satz 6) – mit " + w.frei40Alter + " hättest du " + de(x63.anrJahre, 1) + " Jahre. Sonst Abschlag bis 10,8 %. Beruht die Dienstunfähigkeit auf einem <b>Dienstunfall</b>, gibt es nie einen Abschlag und sogar Unfallruhegehalt (§ 36). Die Versetzung erfolgt nach amtsärztlicher Untersuchung, nicht auf Wunsch.");
+  h += box("", "Dienstunfähigkeit", "Ohne Abschlag, wenn du bei Ruhestandsbeginn mindestens " + w.frei40Alter + " bist und " + w.frei40Jahre + " Jahre hast (§ 14 Abs. 3 Satz 6) – mit " + w.frei40Alter + " hättest du " + de(x63.anrJahre, 1) + " Jahre. Sonst Abschlag bis " + de(W().abschlagMax, 1) + " %. Beruht die Dienstunfähigkeit auf einem <b>Dienstunfall</b>, gibt es nie einen Abschlag und sogar Unfallruhegehalt (§ 36). Die Versetzung erfolgt nach amtsärztlicher Untersuchung, nicht auf Wunsch.");
   // 5. Was es nicht gibt
   h += `<p class="note">Andere Wege ohne Abschlag gibt es für Bundesbeamte beim Zoll nicht: Eine besondere Altersgrenze (z. B. 62 bei der Bundespolizei) gilt im Zoll nicht, Altersteilzeit kann seit 2023 nicht mehr neu beginnen (§ 93 BBG).</p>`;
   $("tFrei").innerHTML = h;
@@ -1340,10 +1341,10 @@ const DGROUPS = [
   ["Zuschläge und Versorgungsausgleich", [["kez", "Kindererziehungs-/Pflegezuschlag (€/Monat)", "nur wenn du ihn aus der Versorgungsauskunft kennst – ersetzt die Schätzung aus den Kindern", "num"],
     ["vaKuerzung", "Kürzung Versorgungsausgleich (€/Monat)", "nach einer Scheidung: Betrag aus der Mitteilung der Versorgungsstelle (§ 57 BeamtVG)", "num"]]],
   ["Brutto–Netto (Steuern und Versicherung)", [["stModus", "Steuer rechnen", "Genau = Einkommensteuer nach Tarif mit Versorgungsfreibetrag, Soli, Kirchensteuer", ["Genau", "Pauschal"]],
-    ["land", "Bundesland (Wohnsitz)", "für die Kirchensteuer: 8 % in Bayern und Baden-Württemberg, sonst 9 %", LAENDER], ["kirche", "Kirchensteuerpflichtig", "", JN],
+    ["land", "Bundesland (Wohnsitz)", "für die Kirchensteuer: {kist8} % in Bayern und Baden-Württemberg, sonst {kist9} %", LAENDER], ["kirche", "Kirchensteuerpflichtig", "", JN],
     ["splitting", "Veranlagung", "Splitting bei Verheirateten", ["Einzeln", "Zusammen (Splitting)"]], ["partnerZve", "Zu versteuerndes Einkommen Partner (€/Jahr)", "nur bei Splitting, z. B. aus dem Steuerbescheid", "num"],
     ["sonstEink", "Weitere Einkünfte (€/Jahr)", "z. B. Rente, Mieteinnahmen (zu versteuern)", "num"],
-    ["pkvZ", "Enthält den gesetzlichen Zuschlag 10 %?", "steht auf der Beitragsrechnung; entfällt ab 60", JN.slice().reverse()],
+    ["pkvZ", "Enthält den gesetzlichen Zuschlag ({pkvZuschlag} %)?", "steht auf der Beitragsrechnung; entfällt ab 60", JN.slice().reverse()],
     ["pkv", "Beitrag im Ruhestand, falls bekannt (€/Monat)", "ersetzt die Schätzung, z. B. aus einem Angebot deiner PKV", "num"], ["pkvAbz", "davon steuerlich absetzbar (%)", "Basisabsicherung, steht in der Bescheinigung der PKV; Standard 80 %", "num"],
     ["steuer", "Nur bei „Pauschal“: Steuern (%)", "Standard 15 %", "num"]]]];
 
@@ -1369,16 +1370,16 @@ function feld(n, l, info, opts, req) {
   const cls = "set" + (opts === "text" ? " wide" : "") + (req ? " req" + (has ? "" : " leer") : "") + (def !== undefined && !(has && String(d[n]) !== def) ? " def" : "");
   if (info && info.length > 48) { if (!INFO[n]) INFO[n] = info; else if (!INFO[n].startsWith(info)) INFO[n] = info + " " + INFO[n]; info = ""; }
   const ib2 = infoBtn(n), ibx = infoBox(n);
-  return `<div class="${cls}"><div class="lt">${esc(l)}${tag}${ib2}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts, has ? d[n] : (Array.isArray(opts) ? "" : (def || "")), "", has)}</div>${ibx}`;
+  return `<div class="${cls}"><div class="lt">${esc(wtxt(l))}${tag}${ib2}${info ? `<small>${esc(wtxt(info))}</small>` : ""}</div>${ctl(n, opts, has ? d[n] : (Array.isArray(opts) ? "" : (def || "")), "", has)}</div>${ibx}`;
 }
 const INFO = {
   renteOn: "Hast du vor der Verbeamtung mindestens 5 Jahre in die gesetzliche Rentenversicherung eingezahlt (Ausbildung, Arbeit als Angestellter, Zeit als Soldat auf Zeit mit Nachversicherung), bekommst du später eine Rente. Ja: die App rechnet sie nach § 55 BeamtVG an und erinnert dich an Rentenantrag und Meldung – an Renteninformation und Kontenklärung nur, wenn dein Satz unter dem Höchstsatz bleibt. Nein (seit der Ausbildung nur Beamter): alle Renten-Hinweise und die Gegenrechnung werden ausgeblendet.",
   rente: "Neben der Pension wird eine gesetzliche Rente nicht einfach dazugezahlt: Pension und Rente zusammen dürfen eine Höchstgrenze nicht übersteigen (§ 55 BeamtVG). Die Grenze ist die Pension, die du hättest, wenn du ab 17 durchgehend Beamter gewesen wärst (Endstufe, höchstens 71,75 %, Abschlag wird übernommen). Was darüber liegt, wird von der Pension abgezogen – die Rente selbst bekommst du voll. Bei vollem Höchstsatz bringt die Rente unterm Strich also meist nichts zusätzlich.",
-  kinder: "Familienzuschlag fürs Kind gibt es nur, solange Kindergeld zusteht (meist bis 18, in Ausbildung oder Studium bis 25). Ältere Kinder trotzdem eintragen: Hast du sie als Beamter erzogen, gibt es den Kindererziehungszuschlag (§ 50a BeamtVG) – bis 36 Monate je Kind (vor 1992 geboren: 30), rund 127 € im Monat. Nur für den Elternteil, dem die Erziehung zugeordnet ist, und nur bis zum Höchstsatz.",
+  kinder: "Familienzuschlag fürs Kind gibt es nur, solange Kindergeld zusteht (meist bis 18, in Ausbildung oder Studium bis 25). Ältere Kinder trotzdem eintragen: Hast du sie als Beamter erzogen, gibt es den Kindererziehungszuschlag (§ 50a BeamtVG) – bis 36 Monate je Kind (vor 1992 geboren: 30), rund {kez} € im Monat. Nur für den Elternteil, dem die Erziehung zugeordnet ist, und nur bis zum Höchstsatz.",
   eintritt: "Erster Tag als Beamter beim jetzigen Dienstherrn (Bund/Zoll), auch als Anwärter. Frühere Beamtenzeit bei einem Land oder einer Kommune trägst du unten unter „Zeiten vor dem jetzigen Dienstherrn“ ein.",
   lehre: "Zählt nur, wenn die Ausbildung für deine Laufbahn vorgeschrieben war (Einstellungsvoraussetzung, § 12 BeamtVG) – beim Zoll meist nicht. Kann-Regel, zusammen mit Studium höchstens 1 095 Tage. Sonst bringt sie dir Rentenpunkte bei der Rentenversicherung.",
   bw: "Wehrpflicht oder Zivildienst zählen immer voll (§ 9). Soldat auf Zeit und Berufssoldat zählen ebenfalls voll (§ 8). Wurdest du für die Bundeswehrzeit in der Rentenversicherung nachversichert, kann die Rente daraus das Ruhegehalt kürzen (§ 55 BeamtVG) – das rechnet die App nicht.",
-  land: "Das Bundesland deines Wohnsitzes bestimmt nur den Kirchensteuersatz: 8 % in Bayern und Baden-Württemberg, sonst 9 % der Einkommensteuer. Ohne Kirchenmitgliedschaft spielt es keine Rolle.",
+  land: "Das Bundesland deines Wohnsitzes bestimmt nur den Kirchensteuersatz: {kist8} % in Bayern und Baden-Württemberg, sonst {kist9} % der Einkommensteuer. Ohne Kirchenmitgliedschaft spielt es keine Rolle.",
   landD: "Zeiten als Beamter bei jedem öffentlichen Dienstherrn zählen voll (§ 6), Teilzeit anteilig. Bei Versetzung zahlt das Land dem Bund einen Ausgleich (Versorgungslastenteilungs-Staatsvertrag) – für dich ändert sich nichts. Wurdest du beim Land entlassen und neu eingestellt, kann es eine Nachversicherung oder Altersgeld gegeben haben: dann bitte prüfen lassen.",
   ad: "Zählt in der Regel (Soll-Regel, § 10), wenn die Tätigkeit hauptberuflich war, ohne selbst verschuldete Unterbrechung zur Verbeamtung geführt hat und typisch für Beamte oder für die Laufbahn förderlich war. Eine Rente aus dieser Zeit wird angerechnet (§ 55).",
   hs: "Studium zählt nur, wenn es vorgeschrieben war (§ 12): Hochschule höchstens 855 Tage, Fachschule höchstens 1 095 Tage, alles zusammen höchstens 1 095 Tage. Das Studium an der Hochschule des Bundes als Anwärter ist schon Beamtenzeit. Verbindlich ist eine Vorabentscheidung der Versorgungsstelle (auf Antrag)."
@@ -1394,8 +1395,10 @@ Object.assign(INFO, {
   gegen: "Pension und Rente zusammen dürfen eine Höchstgrenze nicht übersteigen (§ 55 BeamtVG): 71,75 % aus der Endstufe deiner Besoldungsgruppe, gerechnet mit Dienstzeit ab 17. Gehst du mit Abschlag, sinkt auch diese Grenze um denselben Prozentsatz. Die Rente füllt also nur auf, wenn deine Pension unter der Grenze liegt – z. B. weil du nicht in Stufe 8 bist oder den Höchstsatz nicht erreichst. Der Abschlag selbst gilt lebenslang.",
   tzProz: "50 = halbe Stelle. 0 = Elternzeit oder Beurlaubung ohne Bezüge. Die Zeit zählt dann anteilig als Dienstzeit."
 });
+// Platzhalter in festen Texten: {kez}, {kist8}, {kist9}, {name} = aktueller Wert aus WERTE (zieht „Werte aktualisieren“ mit)
+function wtxt(t) { const w = W(); return String(t).replace(/\{(\w+)\}/g, (m, k) => k === "kez" ? de(num(w.kezEP) * num(w.rentenwert) * 36, 0) : k === "kist8" ? de(w.kistSatz8, 0) : k === "kist9" ? de(w.kistSatz9, 0) : w[k] !== undefined ? de(num(w[k]), Number.isInteger(num(w[k])) ? 0 : 2) : m); }
 const infoBtn = k => INFO[k] ? `<button class="ib" data-info="${k}" aria-label="Erklärung">i</button>` : "";
-const infoBox = k => INFO[k] ? `<p class="info" id="info-${k}" hidden>${esc(INFO[k])}</p>` : "";
+const infoBox = k => INFO[k] ? `<p class="info" id="info-${k}" hidden>${esc(wtxt(INFO[k]))}</p>` : "";
 function kidsHtml() {
   const d = state.daten; if (!Array.isArray(d.kids)) d.kids = [];
   const on = d.kidsOn !== "Nein";
@@ -1436,14 +1439,14 @@ function zulagenHtml(teil) {
   const azOn = d.azOn ? d.azOn === "Ja" : (d.amtszulage && d.amtszulage !== "keine");
   const z = (k, on, titel, info, inner) => `<div class="zul${on ? " on" : ""}"><label class="zh">${chk(k, on)}<span><b>${titel}</b><small>${info}</small></span></label>${on ? `<div class="zb">${inner}</div>` : ""}</div>`;
   let h = "";
-  if (teil === "stamm") { h += z("pz", d.pz === "Ja", "Polizeizulage (Vorbem. Nr. 9)", "95 € nach 1 Jahr, " + de(w.pz2) + " € nach 2 Jahren · ruhegehaltfähig nach " + w.pzJahre + " Jahren Bezug",
+  if (teil === "stamm") { h += z("pz", d.pz === "Ja", "Polizeizulage (Vorbem. Nr. 9)", de(w.pz1, 0) + " € nach 1 Jahr, " + de(w.pz2) + " € nach 2 Jahren · ruhegehaltfähig nach " + w.pzJahre + " Jahren Bezug",
     betrag("pz") + feld("pzVon", "Polizeizulage seit", "Beginn der zulageberechtigenden Verwendung (Kontrolleinheit, FKS, Grenzabfertigung, Zollfahndung …)", "date", true) +
     feld("pzBis", "Polizeizulage bis", "leer = bis zum Ruhestand", "date") + feld("pzVorher", "Frühere Zeiten mit Polizeizulage (Jahre)", "z. B. 3,5 – auch andere Verwendungen oder Behörden", "num"));
   h += z("azOn", azOn, "Amtszulage", "A 9 mD " + eur(num(w.azA9)) + " · A 13 gD " + eur(num(w.azA13)) + " · immer ruhegehaltfähig (§ 42 Abs. 2 BBesG)",
     `<div class="set"><div class="lt">Welche Amtszulage?</div>${ctl("amtszulage", AZTYP, d.amtszulage && d.amtszulage !== "keine" ? d.amtszulage : LB[laufbahn()].az)}</div>` + betrag("az") + feld("azSeit", "Amtszulage seit", "Beginn (Beförderung ins Amt mit Zulage)", "date"));
     return h; }
   h += `<p class="note" style="margin:0 0 8px">Polizei- und Amtszulage stehen oben bei den Stammdaten. Haken setzen, was du sonst bekommst; Beträge sind hinterlegt und frei änderbar.</p>`;
-  h += z("mz", d.mz === "Ja", "Zulage maritimer Bereich (Nr. 9a)", "z. B. Wasserzoll · 76 € bis 700 € · ruhegehaltfähig nach " + w.pzJahre + " Jahren",
+  h += z("mz", d.mz === "Ja", "Zulage maritimer Bereich (Nr. 9a)", "z. B. Wasserzoll · " + de(w.mz5, 0) + " € bis " + de(w.mz2, 0) + " € · ruhegehaltfähig nach " + w.pzJahre + " Jahren",
     `<div class="set"><div class="lt">Art laut Bezügemitteilung</div>${ctl("mzArt", MZART.map(([v, l]) => [v, l + " – " + de(num(w["mz" + v]), 0) + " €"]), d.mzArt || "3")}</div>` + betrag("mz") + feld("mzJahre", "Bezogen (Jahre bis zum Ruhestand)", "", "num", true));
   [1, 2].forEach(i => { const on = d["z" + i + "on"] ? d["z" + i + "on"] === "Ja" : num(d["z" + i + "b"]) > 0;
     h += z("z" + i + "on", on, "Weitere ruhegehaltfähige Zulage " + i, "eigene Bezeichnung und Betrag", feld("z" + i + "n", "Bezeichnung", "", "text") + feld("z" + i + "b", "Betrag (€/Monat)", "", "num", true)); });
@@ -1543,11 +1546,11 @@ const VGROUPS = [
     ["azA9", "Amtszulage A 9 mD (€)", "Anlage IX BBesG, ab 05/2026"], ["azA13", "Amtszulage A 13 gD (€)", "Anlage IX BBesG, ab 05/2026"], ["dynamik", "Angenommene Besoldungserhöhung pro Jahr (%)", "bis zum Ruhestand; 0 = heutige Werte"]]],
   ["Ruhegehalt (§§ 5, 14 BeamtVG)", [["faktor", "Faktor ruhegehaltfähige Dienstbezüge", "§ 5 Abs. 1 Satz 2"], ["steigerung", "Steigerung je Dienstjahr (%)", "§ 14 Abs. 1"], ["hoechstsatz", "Höchstsatz (%)", "§ 14 Abs. 1"],
     ["mindestProz", "Mindestversorgung amtsabhängig (%)", "§ 14 Abs. 4 Satz 1"], ["mindestA4Proz", "Mindestversorgung aus A 4 Endstufe (%)", "§ 14 Abs. 4 Satz 2"], ["mindestErh", "Erhöhungsbetrag Mindestversorgung (€)", "§ 14 Abs. 4 Satz 3"],
-    ["mindestJahre", "Wartezeit (Jahre)", "§ 4 Abs. 1"], ["amtsJahre", "Mindestzeit im letzten Amt (Jahre)", "§ 5 Abs. 3"], ["hochschuleMax", "Hochschulzeit höchstens (Tage)", "§ 12 Abs. 1"],
+    ["mindestJahre", "Wartezeit (Jahre)", "§ 4 Abs. 1"], ["amtsJahre", "Mindestzeit im letzten Amt (Jahre)", "§ 5 Abs. 3"], ["hochschuleMax", "Hochschulzeit höchstens (Tage)", "§ 12 Abs. 1"], ["ausbildungMax", "Ausbildungszeiten zusammen höchstens (Tage)", "§ 12 Abs. 1"],
     ["zurechnungBis", "Zurechnungszeit bis Alter", "§ 13 Abs. 1 (zu zwei Dritteln)"], ["rentenwert", "Aktueller Rentenwert (€)", "ab 1. 7. 2026, für den Kindererziehungszuschlag"], ["kezEP", "Entgeltpunkte je Erziehungsmonat", "§ 70 Abs. 2 SGB VI"], ["hgAlter", "Höchstgrenze § 55: Dienstzeit ab Alter", "§ 55 Abs. 2"], ["rbaBasis", "Besteuerungsanteil Rente im Basisjahr (%)", "§ 22 Nr. 1 EStG"], ["rbaBasisJahr", "… Basisjahr", ""], ["rbaSchritt", "… plus je Jahr (%-Punkte)", ""], ["wkRente", "Werbungskosten-Pauschbetrag Rente (€)", "§ 9a Nr. 3 EStG"]]],
   ["Hinterbliebene (§§ 17–25, 61 BeamtVG)", [["witwe", "Witwen-/Witwergeld (%)", "§ 20"], ["waiseHalb", "Halbwaisengeld (%)", "§ 24 Abs. 1"], ["waiseVoll", "Vollwaisengeld (%)", "§ 24 Abs. 1"], ["sterbegeld", "Sterbegeld (Monatsbezüge)", "§ 18"], ["witweMinProz", "Mindestwitwengeld (% des Mindestruhegehalts)", "§ 20 Abs. 1"], ["witweDiff", "Kürzung ab Altersunterschied (Jahre)", "§ 20 Abs. 2"], ["witweKuerzung", "… Kürzung je Jahr (%)", "§ 20 Abs. 2"], ["witweKuerzungMax", "… höchstens (%)", "§ 20 Abs. 2"], ["witweEheJahre", "… Wiederauffüllung nach Ehejahren", "§ 20 Abs. 2"], ["witweMindestEhe", "Mindestehedauer (Jahre)", "§ 19 Abs. 1 Nr. 1"], ["abfindung", "Abfindung bei Wiederheirat (Monatsbeträge)", "§ 21"], ["waiseAlter", "Waisengeld bis Alter", "§ 61 Abs. 1 Nr. 3"], ["waiseAusbAlter", "… in Ausbildung bis Alter", "§ 61 Abs. 2"]]],
   ["Beihilfe (§§ 6, 46 BBhV)", [["bhAktiv", "Bemessungssatz aktiv (%)", "§ 46 Abs. 2 Nr. 1"], ["bhAktivKinder", "… mit zwei und mehr Kindern (%)", "§ 46 Abs. 3"], ["bhRuhe", "Versorgungsempfänger (%)", "§ 46 Abs. 2 Nr. 2"], ["bhPartner", "Ehepartner (%)", "§ 46 Abs. 2 Nr. 3"], ["bhKind", "Kinder (%)", "§ 46 Abs. 2 Nr. 4"], ["bhPartnerGrenze", "Einkünftegrenze Ehepartner (€/Jahr)", "§ 6 Abs. 2"]]],
-  ["Dienstunfall (§§ 36, 37 BeamtVG)", [["unfallPlus", "Erhöhung Ruhegehaltssatz (%-Punkte)", "§ 36 Abs. 3"], ["unfallMin", "Mindestsatz (%)", "§ 36 Abs. 3"], ["unfallMax", "Höchstsatz (%)", "§ 36 Abs. 3"], ["unfallA4Proz", "Mindestens … % aus A 4 Endstufe", "§ 36 Abs. 3 Satz 3"], ["unfallZurFaktor", "Anteil Zurechnungszeit", "§ 36 Abs. 2 (0,5 = Hälfte)"], ["unfallQual", "Erhöhtes Unfallruhegehalt (%)", "§ 37 Abs. 1"]]],
+  ["Dienstunfall (§§ 36, 37 BeamtVG)", [["unfallPlus", "Erhöhung Ruhegehaltssatz (%-Punkte)", "§ 36 Abs. 3"], ["unfallWitwe", "Unfall-Witwengeld (%)", "§ 39"], ["unfallWaise", "Unfall-Waisengeld (%)", "§ 39"], ["unfallMin", "Mindestsatz (%)", "§ 36 Abs. 3"], ["unfallMax", "Höchstsatz (%)", "§ 36 Abs. 3"], ["unfallA4Proz", "Mindestens … % aus A 4 Endstufe", "§ 36 Abs. 3 Satz 3"], ["unfallZurFaktor", "Anteil Zurechnungszeit", "§ 36 Abs. 2 (0,5 = Hälfte)"], ["unfallQual", "Erhöhtes Unfallruhegehalt (%)", "§ 37 Abs. 1"]]],
   ["Hinzuverdienst (§ 53 BeamtVG)", [["hzvA4Faktor", "Höchstgrenze mindestens … × A 4 Endstufe", "§ 53 Abs. 2 Nr. 1"], ["hzvMindest", "Mindestbelassung (%)", "§ 53 Abs. 5"], ["geringGrenze", "Geringfügigkeitsgrenze (€/Monat)", "§ 8 Abs. 1a SGB IV, 2026"], ["hzvGeringFaktor", "… davon × (14/12)", "§ 53 Abs. 2 Nr. 3"]]],
   ["Länger arbeiten (§ 53 BBG, § 7a BBesG)", [["hinausMaxJahre", "Hinausschieben höchstens (Jahre)", "§ 53 Abs. 1 BBG"], ["hinausZuschlag", "Zuschlag aufs Grundgehalt (%)", "§ 7a Abs. 1 BBesG"], ["hinausAntragMon", "Antrag spätestens … Monate vorher", "§ 53 Abs. 1 BBG"], ["hinausZuschlagBes", "Besonderer Zuschlag (%)", "§ 7a Abs. 2 BBesG"]]],
   ["Nebentätigkeit (§§ 99, 105 BBG)", [["nebenVerguetung", "Vergütung höchstens (% Endgrundgehalt/Jahr)", "§ 99 Abs. 3 BBG"], ["nebenZeitAnteil", "Zeit höchstens (% der Wochenarbeitszeit)", "§ 99 Abs. 3 BBG"], ["wochenStd", "Wochenarbeitszeit (Std.)", "§ 3 AZV"], ["minijobAnzeigeMon", "Minijob anzeigen … Monate vorher", "§ 99 Abs. 6 BBG"], ["ruheAnzeigeJ", "Anzeigepflicht im Ruhestand (Jahre)", "§ 105 BBG"], ["ruheAnzeigeJRegel", "… ab Altersgrenze (Jahre)", "§ 105 BBG"]]],
@@ -1564,12 +1567,15 @@ const VGROUPS = [
   ["Steuern (EStG, SolZG)", [["estJahr", "Tarifjahr", "§ 32a EStG"], ["gfb", "Grundfreibetrag (€)", ""], ["z2", "Zone 2 bis (€)", ""], ["a2", "Zone 2 Faktor a", "(a·y + b)·y"], ["b2", "Zone 2 Faktor b", ""], ["z3", "Zone 3 bis (€)", ""], ["a3", "Zone 3 Faktor a", "(a·z + b)·z + c"], ["b3", "Zone 3 Faktor b", ""], ["c3", "Zone 3 Faktor c", ""],
     ["s4", "Zone 4 Satz", "0,42 · x − d"], ["d4", "Zone 4 Abzug d", ""], ["z4", "Zone 4 bis (€)", ""], ["s5", "Zone 5 Satz", "0,45 · x − d"], ["d5", "Zone 5 Abzug d", ""],
     ["soliSatz", "Solidaritätszuschlag (%)", ""], ["soliFrei", "Soli-Freigrenze Einzelveranlagung (€ Steuer)", "Zusammenveranlagung doppelt"], ["soliMild", "Soli-Milderungszone (%)", ""],
-    ["kistSatz8", "Kirchensteuer BY/BW (%)", ""], ["kistSatz9", "Kirchensteuer übrige Länder (%)", ""], ["wkVers", "Werbungskosten-Pauschbetrag Versorgung (€)", "§ 9a Nr. 1 b EStG"], ["saPausch", "Sonderausgaben-Pauschbetrag (€)", "§ 10c EStG"],
+    ["kistSatz8", "Kirchensteuer BY/BW (%)", ""], ["kistSatz9", "Kirchensteuer übrige Länder (%)", ""], ["wkVers", "Werbungskosten-Pauschbetrag Versorgung (€)", "§ 9a Nr. 1 b EStG"], ["wkAN", "Arbeitnehmer-Pauschbetrag (€)", "§ 9a Nr. 1 a EStG"], ["saPausch", "Sonderausgaben-Pauschbetrag (€)", "§ 10c EStG"],
     ["vfbBasisJahr", "Versorgungsfreibetrag: Basisjahr", "§ 19 Abs. 2 EStG"], ["vfbProz", "… Prozent im Basisjahr", ""], ["vfbMax", "… Höchstbetrag im Basisjahr (€)", ""], ["vfbZus", "… Zuschlag im Basisjahr (€)", ""], ["vfbSchrittProz", "… weniger je Jahr (%-Punkte)", "0,4 seit Wachstumschancengesetz"], ["vfbSchrittMax", "… Höchstbetrag weniger je Jahr (€)", ""], ["vfbSchrittZus", "… Zuschlag weniger je Jahr (€)", ""]]],
-  ["Dienstjubiläum (DJubV)", [["jub25", "Zuwendung 25 Jahre (€)", "§ 2 Abs. 2 DJubV"], ["jub40", "Zuwendung 40 Jahre (€)", ""], ["jub50", "Zuwendung 50 Jahre (€)", ""]]]];
+  ["Arbeitszeit (AZV)", [["lzkMax", "Langzeitkonto höchstens (Std.)", "§ 7a AZV"], ["lzkZollJahr", "Langzeitkonto Zoll je Jahr (Std.)", "§ 7a AZV"], ["blockFreiMax", "Freistellung am Ende der Teilzeit (Jahre)", "§ 9 AZV"]]],
+  ["Gesetzliche Rente und private Vorsorge", [["rvSatz", "Beitragssatz Rentenversicherung (%)", "§ 158 SGB VI"], ["rvMinBeitrag", "Freiwilliger Beitrag mindestens (€/Monat)", "DRV"], ["rvMaxBeitrag", "Freiwilliger Beitrag höchstens (€/Monat)", "DRV"], ["rvDurchschnitt", "Durchschnittsentgelt (€/Jahr)", "Anlage 1 SGB VI"],
+    ["avdStartJahr", "Altersvorsorgedepot ab Jahr", "Altersvorsorgereformgesetz"], ["avdSatz1", "Zulage Stufe 1 (Cent je Euro)", ""], ["avdGrenze1", "… bis Eigenbeitrag (€/Jahr)", ""], ["avdSatz2", "Zulage Stufe 2 (Cent je Euro)", ""], ["avdGrenze2", "… bis Eigenbeitrag (€/Jahr)", ""], ["avdKindMax", "Kinderzulage höchstens (€/Jahr)", ""], ["avdEinsteiger", "Berufseinsteigerbonus (€)", ""], ["avdKosten", "Kostendeckel Standardprodukt (%)", ""],
+    ["ruerupMax", "Basisrente Höchstbetrag (€/Jahr)", "§ 10 Abs. 3 EStG"], ["abgeltung", "Abgeltungsteuer inkl. Soli (%)", "§ 32d EStG"], ["teilfreistellung", "Teilfreistellung Aktienfonds (%)", "§ 20 InvStG"], ["sparerPB", "Sparerpauschbetrag (€)", "§ 20 Abs. 9 EStG"], ["vorsRendite", "Angenommene Rendite (%)", "Annahme"], ["vorsEntnahmeJahre", "Entnahme über … Jahre", "Annahme"]]]];
 const QUELLEN = [
   ["BeamtVG (Bund), §§ 4–6, 12–14, 18–25, 50, 50a, 55, 57, 69n", "https://www.gesetze-im-internet.de/beamtvg/"],
-  ["§ 53 BeamtVG Hinzuverdienst (Höchstgrenzen, Mindestbelassung 20 %)", "https://www.gesetze-im-internet.de/beamtvg/__53.html"],
+  ["§ 53 BeamtVG Hinzuverdienst (Höchstgrenzen, Mindestbelassung)", "https://www.gesetze-im-internet.de/beamtvg/__53.html"],
   ["§§ 36, 37 BeamtVG Unfallruhegehalt", "https://www.gesetze-im-internet.de/beamtvg/__36.html"],
   ["§ 7a BBesG Zuschlag beim Hinausschieben, § 53 BBG", "https://www.gesetze-im-internet.de/bbesg/__7a.html"],
   ["§ 93 BBG Altersteilzeit (Beginn nur bis 31. 12. 2022)", "https://www.gesetze-im-internet.de/bbg_2009/__93.html"],
@@ -1592,7 +1598,7 @@ function fillWerte() {
     <button class="btn pri" id="upNow" style="width:100%">Werte jetzt aktualisieren</button>
     <div class="set"><div class="lt">Beim Start automatisch prüfen<small>höchstens einmal am Tag</small></div><select id="upAuto">${JN.slice().reverse().map(o => `<option${o === (u.auto || "Ja") ? " selected" : ""}>${o}</option>`).join("")}</select></div>
     <div class="set wide"><div class="lt">Adresse der Werte-Datei<small>leer = Standard (${esc(UPDATE_URL)})</small></div><input id="upUrl" value="${esc(u.url || "")}" placeholder="https://…/werte.json"></div>
-    <p class="note">${u.last ? "Zuletzt geprüft: " + new Date(u.last).toLocaleString("de-DE") : "Noch nicht geprüft."}</p></div>`;
+    <p class="note">Werte-Stand: <b>${dat(state.basis && state.basis.stand || WERTE_STAND)}</b> · ${u.last ? "zuletzt geprüft " + new Date(u.last).toLocaleString("de-DE") : "noch nicht geprüft"}${infoBtnT("upWas", "Der Knopf holt die Werte-Datei aus dem GitHub-Repo. Darin stehen alle Gesetzes- und Versorgungswerte der App: Besoldungstabelle, Familienzuschlag, Zulagen, Ruhegehaltssatz, Abschläge, Altersgrenzen, Mindestversorgung, Hinterbliebene, Beihilfe, PKV-Zuschlag, Steuertarif, Soli, Kirchensteuer, Rente, Altersvorsorgedepot, Basisrente, Jubiläum, Fristen. Was die App rechnet und erklärt, nimmt diese Werte. Neue Werte gibt es, sobald die Datei im Repo aktualisiert wurde.")}</p>${u.letzte && u.letzte.liste ? `<details class="erinD plaus" style="margin-top:6px"><summary>Letzte Aktualisierung: Stand ${dat(u.letzte.stand)}, ${u.letzte.liste.length} Änderung${u.letzte.liste.length === 1 ? "" : "en"}</summary><ul style="margin:6px 0 0;padding-left:18px;font-size:13px">${u.letzte.liste.map(x => `<li>${esc(x)}</li>`).join("") || "<li>keine Beträge geändert</li>"}</ul></details>` : ""}</div>`;
   h += `${wAcc("Besoldungstabelle", "A 3 bis A 16, Stufen 1 bis 8")}<div class="set wide"><div class="lt">Welche Tabelle?<small>Geltend = was seit Mai 2026 als Abschlag gezahlt wird. Entwurf = Bundesalimentationsgesetz (noch nicht beschlossen).</small></div><select data-w="tabelle">${Object.values(TABN).map(o => `<option${o === w.tabelle ? " selected" : ""}>${esc(o)}</option>`).join("")}</select></div>`;
   const tk = w.tabelle === TABN.entwurf ? "entwurf" : "geltend", t = tab(tk), bt = baseTab(tk), own = state.tab[tk] || {};
   h += `<div class="tabw"><table class="tab"><tr><th>BesGr</th>${STUFEN.map(s => `<th>St. ${s}</th>`).join("")}</tr>` + P.GRUPPEN.map(g => `<tr><th>${g}</th>${t[g].map((v, i) => `<td><input inputmode="decimal" data-tab="${tk}|${g}|${i}" class="${own[g + "|" + i] ? "man" : ""}" value="${de(v)}" aria-label="${g} Stufe ${i + 1}"></td>`).join("")}</tr>`).join("") + `</table></div>
@@ -1605,7 +1611,7 @@ function fillWerte() {
   });
   h += `${wAcc("Nicht ruhegehaltfähig (zur Info)", "welche Zulagen nicht zählen")}<p class="note" style="margin:0">Zulage für Dienst zu ungünstigen Zeiten (DuZ), Wechselschicht- und Schichtzulage, Zulage für Dienst zu wechselnden Zeiten, Erschwerniszulagen nach EZulV, Prüfer-/Außendienstzulage Nr. 13, Mehrarbeitsvergütung, Auslandszuschläge. Die Polizeizulage ist seit 1. 1. 2024 wieder ruhegehaltfähig, wenn sie mindestens 10 Jahre bezogen wurde – auch wenn sie bei Ruhestandsbeginn nicht mehr gezahlt wird; maßgeblich ist der Betrag beim letzten Bezug (Vorbem. Nr. 3a Abs. 4).</p></div></details>`;
   h += `${wAcc("Quellen", "Gesetze und Tabellen, Stand " + dat(WERTE_STAND))}<ul class="src" style="margin:0;padding-left:18px">${QUELLEN.map(([n, u2]) => `<li><a href="${esc(u2)}" target="_blank" rel="noopener">${esc(n)}</a></li>`).join("")}</ul>
-    <p class="note">Besoldung Bund: 3,0 % ab 1. 4. 2025 und 2,8 % ab 1. 5. 2026 werden nur als Abschlag unter Vorbehalt gezahlt; das Anpassungs- und Alimentationsgesetz war im Dezember 2026 noch nicht beschlossen. Sobald es verkündet ist, wird die Werte-Datei aktualisiert.</p></div></details>`;
+    <p class="note">${esc(state.basis && state.basis.hinweis || "Besoldung Bund: 3,0 % ab 1. 4. 2025 und 2,8 % ab 1. 5. 2026 werden nur als Abschlag unter Vorbehalt gezahlt; das Anpassungs- und Alimentationsgesetz war im Dezember 2026 noch nicht beschlossen. Sobald es verkündet ist, wird die Werte-Datei aktualisiert.")}</p></div></details>`;
   h += `<div class="sec"><h3>Sicherung</h3><p class="note" style="margin:0 0 10px">Daten und eigene Werte als Datei sichern oder auf ein neues Handy übertragen.</p>
     <div class="grid2"><button class="btn" id="bkSave">Sicherung speichern</button><button class="btn" id="bkLoad">Sicherung laden</button></div>
     <button class="btn ghost" id="allDel" style="width:100%;margin-top:6px;color:#C0392B">Alle Daten löschen</button>
@@ -1638,6 +1644,7 @@ $("setBody").addEventListener("change", e => {
     persist(); fillWerte(); render();
   }
 });
+$("setBody").addEventListener("click", e => { const ib = e.target.closest("[data-info]"); if (ib) { e.preventDefault(); const p = $("info-" + ib.dataset.info); if (p) p.hidden = !p.hidden; } });
 const openWerte = () => { fillWerte(); openSheet("setS"); };
 $("setBtn").onclick = openWerte; $("setBtnTop").onclick = openWerte;
 
@@ -1655,9 +1662,13 @@ async function checkUpdate(manuell) {
   if (!j) { if (manuell) toast("Werte-Datei nicht erreichbar (" + (err && err.message || "offline") + "). Die eingebauten Werte gelten weiter."); return; }
   const aktStand = state.basis && state.basis.stand || WERTE_STAND;
   if (j.stand <= aktStand) { if (manuell) toast("Alles aktuell – Werte-Stand " + dat(aktStand) + "."); if (document.getElementById("upNow")) fillWerte(); return; }
-  const alt = baseWerte(); let n = 0; Object.keys(j.werte || {}).forEach(k => { if (typeof j.werte[k] === "number" ? Math.abs(j.werte[k] - num(alt[k])) > 1e-4 : String(j.werte[k]) !== String(alt[k])) n++; });
-  confirmDlg("Neue Werte vom " + dat(j.stand) + " gefunden." + (j.hinweis ? "\n\n" + j.hinweis : "") + "\n\n" + n + " Einzelwerte" + (j.tabellen ? " und die Besoldungstabelle" : "") + " werden übernommen. Deine eigenen Änderungen bleiben.", "Übernehmen", () => {
-    state.basis = j; persist(); render(); if (document.getElementById("upNow")) fillWerte(); toast("Werte vom " + dat(j.stand) + " übernommen.");
+  const alt = baseWerte(), lab = {}; VGROUPS.forEach(([, it]) => it.forEach(([k, l]) => lab[k] = l.replace(/^… /, "")));
+  const aend = []; Object.keys(j.werte || {}).forEach(k => { if (typeof j.werte[k] === "number" ? Math.abs(j.werte[k] - num(alt[k])) > 1e-4 : String(j.werte[k]) !== String(alt[k])) aend.push((lab[k] || k) + ": " + (alt[k] === undefined ? "neu" : String(alt[k]).replace(".", ",")) + " → " + String(j.werte[k]).replace(".", ",")); });
+  let tabN = 0; ["geltend", "entwurf"].forEach(tk => { const nt = j.tabellen && j.tabellen[tk]; if (!nt) return; const at = baseTab(tk); Object.keys(nt).forEach(g => (nt[g] || []).forEach((v, i) => { if (!at[g] || Math.abs(num(v) - num(at[g][i])) > 0.004) tabN++; })); });
+  const n = aend.length;
+  const liste = aend.concat(tabN ? ["Besoldungstabelle: " + tabN + (tabN === 1 ? " Betrag" : " Beträge") + " geändert"] : []);
+  confirmDlg("Neue Werte vom " + dat(j.stand) + " gefunden." + (j.hinweis ? "\n\n" + j.hinweis : "") + "\n\n" + (liste.length ? "Das ändert sich:\n• " + liste.slice(0, 15).join("\n• ") + (liste.length > 15 ? "\n• … und " + (liste.length - 15) + " weitere" : "") : "Keine Beträge geändert, nur Stand und Hinweise.") + "\n\nDeine eigenen Änderungen bleiben.", "Übernehmen", () => {
+    state.basis = j; state.update.letzte = {stand: j.stand, am: Date.now(), liste}; persist(); render(); if (document.getElementById("upNow")) fillWerte(); toast("Werte vom " + dat(j.stand) + " übernommen.");
   }, "Später");
 }
 
