@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.23";
+const APP_VERSION = "Version 2.24";
 const WERTE_STAND = "2026-12-13"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -350,7 +350,13 @@ document.addEventListener("click", e => { const b = e.target.closest("button.mor
 function artText(k) {
   const w = W(), A = de(num(w.abschlagJahr) / 12, 1);
   return ({
-    regel: "Altersgrenze: Der normale Ruhestand ohne Abschlag. Er beginnt automatisch nach dem Monat, in dem du die Altersgrenze erreichst (67, für ältere Jahrgänge etwas früher, § 51 BBG). Du brauchst keinen Antrag.",
+    regel: (() => {
+      const geb = state.daten.geburt, gj = geb ? +geb.slice(0, 4) : 0, rr = gj ? rechne("regel") : null, g = gj ? P.regelGrenze(P.D(geb), w) : null;
+      return "Altersgrenze ohne Abschlag\n\nDas ist der normale Ruhestand: Er beginnt automatisch mit dem 1. des Monats nach dem Monat, in dem du die Altersgrenze erreichst (§ 51 BBG). Du brauchst keinen Antrag, und es gibt nie einen Abschlag." +
+        (g ? "\n\nFür dich (Jahrgang " + gj + "): Altersgrenze mit " + g.jahre + (g.monate ? " Jahren und " + g.monate + " Monaten" : " Jahren") + (rr && rr.ok ? ", Ruhestand ab " + dat(rr.beginn) : "") + "." : "") +
+        "\n\nÄltere Kollegen: Die Grenze wurde von 65 auf 67 angehoben, Jahrgang für Jahrgang (Übergangsregel):\n• bis 1946: 65 Jahre\n• 1947 bis 1958: je Jahrgang 1 Monat mehr (1947: 65 + 1 Monat … 1958: 66)\n• 1959 bis 1963: je Jahrgang 2 Monate mehr (1959: 66 + 2 Monate … 1963: 66 + 10 Monate)\n• ab 1964: 67 Jahre" +
+        "\n\nFrüher ohne Abschlag: Mit " + w.frei45Jahre + " Jahren (Dienstzeit, Bundeswehr, Rentenpflichtbeiträge, Kindererziehung) kannst du auf Antrag schon mit " + w.frei45Alter + " ohne Abschlag gehen (§ 14 Abs. 3 BeamtVG) – Meilenstein „45 Jahre“.";
+    })(),
     antrag: "Antrag ab " + w.antragsalter + ": Du kannst auf eigenen Antrag früher gehen (§ 52 Abs. 3 BBG). Dafür gibt es einen Abschlag von " + A + " % je Monat vor der Altersgrenze, höchstens " + de(w.abschlagMaxAntrag, 1) + " %, lebenslang. Mit 45 Jahren ab " + w.frei45Alter + " ohne Abschlag.",
     sb: "Schwerbehindert: Mit Schwerbehinderung (GdB ab 50) kannst du auf Antrag schon ab " + w.sbAlter + " gehen (§ 52 Abs. 1 BBG). Der Abschlag ist niedriger: " + A + " % je Monat vor dem 65. Geburtstag, höchstens " + de(w.abschlagMax, 1) + " %. Den Ausweis brauchst du schon beim Antrag.",
     datum: "Wunschtermin: Du wählst selbst ein Datum zwischen dem frühesten Antrag und der Altersgrenze. Die App rechnet den Abschlag passend dazu. Praktisch, um zu sehen, was ein paar Monate später bringen.",
