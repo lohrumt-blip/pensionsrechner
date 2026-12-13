@@ -49,6 +49,7 @@ Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz
 - **Version 2.22:** „Länger arbeiten“ neu gegliedert (Was bringt es, Zuschlag § 7a BBesG ab Erreichen des Höchstsatzes, Beförderung und 2-Jahres-Frist, Antrag); „Nebenverdienst und Hinzuverdienst“ mit Grenzen im Dienst (§ 99 BBG), im Ruhestand (§ 53 BeamtVG) und Anzeigepflicht (§ 105 BBG); Erklärung zu den 6 Ruhestands-Knöpfen per ⓘ, Doppeltipp oder langem Drücken
 - **Version 2.23:** „Länger arbeiten“ zeigt oben „Für dich“: Versorgungslücke schließen oder – bei vollem Satz – nur mehr Geld; Beförderung im Verlängerungszeitraum zählt nach 2 Jahren (§ 5 Abs. 3 BeamtVG), kein Altersverbot (§ 22 BBG)
 - **Version 2.24:** Erklärung „Altersgrenze ohne Abschlag“ mit deiner persönlichen Grenze, der Übergangsstaffel für ältere Jahrgänge (§ 51 BBG) und der 45-Jahre-Regel
+- **Version 2.26:** Beförderungs-Prüfung (§ 5 Abs. 3/4 BeamtVG, § 22 BBG) mit Beispiel in den ⓘ bei „Länger arbeiten“; Altersgrenze-Erklärung als übersichtliche Tabelle je Jahrgang mit deiner Zeile markiert
 
 📖 **Anleitung mit Bildern:** [docs/Anleitung.pdf](docs/Anleitung.pdf)
 - Alle Gesetzeswerte (auch die neuen) stehen in `werte.json` und werden mit „Werte aktualisieren“ übernommen

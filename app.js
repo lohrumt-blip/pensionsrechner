@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.24";
+const APP_VERSION = "Version 2.26";
 const WERTE_STAND = "2026-12-13"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -350,21 +350,22 @@ document.addEventListener("click", e => { const b = e.target.closest("button.mor
 function artText(k) {
   const w = W(), A = de(num(w.abschlagJahr) / 12, 1);
   return ({
-    regel: (() => {
-      const geb = state.daten.geburt, gj = geb ? +geb.slice(0, 4) : 0, rr = gj ? rechne("regel") : null, g = gj ? P.regelGrenze(P.D(geb), w) : null;
-      return "Altersgrenze ohne Abschlag\n\nDas ist der normale Ruhestand: Er beginnt automatisch mit dem 1. des Monats nach dem Monat, in dem du die Altersgrenze erreichst (§ 51 BBG). Du brauchst keinen Antrag, und es gibt nie einen Abschlag." +
-        (g ? "\n\nFür dich (Jahrgang " + gj + "): Altersgrenze mit " + g.jahre + (g.monate ? " Jahren und " + g.monate + " Monaten" : " Jahren") + (rr && rr.ok ? ", Ruhestand ab " + dat(rr.beginn) : "") + "." : "") +
-        "\n\nÄltere Kollegen: Die Grenze wurde von 65 auf 67 angehoben, Jahrgang für Jahrgang (Übergangsregel):\n• bis 1946: 65 Jahre\n• 1947 bis 1958: je Jahrgang 1 Monat mehr (1947: 65 + 1 Monat … 1958: 66)\n• 1959 bis 1963: je Jahrgang 2 Monate mehr (1959: 66 + 2 Monate … 1963: 66 + 10 Monate)\n• ab 1964: 67 Jahre" +
-        "\n\nFrüher ohne Abschlag: Mit " + w.frei45Jahre + " Jahren (Dienstzeit, Bundeswehr, Rentenpflichtbeiträge, Kindererziehung) kannst du auf Antrag schon mit " + w.frei45Alter + " ohne Abschlag gehen (§ 14 Abs. 3 BeamtVG) – Meilenstein „45 Jahre“.";
-    })(),
+    regel: "",
     antrag: "Antrag ab " + w.antragsalter + ": Du kannst auf eigenen Antrag früher gehen (§ 52 Abs. 3 BBG). Dafür gibt es einen Abschlag von " + A + " % je Monat vor der Altersgrenze, höchstens " + de(w.abschlagMaxAntrag, 1) + " %, lebenslang. Mit 45 Jahren ab " + w.frei45Alter + " ohne Abschlag.",
     sb: "Schwerbehindert: Mit Schwerbehinderung (GdB ab 50) kannst du auf Antrag schon ab " + w.sbAlter + " gehen (§ 52 Abs. 1 BBG). Der Abschlag ist niedriger: " + A + " % je Monat vor dem 65. Geburtstag, höchstens " + de(w.abschlagMax, 1) + " %. Den Ausweis brauchst du schon beim Antrag.",
     datum: "Wunschtermin: Du wählst selbst ein Datum zwischen dem frühesten Antrag und der Altersgrenze. Die App rechnet den Abschlag passend dazu. Praktisch, um zu sehen, was ein paar Monate später bringen.",
     du: "Dienstunfähig: Ruhestand, weil du aus gesundheitlichen Gründen nicht mehr dienstfähig bist – in jedem Alter (§ 44 BBG). Abschlag " + A + " % je Monat vor dem 65. Geburtstag, höchstens " + de(w.abschlagMax, 1) + " %. Bis 60 wird Zeit hinzugerechnet, und es gibt eine Mindestversorgung. Bei einem Dienstunfall gibt es keinen Abschlag und ein höheres Unfallruhegehalt.",
-    hinaus: "Länger arbeiten: Auf Antrag bis zu " + w.hinausMaxJahre + " Jahre über die Altersgrenze hinaus (§ 53 BBG), Antrag spätestens " + w.hinausAntragMon + " Monate vorher. Mit Höchstsatz gibt es " + de(w.hinausZuschlag, 0) + " % Zuschlag aufs Grundgehalt, sonst steigt die Pension. Mehr unten im Bereich „Länger arbeiten und Altersteilzeit“."
+    hinaus: "Länger arbeiten: Auf Antrag bis zu " + w.hinausMaxJahre + " Jahre über die Altersgrenze hinaus (§ 53 BBG), Antrag spätestens " + w.hinausAntragMon + " Monate vorher. Mit Höchstsatz gibt es " + de(w.hinausZuschlag, 0) + " % Zuschlag aufs Grundgehalt, sonst steigt die Pension. " + " Beförderung in dieser Zeit: Wirst du während des Länger-Arbeitens befördert und bist bei Beginn des Ruhestands mindestens " + (num(w.amtsJahre) || 2) + " Jahre im neuen Amt, ist es ruhegehaltfähig – die Pension wird dann aus dem höheren Amt berechnet (§ 5 Abs. 3 BeamtVG, ohne Sonderregel fürs Hinausschieben). Ein Altersverbot für Beförderungen gibt es beim Bund nicht (§ 22 BBG)." + " Mehr unten im Bereich „Länger arbeiten und Altersteilzeit“."
   })[k] || "";
 }
-const artInfo = k => confirmDlg(artText(k), "OK", () => {}, false);
+function regelHtml() {
+  const w = W(), geb = state.daten.geburt, gj = geb ? +geb.slice(0, 4) : 0, rr = gj ? rechne("regel") : null, g = gj ? P.regelGrenze(P.D(geb), w) : null;
+  return `<b>Altersgrenze ohne Abschlag</b><br>Der normale Ruhestand: beginnt automatisch, ohne Antrag, nie mit Abschlag.` +
+    (g ? `<span class="fazit" style="display:block;margin:10px 0">Für dich (Jahrgang ${gj}): <b>${g.jahre} Jahre${g.monate ? " + " + g.monate + (g.monate === 1 ? " Monat" : " Monate") : ""}</b>${rr && rr.ok ? `<br>Ruhestand ab <b>${dat(rr.beginn)}</b>` : ""}</span>` : "") +
+    `<b>Altersgrenze nach Jahrgang</b> (§ 51 BBG)` + uebTab(gj) +
+    `<span style="display:block;margin-top:10px"><b>Tipp:</b> Mit ${w.frei45Jahre} Jahren (Dienst, Bundeswehr, Rente, Kindererziehung) auf Antrag schon mit ${w.frei45Alter} ohne Abschlag.</span>`;
+}
+const artInfo = k => { confirmDlg(artText(k), "OK", () => {}, false); if (k === "regel") { $("dlgT").style.whiteSpace = "normal"; $("dlgT").innerHTML = regelHtml(); } else $("dlgT").style.whiteSpace = ""; };
 let artLang = null, artLangOk = false, artLetzt = {k: "", t: 0};
 $("artCh").addEventListener("touchstart", e => { const b = e.target.closest("[data-art]"); if (!b) return; artLangOk = false; clearTimeout(artLang); artLang = setTimeout(() => { artLangOk = true; artInfo(b.dataset.art); }, 550); }, {passive: true});
 ["touchmove", "touchcancel"].forEach(ev => $("artCh").addEventListener(ev, () => clearTimeout(artLang), {passive: true}));
@@ -494,7 +495,7 @@ function renderTools(r) {
     const voll = rR.satz >= H - 1e-9, xl = X[X.length - 1], proJ = X[1] ? X[1].brutto - rR.brutto : 0;
     const fz = voll ? `<b>Für dich: ${xl.brutto - rR.brutto > 1 ? (rR.gruppe !== xl.gruppe ? "mehr Geld – und deine Beförderung zählt dann." : "mehr Geld und etwas mehr Pension.") : "mehr Geld, aber keine höhere Pension."}</b> Du hast die vollen ${de(H)} %. Länger arbeiten bringt dir, solange du arbeitest, volle Besoldung plus Zuschlag. ${xl.brutto - rR.brutto > 1 ? "Deine Pension steigt trotzdem um bis zu " + eur(xl.brutto - rR.brutto) + " im Monat, weil dann " + (rR.gruppe !== xl.gruppe ? "deine Beförderung" : "eine höhere Erfahrungsstufe") + " zählt." : "Die Pension danach steigt nur, wenn du in dieser Zeit befördert wirst (Punkt 3)."}${ix("hiFazit", "Länger arbeiten hilft der Pension nur, wenn du eine Versorgungslücke hast, also weniger als " + de(H) + " %. Dann steigt der Satz mit jedem Jahr um " + String(w.steigerung).replace(".", ",") + " Punkte, bis " + de(H) + " % erreicht sind. Mit vollem Satz bringt es nur Geld während der Arbeit (Besoldung statt Pension, dazu " + de(w.hinausZuschlag, 0) + " % Zuschlag). Die Pension wird dann nur noch höher durch eine Beförderung, die mindestens " + (num(w.amtsJahre) || 2) + " Jahre vor dem Ruhestand wirksam ist, oder durch eine höhere Erfahrungsstufe. Besoldungserhöhungen bekommst du als Pensionär ohnehin.")}`
       : `<b>Für dich: Es schließt deine Versorgungslücke.</b> Du hast ${de(rR.satz)} % statt ${de(H)} %. ${proJ > 0 ? "Schon 1 Jahr länger bringt dauerhaft ca. +" + eur(proJ) + " Pension im Monat" : "Jedes Jahr hebt den Satz"}${xl.satz >= H - 1e-9 ? ", nach spätestens " + (X.length - 1) + " Jahren hast du den Höchstsatz." : ", mit +" + (X.length - 1) + " Jahren " + de(xl.satz) + " %."}${ix("hiFazit", "Länger arbeiten hilft der Pension nur, wenn du eine Versorgungslücke hast, also weniger als " + de(H) + " %. Dann steigt der Satz mit jedem Jahr um " + String(w.steigerung).replace(".", ",") + " Punkte. Sobald " + de(H) + " % erreicht sind, steigt die Pension nicht mehr; ab dem Folgemonat gibt es stattdessen den Zuschlag. Eine Beförderung in dieser Zeit zählt zusätzlich, wenn sie mindestens " + (num(w.amtsJahre) || 2) + " Jahre vor dem Ruhestand wirksam ist.")}`;
-    hh = `<h4 class="sub" style="margin-top:4px">1. Was bringt es?${ix("hiWas", "Du arbeitest nach der Altersgrenze weiter, höchstens " + maxJ + " Jahre (§ 53 BBG). Solange bekommst du volle Besoldung statt Pension. Fehlen dir noch Jahre bis " + de(H) + " %, steigt deine spätere Pension mit jedem Jahr um " + String(w.steigerung).replace(".", ",") + " Prozentpunkte. Hast du den Höchstsatz schon, steigt die Pension nicht mehr – dafür gibt es den Zuschlag (Punkt 2). Voraussetzung: dein Antrag und dienstliches Interesse.")}</h4>${infoBox("hiWas")}
+    hh = `<h4 class="sub" style="margin-top:4px">1. Was bringt es?${ix("hiWas", "Du arbeitest nach der Altersgrenze weiter, höchstens " + maxJ + " Jahre (§ 53 BBG). Solange bekommst du volle Besoldung statt Pension. Fehlen dir noch Jahre bis " + de(H) + " %, steigt deine spätere Pension mit jedem Jahr um " + String(w.steigerung).replace(".", ",") + " Prozentpunkte. Hast du den Höchstsatz schon, steigt die Pension nicht mehr – dafür gibt es den Zuschlag (Punkt 2). Voraussetzung: dein Antrag und dienstliches Interesse." + " Beförderung in dieser Zeit: Wirst du während des Länger-Arbeitens befördert und bist bei Beginn des Ruhestands mindestens " + (num(w.amtsJahre) || 2) + " Jahre im neuen Amt, ist es ruhegehaltfähig – die Pension wird dann aus dem höheren Amt berechnet (§ 5 Abs. 3 BeamtVG, ohne Sonderregel fürs Hinausschieben). Ein Altersverbot für Beförderungen gibt es beim Bund nicht (§ 22 BBG).")}</h4>${infoBox("hiWas")}
       <div class="fazit">${fz}</div>
       <div class="srow hd" style="${gc}"><span>länger</span><span>Ruhestand</span><span>Satz</span><span>Pension</span><span>Zuschlag</span></div>`;
     X.forEach((x, n) => {
@@ -512,7 +513,7 @@ function renderTools(r) {
     hh += `<h4 class="sub">2. Der Zuschlag (§ 7a BBesG)${ix("hiZu", "Der Zuschlag ist eine Belohnung fürs Länger-Arbeiten: " + de(w.hinausZuschlag, 0) + " % deines Grundgehalts zusätzlich zur normalen Besoldung, jeden Monat. Er wird nur gezahlt, wenn du die " + de(H) + " % schon erreicht hast – ab dem Monat nach der Altersgrenze, oder wenn du den Höchstsatz erst später erreichst, ab dem Monat danach. Er ist nicht ruhegehaltfähig: Er erhöht deine spätere Pension nicht, er endet mit dem Ruhestand. Selten: weitere " + de(w.hinausZuschlagBes, 0) + " %, wenn die oberste Dienstbehörde deine Aufgabe als unaufschiebbar einstuft (§ 7a Abs. 2). Arbeitest du beim Hinausschieben in Teilzeit, gibt es statt der Kürzung einen Teilzeit-Zuschlag aus der Pension, die dir zustünde (§ 7a Abs. 3).")}</h4>${infoBox("hiZu")}<p class="note" style="margin-top:0">${zt}</p>`;
     // 3. Beförderung
     const bj = num(w.amtsJahre) || 2;
-    hh += `<h4 class="sub">3. Beförderung in dieser Zeit${ix("hiBef", "Eine Beförderung bringt sofort mehr Besoldung (und einen höheren Zuschlag). Für die Pension zählt das neue Amt aber erst, wenn du es mindestens " + bj + " Jahre hattest, bevor der Ruhestand beginnt (§ 5 Abs. 3 BeamtVG). Sonst wird die Pension aus dem Amt davor berechnet. Ausnahme: Du schaffst die " + bj + " Jahre wegen eines Dienstunfalls nicht (§ 5 Abs. 4). Länger arbeiten kann also helfen, dass eine späte Beförderung noch für die Pension zählt. Auch die Erfahrungsstufen steigen weiter, bis Stufe 8 erreicht ist. Ein Beförderungsverbot wegen Alters oder Hinausschiebens gibt es beim Bund nicht (nur 1 Jahr Sperre nach der letzten Beförderung, § 22 BBG). Ob du befördert wirst, entscheidet aber der Dienstherr.")}</h4>${infoBox("hiBef")}
+    hh += `<h4 class="sub">3. Beförderung in dieser Zeit${ix("hiBef", "Geprüft: Eine Beförderung während des Länger-Arbeitens zählt voll für die Pension, wenn du bei Beginn des Ruhestands mindestens " + bj + " Jahre im neuen Amt bist (§ 5 Abs. 3 BeamtVG). Für das Hinausschieben gibt es keine Sonderregel – die Monate zählen ganz normal mit. Bist du kürzer im Amt, wird die Pension aus dem Amt davor berechnet. Ausnahme: Du schaffst die " + bj + " Jahre wegen eines Dienstunfalls nicht (§ 5 Abs. 4). Mehr Besoldung (und einen höheren Zuschlag) gibt es sofort ab der Beförderung. Ein Beförderungsverbot wegen Alters oder Hinausschiebens gibt es beim Bund nicht, nur 1 Jahr Sperre nach der letzten Beförderung (§ 22 BBG); ob du befördert wirst, entscheidet der Dienstherr. Beispiel: Beförderung am 1.3.2032, Altersgrenze 1.5.2033 – an der Altersgrenze zählt sie noch nicht, mit 1 Jahr länger (Ruhestand 1.5.2034) schon. Auch die Erfahrungsstufen steigen weiter bis Stufe 8.")}</h4>${infoBox("hiBef")}
       <p class="note" style="margin-top:0">Damit eine Beförderung für die Pension zählt, muss sie spätestens an diesem Tag wirksam sein:</p>`;
     X.forEach((x, n) => { hh += `<div class="zrow"><span>${n ? "+" + n + " J." : "Altersgrenze"}: Ruhestand ${dat(x.beginn)}</span><b>${dat(P.iso(P.addYears(P.D(x.beginn), -bj)))}</b></div>`; });
     if (d.amtSeit && d.gruppeVorher && d.gruppe) {
@@ -817,9 +818,13 @@ function ladePdf() {
 }
 
 // Übergangsregel Altersgrenze (§ 51 Abs. 2 BBG) – einfach erklärt, mit Tabelle aus regelGrenze
+function uebTab(gj) {
+  const w = W(), rows = [];
+  for (let y = 1946; y <= 1964; y++) rows.push([y, y === 1946 ? "bis 1946" : y === 1964 ? "ab 1964" : String(y)]);
+  return `<table class="ueb"><tr><th>Jahrgang</th><th>Altersgrenze</th></tr>` + rows.map(([y, l]) => { const g = P.regelGrenze(P.D(y + "-06-15"), w); return `<tr${y === gj || (y === 1964 && gj > 1964) || (y === 1946 && gj && gj < 1946) ? ' class="me"' : ""}><td>${l}${y === gj || (y === 1964 && gj > 1964) || (y === 1946 && gj && gj < 1946) ? " ← du" : ""}</td><td>${g.jahre} Jahre${g.monate ? " + " + g.monate + (g.monate === 1 ? " Monat" : " Monate") : ""}</td></tr>`; }).join("") + `</table>`;
+}
 function uebergangBox(gj) {
-  const w = W(), rows = [[1946, "bis 1946"], [1947, "1947"], [1950, "1950"], [1955, "1955"], [1958, "1958"], [1959, "1959"], [1960, "1960"], [1961, "1961"], [1962, "1962"], [1963, "1963"], [1964, "ab 1964"]];
-  const t = rows.map(([y, l]) => { const g = P.regelGrenze(P.D(y + "-06-15"), w); return `<tr${y === gj || (y === 1964 && gj > 1964) || (y === 1946 && gj < 1946) ? ' class="me"' : ""}><td>${l}</td><td>${g.jahre} Jahre${g.monate ? " + " + g.monate + (g.monate === 1 ? " Monat" : " Monate") : ""}</td></tr>`; }).join("");
+  const t = uebTab(gj).replace(/^<table class="ueb"><tr><th>Jahrgang<\/th><th>Altersgrenze<\/th><\/tr>/, "").replace(/<\/table>$/, "");
   return `<div class="info" id="info-uebergang" hidden><b>Was ist die Übergangsregel?</b><br>Früher gingen Bundesbeamte mit 65 in Pension. Seit 2012 steigt die Grenze Schritt für Schritt auf 67 – je nachdem, wann du geboren bist: bis Jahrgang 1958 je Jahrgang 1 Monat mehr, ab 1959 je Jahrgang 2 Monate mehr. Wer 1964 oder später geboren ist, geht glatt mit 67 – für ihn gibt es keine Übergangsregel mehr (§ 51 BBG).<table class="ueb"><tr><th>Jahrgang</th><th>Altersgrenze</th></tr>${t}</table></div>`;
 }
 // ---------- Schnellinfo: Wege, früher zu Hause zu bleiben (persönlich ausgerechnet)
@@ -1052,7 +1057,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") document.que
 let toastT = null;
 function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), 2600); }
 let dlgYes = null;
-function confirmDlg(text, yesLabel, fn, noLabel) { $("dlgT").textContent = text; $("dlgYes").textContent = yesLabel; $("dlgNo").textContent = noLabel || "Abbrechen"; $("dlgNo").hidden = noLabel === false; dlgYes = fn; if (!$("dlg").classList.contains("open")) { $("dlg").classList.add("open"); lockScroll(); } }
+function confirmDlg(text, yesLabel, fn, noLabel) { $("dlgT").style.whiteSpace = ""; $("dlgT").textContent = text; $("dlgYes").textContent = yesLabel; $("dlgNo").textContent = noLabel || "Abbrechen"; $("dlgNo").hidden = noLabel === false; dlgYes = fn; if (!$("dlg").classList.contains("open")) { $("dlg").classList.add("open"); lockScroll(); } }
 const dlgZu = () => { if ($("dlg").classList.contains("open")) { $("dlg").classList.remove("open"); unlockScroll(); } };
 $("dlgNo").onclick = dlgZu;
 $("dlgYes").onclick = () => { dlgZu(); if (dlgYes) dlgYes(); };
