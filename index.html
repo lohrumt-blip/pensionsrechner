@@ -52,6 +52,11 @@ button{cursor:pointer}
 .ch{border:2px solid transparent;background:var(--chip);border-radius:12px;min-height:46px;padding:4px 6px;font-size:15px;font-weight:600;line-height:1.1}
 .ch.on{background:var(--chipOn);color:#fff}
 .fazit{background:var(--chip);border-left:4px solid var(--acc);border-radius:10px;padding:8px 10px;margin:4px 0 10px;font-size:14px;line-height:1.35}.fazit .ib{width:20px;height:20px;font-size:12px;line-height:20px}
+.erin{display:flex;align-items:center;gap:10px;padding:8px 0 2px;border-top:1px solid var(--line);margin-top:6px}.erin span:first-child{flex:1;min-width:0}.erin small{display:block;font-size:12px;opacity:.85}
+.plaus{background:var(--accbg);border:1px solid var(--acc);border-radius:14px;padding:8px 12px;margin:0 0 10px}.plaus summary{font-weight:700;color:var(--acc);cursor:pointer}.plaus ul{margin:6px 0 8px 18px;padding:0;font-size:14px}.plaus li{margin-bottom:3px}
+.prof{display:flex;align-items:center;gap:6px;margin:0 0 10px}.prof .lt{font-weight:700;white-space:nowrap}.prof select{flex:1;min-width:0;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit}
+.neu{margin-top:10px}.neu ul{margin:4px 0 0 18px;padding:0}.neu li{margin-bottom:3px}
+#eHeute{margin-top:2px}
 .ch small{display:block;font-size:11px;font-weight:500;opacity:.8}
 .ch{position:relative;padding:12px 6px 5px;touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.chi{position:absolute;top:2px;right:2px;width:15px;height:15px;border-radius:50%;background:var(--navy2);color:#fff;font:italic 700 10px/15px Georgia,serif;text-align:center;opacity:.85}
 .mrow{display:grid;grid-template-columns:minmax(0,.45fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) repeat(2,minmax(0,1.05fr));gap:6px;align-items:center;width:100%;border:0;background:transparent;border-bottom:1px solid var(--line);padding:10px 2px;text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
@@ -237,6 +242,7 @@ a{color:var(--navy2)}
     <button class="btn pri" id="startBtn" style="width:100%">Meine Daten eintragen</button>
   </div>
 
+  <div id="erinn"></div><div id="plausi"></div>
   <section class="konto" id="countK" aria-label="Resttage bis zur Pension">
     <div><div class="lbl">Resttage bis zur Pension</div><div class="big acc" id="cTage">–</div><div class="cRuh" id="cRuh"></div><div class="lbl" id="cDatum"></div></div>
     <div class="mini"><div><span class="lbl">Jahre</span><b id="cJ">–</b></div><div><span class="lbl">Monate</span><b id="cM">–</b></div><div><span class="lbl">Tage</span><b id="cT">–</b></div></div>
@@ -245,7 +251,7 @@ a{color:var(--navy2)}
   </section>
 
   <section class="konto" id="ergK" aria-label="Ergebnis">
-    <div><div class="lbl">Ruhegehalt brutto / Monat</div><div class="big" id="eBrutto">–</div><div class="lbl" id="eNetto"></div></div>
+    <div><div class="lbl">Ruhegehalt brutto / Monat</div><div class="big" id="eBrutto">–</div><div class="lbl" id="eNetto"></div><div class="lbl" id="eHeute"></div></div>
     <div class="mini"><div><span class="lbl">Satz<button class="ib sm" data-ki="satz" aria-label="Erklärung">i</button></span><b id="eSatz">–</b></div><div><span class="lbl">Dienstjahre<button class="ib sm" data-ki="jahre" aria-label="Erklärung">i</button></span><b id="eJahre">–</b></div><div><span class="lbl">Abschlag<button class="ib sm" data-ki="abs" aria-label="Erklärung">i</button></span><b id="eAbs">–</b></div></div>
     <p class="info kinfo" id="kInfo" hidden style="grid-column:1/-1"></p>
     <div class="chips" id="eChips"></div>
@@ -274,6 +280,7 @@ a{color:var(--navy2)}
   <h2 class="grp">Ergebnis im Detail</h2>
   <details class="acc" data-acc="frei"><summary><span class="ai">0 %</span><span class="at"><b>Früher ohne Abschlag?</b><small id="sum-frei">alle gesetzlichen Wege – automatisch geprüft</small></span></summary><div class="ab"><div id="tFrei"></div></div></details>
   <details class="acc" data-acc="vgl"><summary><span class="ai">⇆</span><span class="at"><b>Früher gehen? Vergleich nach Alter</b><small id="sum-vgl">Satz, Abschlag, brutto und netto je Alter</small></span></summary><div class="ab"><div class="mrow hd"><span>Alter</span><span>ab</span><span>Satz</span><span>Abschlag</span><span>Brutto</span><span>Netto</span></div><div id="vgl"></div><p class="note">Zeile antippen, um diesen Termin oben zu übernehmen. Jahre bis zur Altersgrenze sind weiter Dienstzeit, deshalb steigt der Satz bis zum Höchstsatz.</p></div></details>
+  <details class="acc" data-acc="netto"><summary><span class="ai">€</span><span class="at"><b>Netto: Gehalt gegen Pension</b><small id="sum-netto">Was bleibt im Ruhestand vom Netto?</small></span></summary><div class="ab"><div id="tNetto"></div></div></details>
   <details class="acc" data-acc="gegen"><summary><span class="ai">⇄</span><span class="at"><b>Gegenrechnung mit der Rente</b><small id="sum-gegen">Füllt die gesetzliche Rente den Abschlag wieder auf?</small></span></summary><div class="ab"><div id="tGegen"></div></div></details>
   <details class="acc" data-acc="verlauf"><summary><span class="ai">▁▃▆</span><span class="at"><b>Verlauf als Grafik</b><small id="sum-verlauf">Ruhegehaltssatz je Dienstjahr bis 71,75 %</small></span></summary><div class="ab"><div id="verlauf"></div></div></details>
   <details class="acc" data-acc="ber"><summary><span class="ai">∑</span><span class="at"><b>Berechnung Schritt für Schritt</b><small id="sum-ber">Dienstbezüge, Dienstzeit, Abschlag, Steuern</small></span></summary><div class="ab"><h4 class="sub">Ruhegehaltfähige Dienstbezüge</h4><div id="dBez"></div><h4 class="sub">Ruhegehaltfähige Dienstzeit</h4><div id="dZeit"></div><h4 class="sub">Berechnung</h4><div id="dBer"></div></div></details>

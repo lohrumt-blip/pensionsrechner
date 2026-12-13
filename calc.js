@@ -98,6 +98,7 @@ const WERTE = {
   s4: 0.42, d4: 11135.63, z4: 277825, s5: 0.45, d5: 19470.38,
   soliSatz: 5.5, soliFrei: 20350, soliMild: 11.9, // § 3, § 4 SolZG 1995, Freigrenze 2026 (Zusammenveranlagung doppelt)
   wkVers: 102, saPausch: 36, // § 9a Satz 1 Nr. 1 b, § 10c EStG
+  wkAN: 1230,             // § 9a Satz 1 Nr. 1 a EStG: Arbeitnehmer-Pauschbetrag (für den Netto-Vergleich aktiv)
   vfbBasisJahr: 2023, vfbProz: 14.0, vfbMax: 1050, vfbZus: 315, vfbSchrittProz: 0.4, vfbSchrittMax: 30, vfbSchrittZus: 9, // § 19 Abs. 2 EStG
   kistSatz8: 8, kistSatz9: 9,
   // Hinterbliebene §§ 20, 24 BeamtVG
@@ -520,9 +521,10 @@ function steuerRechnen(bruttoMonat, jahr, e, wIn) {
   if (o.modus === "Pauschal") { o.monat = r2(bruttoMonat * (w.steuer || 0) / 100); o.est = o.monat; o.soli = 0; o.kist = 0; return o; }
   const jahrB = bruttoMonat * 12;
   const v = versorgungsfreibetrag(jahr, w);
-  const vfb = Math.min(v.max, Math.ceil(jahrB * v.proz / 100)), zus = Math.min(v.zus, Math.max(0, jahrB - vfb));
+  const vfb = e.aktiv ? 0 : Math.min(v.max, Math.ceil(jahrB * v.proz / 100)), zus = e.aktiv ? 0 : Math.min(v.zus, Math.max(0, jahrB - vfb));
+  const wk = e.aktiv ? w.wkAN : w.wkVers;
   const kv = (num(e.pkv) || 0) * 12 * (isNaN(num(e.pkvAbz)) ? 0.8 : num(e.pkvAbz) / 100);
-  const zve = Math.max(0, jahrB - vfb - zus - w.wkVers - w.saPausch - kv + (num(e.sonstEink) || 0));
+  const zve = Math.max(0, jahrB - vfb - zus - wk - w.saPausch - kv + (num(e.sonstEink) || 0));
   const zus2 = e.splitting ? Math.max(0, num(e.partnerZve) || 0) : 0;
   let est;
   if (e.splitting) { const ges = 2 * tarif((zve + zus2) / 2, w); est = zve + zus2 > 0 ? ges * zve / (zve + zus2) : 0; o.estGesamt = ges; }
@@ -532,7 +534,7 @@ function steuerRechnen(bruttoMonat, jahr, e, wIn) {
   if (e.splitting && estF > 0) soli = soli * est / estF;
   const satz = KIST8.includes(e.land) ? w.kistSatz8 : w.kistSatz9;
   const kist = e.kirche ? est * satz / 100 : 0;
-  Object.assign(o, {jahrB: r2(jahrB), vfbProz: v.proz, vfb, zus, wk: w.wkVers, sa: w.saPausch, kv: r2(kv), zve: Math.floor(zve), est: r2(est / 12), soli: r2(soli / 12), kist: r2(kist / 12), kistSatz: e.kirche ? satz : 0,
+  Object.assign(o, {jahrB: r2(jahrB), vfbProz: e.aktiv ? 0 : v.proz, vfb, zus, wk, sa: w.saPausch, kv: r2(kv), zve: Math.floor(zve), est: r2(est / 12), soli: r2(soli / 12), kist: r2(kist / 12), kistSatz: e.kirche ? satz : 0,
     estJahr: r2(est), monat: r2((est + soli + kist) / 12), quote: jahrB ? (est + soli + kist) / jahrB * 100 : 0});
   return o;
 }

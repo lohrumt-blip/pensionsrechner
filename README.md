@@ -50,6 +50,7 @@ Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz
 - **Version 2.23:** „Länger arbeiten“ zeigt oben „Für dich“: Versorgungslücke schließen oder – bei vollem Satz – nur mehr Geld; Beförderung im Verlängerungszeitraum zählt nach 2 Jahren (§ 5 Abs. 3 BeamtVG), kein Altersverbot (§ 22 BBG)
 - **Version 2.24:** Erklärung „Altersgrenze ohne Abschlag“ mit deiner persönlichen Grenze, der Übergangsstaffel für ältere Jahrgänge (§ 51 BBG) und der 45-Jahre-Regel
 - **Version 2.26:** Beförderungs-Prüfung (§ 5 Abs. 3/4 BeamtVG, § 22 BBG) mit Beispiel in den ⓘ bei „Länger arbeiten“; Altersgrenze-Erklärung als übersichtliche Tabelle je Jahrgang mit deiner Zeile markiert
+- **Version 2.27:** Erinnerungen an fällige Termine oben auf der Startseite; Netto-Vergleich Gehalt gegen Pension (Steuern, PKV mit Beihilfe); Kaufkraft-Hinweis unter dem Betrag; Prüfung der Eingaben; mehrere Profile; „Was ist neu?“; PKV-Beitrag mindert jetzt auch bei geschätztem Beitrag die Steuer
 
 📖 **Anleitung mit Bildern:** [docs/Anleitung.pdf](docs/Anleitung.pdf)
 - Alle Gesetzeswerte (auch die neuen) stehen in `werte.json` und werden mit „Werte aktualisieren“ übernommen
