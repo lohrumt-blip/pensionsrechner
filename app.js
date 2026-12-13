@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.30";
+const APP_VERSION = "Version 2.31";
 const WERTE_STAND = "2026-12-13"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -580,6 +580,8 @@ function renderErinn(r, rR) {
   el.innerHTML = L.length ? `<details class="plaus erinD"${state.erinOffen ? " open" : ""}><summary>⏰ ${L.length === 1 ? "1 Termin" : L.length + " Termine"} fällig</summary>` + L.map((x, i) => { const t = erinText(x.n); return `<div class="erin"><span><b>${esc(x.n)}</b>${t ? `<button class="ib sm" data-erinfo="${i}" aria-label="Was ist gemeint?">i</button>` : ""}<small>${x.k === "jetzt" ? "am besten jetzt" : "fällig " + dat(x.d)}</small></span><button class="btn small" data-erl="${esc(x.n + "|" + x.d)}">Erledigt</button></div>${t ? `<p class="info" id="erinfo-${i}" hidden>${esc(t)}</p>` : ""}`; }).join("") + `</details>` : "";
   const dd = el.querySelector("details"); if (dd) dd.addEventListener("toggle", () => { state.erinOffen = dd.open; });
 }
+// Versorgungslücke: Ruhegehaltssatz erreicht den Höchstsatz nicht
+function hatLuecke(r) { return !!(r && r.ok && num(r.satzRoh) < num(W().hoechstsatz) - 0.005); }
 // Was ist mit dem Termin gemeint, was ist zu tun?
 function erinText(n) {
   const w = W();
@@ -787,6 +789,7 @@ document.addEventListener("click", e => { if (e.target.closest("[data-ds]")) { e
 // ---------- Was ist neu?
 document.addEventListener("click", e => { if (e.target.closest("[data-neu]")) { e.preventDefault(); zeigeNeu(true); } });
 const NEU = [
+  ["2.31", ["Meine Daten → Stammdaten: neue Frage „Rentenzeiten vor der Verbeamtung?“", "Renten-Erinnerungen nur noch bei einer echten Versorgungslücke, bei „Nein“ verschwinden alle Renten-Hinweise"]],
   ["2.30", ["ⓘ an jedem fälligen Termin auf der Startseite: was gemeint ist und was zu tun ist", "Doppelte Hinweise aufgeräumt, falscher Erklärtext am Bundesland korrigiert"]],
   ["2.29", ["Datenschutzhinweis beim ersten Öffnen mit ausführlicher Datenschutzerklärung und Haftungsausschluss, jederzeit unter ⚙ „Datenschutz“", "Knopf „Alle Daten löschen“ unter ⚙"]],
   ["2.28", ["Neuer Bereich „Pensionsaufbesserung“: ETF, neues Altersvorsorgedepot, Riester, freiwillige Rente, Rürup, private Rente, Immobilie – mit kleinen Rechnern", "Tabelle: Was hätte ein früherer Start gebracht?"]],
@@ -875,11 +878,11 @@ function fristenL(r, rR) {
   if (state.auswahl.art === "hinaus" && rR.ok) L.push({d: mon(rR.beginn, num(w.hinausAntragMon)), n: "Antrag auf Hinausschieben – letzter Termin", z: "spätestens " + w.hinausAntragMon + " Monate vor der Altersgrenze (§ 53 Abs. 1 BBG)"});
   L.push({d: mon(r.beginn, num(w.fristPkvMon)), n: "PKV auf Beihilfe " + de(num(w.bhRuhe), 0) + " % umstellen", z: "Tarifanpassung zum Ruhestand bei der Krankenversicherung beantragen"});
   if (d.renteOn === "Ja") {
-    const rab = r.rente ? r.rente.ab : rR.beginn;
-    L.push({d: mon(rab, 60), n: "Kontenklärung bei der Rentenversicherung", z: "Lücken im Rentenkonto klären, damit die Rente stimmt"});
+    const rab = r.rente ? r.rente.ab : rR.beginn, lueck = hatLuecke(r);
+    if (lueck) L.push({d: mon(rab, 60), n: "Kontenklärung bei der Rentenversicherung", z: "Lücken im Rentenkonto klären, damit die Rente stimmt"});
     L.push({d: mon(rab, num(w.fristRenteMon)), n: "Rentenantrag stellen", z: "Rente kommt nur auf Antrag – Empfehlung " + w.fristRenteMon + " Monate vor Rentenbeginn " + dat(rab)});
     const nj = (+heute.slice(0, 4) + 1) + "-01-15";
-    L.push({d: nj, n: "Renteninformation prüfen", z: "jedes Jahr: neuen Betrag unter Meine Daten → Gesetzliche Rente eintragen"});
+    if (lueck) L.push({d: nj, n: "Renteninformation prüfen", z: "jedes Jahr: neuen Betrag unter Meine Daten → Gesetzliche Rente eintragen"});
   }
   P.zeitstrahl(datenEff(), w).filter(x => ["jub", "pz", "kind", "ende"].includes(x.k) && x.d >= heute).forEach(x => L.push({d: x.d, n: x.n, z: x.z || ""}));
   if (state.auswahl.art !== "regel") L.push({d: r.beginn, n: "Beginn deines Ruhestands", z: ARTEN.find(a => a[0] === state.auswahl.art)[1].replace(/­/g, "")});
@@ -961,7 +964,7 @@ const EINFACH = ["frei", "vgl", "netto", "gegen", "vors", "verlauf", "tl", "hint
 const DG_EINFACH = ["Zur Person (steht auf dem PDF)", "Familie und Kinder"];
 const F_EXPERTE = ["jubStart", "amtSeit", "gruppeVorher", "amtszulageVorher"];
 const modus = () => state.modus === "experte" ? "experte" : "einfach";
-const sichtbar = k => !(state.hidden && state.hidden[k]) && (modus() === "experte" || EINFACH.includes(k));
+const sichtbar = k => !(k === "gegen" && state.daten.renteOn === "Nein") && !(state.hidden && state.hidden[k]) && (modus() === "experte" || EINFACH.includes(k));
 const offenUndSichtbar = k => sichtbar(k) && !!(state.offen && state.offen[k]);
 function applyTheme() { const t = state.theme || "auto"; document.documentElement.style.colorScheme = t === "hell" ? "light" : t === "dunkel" ? "dark" : ""; }
 function applyView() {
@@ -1369,6 +1372,7 @@ function feld(n, l, info, opts, req) {
   return `<div class="${cls}"><div class="lt">${esc(l)}${tag}${ib2}${info ? `<small>${esc(info)}</small>` : ""}</div>${ctl(n, opts, has ? d[n] : (Array.isArray(opts) ? "" : (def || "")), "", has)}</div>${ibx}`;
 }
 const INFO = {
+  renteOn: "Hast du vor der Verbeamtung mindestens 5 Jahre in die gesetzliche Rentenversicherung eingezahlt (Ausbildung, Arbeit als Angestellter, Zeit als Soldat auf Zeit mit Nachversicherung), bekommst du später eine Rente. Ja: die App rechnet sie nach § 55 BeamtVG an und erinnert dich an Rentenantrag und Meldung – an Renteninformation und Kontenklärung nur, wenn dein Satz unter dem Höchstsatz bleibt. Nein (seit der Ausbildung nur Beamter): alle Renten-Hinweise und die Gegenrechnung werden ausgeblendet.",
   rente: "Neben der Pension wird eine gesetzliche Rente nicht einfach dazugezahlt: Pension und Rente zusammen dürfen eine Höchstgrenze nicht übersteigen (§ 55 BeamtVG). Die Grenze ist die Pension, die du hättest, wenn du ab 17 durchgehend Beamter gewesen wärst (Endstufe, höchstens 71,75 %, Abschlag wird übernommen). Was darüber liegt, wird von der Pension abgezogen – die Rente selbst bekommst du voll. Bei vollem Höchstsatz bringt die Rente unterm Strich also meist nichts zusätzlich.",
   kinder: "Familienzuschlag fürs Kind gibt es nur, solange Kindergeld zusteht (meist bis 18, in Ausbildung oder Studium bis 25). Ältere Kinder trotzdem eintragen: Hast du sie als Beamter erzogen, gibt es den Kindererziehungszuschlag (§ 50a BeamtVG) – bis 36 Monate je Kind (vor 1992 geboren: 30), rund 127 € im Monat. Nur für den Elternteil, dem die Erziehung zugeordnet ist, und nur bis zum Höchstsatz.",
   eintritt: "Erster Tag als Beamter beim jetzigen Dienstherrn (Bund/Zoll), auch als Anwärter. Frühere Beamtenzeit bei einem Land oder einer Kommune trägst du unten unter „Zeiten vor dem jetzigen Dienstherrn“ ein.",
@@ -1405,11 +1409,21 @@ function kidsHtml() {
   h += `<button class="btn small" id="kidAdd">+ Kind</button><p class="note">„Kindergeld bis“ ist mit dem 18. Geburtstag vorbelegt – bei Ausbildung oder Studium auf bis zu 25 Jahre ändern.</p>`;
   return h;
 }
+function renteStamm() {
+  const d = state.daten;
+  let h = `<h4 class="sub">Gesetzliche Rente</h4>` + feld("renteOn", "Rentenzeiten vor der Verbeamtung?", "", [["", "–"], ["Ja", "Ja"], ["Nein", "Nein"]]);
+  if (d.renteOn !== "Ja") return h;
+  h += feld("renteBetrag", "Rente brutto (€/Monat)", "aus der jährlichen Renteninformation: „Höhe Ihrer künftigen Regelaltersrente“", "num", true);
+  let r = null; try { r = aktuell(); } catch (e) {}
+  if (r && r.ok) h += hatLuecke(r)
+    ? `<p class="note" style="margin:0 0 8px">Dein Satz: ${de(r.satzRoh, 2)} % – unter dem Höchstsatz. Die Rente füllt die Lücke teilweise; Erinnerungen zur Renteninformation sind an.${infoBtnT("rStat", "Bis zur Höchstgrenze des § 55 BeamtVG bekommst du Pension und Rente nebeneinander. Deshalb lohnt es sich, den Rentenverlauf jedes Jahr zu prüfen und Lücken (Ausbildung, Wehrdienst, Kindererziehung) klären zu lassen.")}</p>`
+    : `<p class="note" style="margin:0 0 8px">Du erreichst den Höchstsatz, also keine Versorgungslücke: keine Erinnerungen zur Renteninformation. Rentenantrag und Meldung bleiben Pflicht.${infoBtnT("rStat", "Bei vollem Satz (" + String(W().hoechstsatz).replace(".", ",") + " %) liegen Pension und Rente zusammen meist über der Höchstgrenze des § 55 BeamtVG, der Überschuss wird von der Pension abgezogen. Die Rente kommt trotzdem nur auf Antrag, und du musst sie melden (§ 62 BeamtVG). Beide Termine bleiben unter „Fristen“.")}</p>`;
+  return h;
+}
 function renteHtml() {
   const d = state.daten, on = d.renteOn === "Ja";
-  let h = `<label class="sw"><input type="checkbox" class="zchk" data-chk="renteOn"${on ? " checked" : ""}><span><b>Ich bekomme später eine gesetzliche Rente</b>${infoBtn("rente")}<small>z. B. aus Ausbildung oder Arbeit vor dem Beamtenverhältnis (mindestens 60 Monate Beiträge)</small></span></label>${infoBox("rente")}`;
-  if (!on) return h;
-  h += feld("renteBetrag", "Rente brutto (€/Monat)", "aus der jährlichen Renteninformation: „Höhe Ihrer künftigen Regelaltersrente“", "num", true);
+  if (!on) return `<p class="note" style="margin:0">Ausgeschaltet. Einstellen oben in den Stammdaten unter „Rentenzeiten vor der Verbeamtung?“.</p>`;
+  let h = `<p class="note" style="margin:0 0 6px">Rentenbetrag steht oben in den Stammdaten.${infoBtn("rente")}</p>${infoBox("rente")}`;
   h += feld("renteFrei", "davon aus freiwilligen Beiträgen (€/Monat)", "bleibt anrechnungsfrei (§ 55 Abs. 4) – meist 0", "num");
   h += feld("renteAb", "Rente ab", "leer = mit deiner Altersgrenze", "date");
   return h;
@@ -1462,7 +1476,7 @@ function fillDaten() {
   const stZul = [d.pz === "Ja" && !d.pzVon ? "Polizeizulage seit" : ""].filter(Boolean);
   h += `<section class="stamm"><h3>Stammdaten <span class="tg ${stOffen + stZul.length ? "req" : "def"}">${stOffen + stZul.length ? (stOffen + stZul.length) + " offen" : "vollständig"}</span></h3><p class="note" style="margin:0 0 6px">Das braucht die Berechnung. Einmal ausfüllen – alles Weitere unten ist freiwillig.</p>`;
   STAMM.forEach(([n, l, info, opts]) => h += feld(n, l, info, opts, REQ.includes(n)));
-  h += `<h4 class="sub">Zulagen, die für die Pension zählen</h4><p class="note" style="margin:0 0 6px">Schalter an, wenn du sie bekommst – dann erscheinen die Felder.</p>` + zulagenHtml("stamm") + `<h4 class="sub">Private Krankenversicherung</h4>` + feld("pkvHeute", "Mein PKV-Beitrag heute (€/Monat)", "freiwillig – wird vom Netto abgezogen", "num") + `</section>`;
+  h += `<h4 class="sub">Zulagen, die für die Pension zählen</h4><p class="note" style="margin:0 0 6px">Schalter an, wenn du sie bekommst – dann erscheinen die Felder.</p>` + zulagenHtml("stamm") + `<h4 class="sub">Private Krankenversicherung</h4>` + feld("pkvHeute", "Mein PKV-Beitrag heute (€/Monat)", "freiwillig – wird vom Netto abgezogen", "num") + renteStamm() + `</section>`;
   if (modus() === "einfach") h += `<p class="note" style="margin:-4px 4px 10px">Modus Einfach: nur die wichtigsten Felder. Vordienstzeiten, Teilzeit, Rente und Steuern gibt es im Modus Experte (oben auf der Startseite umschalten).</p>`;
   DGROUPS.forEach(([g, items], gi) => {
     if (modus() === "einfach" && !DG_EINFACH.includes(g)) return;

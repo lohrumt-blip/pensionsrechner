@@ -54,6 +54,7 @@ Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz
 - **Version 2.28:** Neuer Bereich „Pensionsaufbesserung: private Vorsorge“ – ETF-Sparplan, Altersvorsorgedepot ab 2027 (Zulagen nach Altersvorsorgereformgesetz), Riester-Bestand, freiwillige Rentenbeiträge (anrechnungsfrei nach § 55 BeamtVG), Basisrente mit Höchstbetrag für Beamte, private Rentenversicherung, Immobilie; Tabelle „Was bringt ein früher Start?“
 - **Version 2.29:** Datenschutzhinweis beim ersten Öffnen (kurz + ausführliche Datenschutzerklärung nach Art. 13 DSGVO, § 25 TDDDG, Eigenverantwortung bei PDFs und Sicherungen, Haftungsausschluss), jederzeit unter ⚙; Knopf „Alle Daten löschen“
 - **Version 2.30:** ⓘ an fälligen Terminen (was ist zu prüfen/zu tun), doppelte Hinweise aufgeräumt, Erklärtext am Bundesland korrigiert
+- **Version 2.31:** Stammdaten-Frage „Rentenzeiten vor der Verbeamtung?“; Renten-Erinnerungen (Renteninformation, Kontenklärung) nur bei Versorgungslücke, bei „Nein“ keine Renten-Hinweise und keine Gegenrechnung
 
 📖 **Anleitung mit Bildern:** [docs/Anleitung.pdf](docs/Anleitung.pdf)
 - Alle Gesetzeswerte (auch die neuen) stehen in `werte.json` und werden mit „Werte aktualisieren“ übernommen
