@@ -46,6 +46,7 @@ Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz
 - **Version 2.19:** Anschrift als umrandeter Block mit Straße, PLZ und Ort (alte Anschrift wird automatisch übernommen); in den Anträgen sauber zweizeilig
 - **Version 2.20:** Briefkopf der Anträge neu (Absender links, Personalnummer/Datum/Ort rechts, Trennlinie, Empfänger abgesetzt); Dienstanschrift als eigener Block und Auswahl „Absender: Privat-/Dienstanschrift“; Antrag 45 Jahre listet die Zeiten bis zum beantragten Ruhestand
 - **Version 2.21:** Haken „als Absender verwenden“ direkt an Privat- und Dienstanschrift; Umschalter privat/dienstlich auch bei „Anträge und Vorlagen“
+- **Version 2.22:** „Länger arbeiten“ neu gegliedert (Was bringt es, Zuschlag § 7a BBesG ab Erreichen des Höchstsatzes, Beförderung und 2-Jahres-Frist, Antrag); „Nebenverdienst und Hinzuverdienst“ mit Grenzen im Dienst (§ 99 BBG), im Ruhestand (§ 53 BeamtVG) und Anzeigepflicht (§ 105 BBG); Erklärung zu den 6 Ruhestands-Knöpfen per ⓘ, Doppeltipp oder langem Drücken
 
 📖 **Anleitung mit Bildern:** [docs/Anleitung.pdf](docs/Anleitung.pdf)
 - Alle Gesetzeswerte (auch die neuen) stehen in `werte.json` und werden mit „Werte aktualisieren“ übernommen

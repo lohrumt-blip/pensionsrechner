@@ -1,6 +1,6 @@
 {
  "app": "pensionsrechner",
- "stand": "2026-12-12",
+ "stand": "2026-12-13",
  "hinweis": "Neu in Version 2.0: Hinterbliebene, Beihilfe, Dienstunfall, Hinzuverdienst, Hinausschieben, Fristen. Besoldung 3,0 % (4/2025) und 2,8 % (5/2026) als Abschlag.",
  "quellen": [
   "https://www.gesetze-im-internet.de/beamtvg/",
@@ -17,7 +17,10 @@
   "https://www.gesetze-im-internet.de/surlv_2016/__19.html",
   "https://www.gesetze-im-internet.de/beamtvg/__49.html",
   "https://www.gesetze-im-internet.de/beamtvg/__14.html",
-  "https://www.gesetze-im-internet.de/azv/"
+  "https://www.gesetze-im-internet.de/azv/",
+  "https://www.gesetze-im-internet.de/bbesg/__7a.html",
+  "https://www.gesetze-im-internet.de/bbg_2009/__99.html",
+  "https://www.gesetze-im-internet.de/bbg_2009/__105.html"
  ],
  "werte": {
   "fz1": 181.36,
@@ -138,6 +141,13 @@
   "hinausMaxJahre": 3,
   "hinausZuschlag": 10,
   "hinausAntragMon": 6,
+  "hinausZuschlagBes": 5,
+  "nebenZeitAnteil": 20,
+  "nebenVerguetung": 40,
+  "wochenStd": 41,
+  "ruheAnzeigeJ": 5,
+  "ruheAnzeigeJRegel": 3,
+  "minijobAnzeigeMon": 2,
   "fristAuskunftAlter": 55,
   "fristAntragMon": 6,
   "fristRenteMon": 3,

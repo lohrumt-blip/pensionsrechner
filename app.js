@@ -5,8 +5,8 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.21";
-const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
+const APP_VERSION = "Version 2.22";
+const WERTE_STAND = "2026-12-13"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
 const num = P.num;
@@ -231,7 +231,7 @@ function render() {
   const d = state.daten, w = W();
   $("mSub").textContent = d.name ? d.name : "Pensionsrechner Bund";
   $("maxBox").innerHTML = `<label class="sw" style="margin:10px 0 0"><input type="checkbox" class="zchk" id="maxChk"${state.auswahl.max ? " checked" : ""}><span><b>Höchstmöglich rechnen</b><small>${laufbahn() === "gehobener Dienst" ? "A 13 + Amtszulage" : "A 9 + Amtszulage"}, Erfahrungsstufe 8 (Endstufe), Polizeizulage ruhegehaltfähig – ${esc(laufbahn())}</small></span></label>`;
-  $("artCh").innerHTML = ARTEN.map(([k, l, s]) => `<button class="ch${state.auswahl.art === k ? " on" : ""}" data-art="${k}">${l}<small>${s}</small></button>`).join("");
+  $("artCh").innerHTML = ARTEN.map(([k, l, s]) => `<button class="ch${state.auswahl.art === k ? " on" : ""}" data-art="${k}">${l}<small>${s}</small><span class="chi" data-artinfo="${k}" role="button" aria-label="Erklärung">i</span></button>`).join("");
   const showW = ["datum", "du", "hinaus"].includes(state.auswahl.art);
   $("wunschBox").hidden = !showW; $("duBox").hidden = state.auswahl.art !== "du"; $("duQualBox").hidden = state.auswahl.art !== "du" || state.auswahl.duDienst !== "Ja";
   $("wunschInfo").textContent = state.auswahl.art === "hinaus" ? "Ruhestand nach der Altersgrenze, höchstens 3 Jahre später (§ 53 BBG, Antrag spätestens 6 Monate vorher)" : "Beginn des Ruhestands, meist der 1. eines Monats";
@@ -346,8 +346,30 @@ function kuerzen(root) {
   });
 }
 document.addEventListener("click", e => { const b = e.target.closest("button.more"); if (!b) return; e.preventDefault(); e.stopPropagation(); const r = b.nextElementSibling; if (r) { r.hidden = !r.hidden; b.textContent = r.hidden ? "mehr" : "weniger"; b.setAttribute("aria-expanded", String(!r.hidden)); } }, true);
+// Erklärung zu den sechs Ruhestands-Knöpfen (ⓘ, Doppelklick oder langes Drücken)
+function artText(k) {
+  const w = W(), A = de(num(w.abschlagJahr) / 12, 1);
+  return ({
+    regel: "Altersgrenze: Der normale Ruhestand ohne Abschlag. Er beginnt automatisch nach dem Monat, in dem du die Altersgrenze erreichst (67, für ältere Jahrgänge etwas früher, § 51 BBG). Du brauchst keinen Antrag.",
+    antrag: "Antrag ab " + w.antragsalter + ": Du kannst auf eigenen Antrag früher gehen (§ 52 Abs. 3 BBG). Dafür gibt es einen Abschlag von " + A + " % je Monat vor der Altersgrenze, höchstens " + de(w.abschlagMaxAntrag, 1) + " %, lebenslang. Mit 45 Jahren ab " + w.frei45Alter + " ohne Abschlag.",
+    sb: "Schwerbehindert: Mit Schwerbehinderung (GdB ab 50) kannst du auf Antrag schon ab " + w.sbAlter + " gehen (§ 52 Abs. 1 BBG). Der Abschlag ist niedriger: " + A + " % je Monat vor dem 65. Geburtstag, höchstens " + de(w.abschlagMax, 1) + " %. Den Ausweis brauchst du schon beim Antrag.",
+    datum: "Wunschtermin: Du wählst selbst ein Datum zwischen dem frühesten Antrag und der Altersgrenze. Die App rechnet den Abschlag passend dazu. Praktisch, um zu sehen, was ein paar Monate später bringen.",
+    du: "Dienstunfähig: Ruhestand, weil du aus gesundheitlichen Gründen nicht mehr dienstfähig bist – in jedem Alter (§ 44 BBG). Abschlag " + A + " % je Monat vor dem 65. Geburtstag, höchstens " + de(w.abschlagMax, 1) + " %. Bis 60 wird Zeit hinzugerechnet, und es gibt eine Mindestversorgung. Bei einem Dienstunfall gibt es keinen Abschlag und ein höheres Unfallruhegehalt.",
+    hinaus: "Länger arbeiten: Auf Antrag bis zu " + w.hinausMaxJahre + " Jahre über die Altersgrenze hinaus (§ 53 BBG), Antrag spätestens " + w.hinausAntragMon + " Monate vorher. Mit Höchstsatz gibt es " + de(w.hinausZuschlag, 0) + " % Zuschlag aufs Grundgehalt, sonst steigt die Pension. Mehr unten im Bereich „Länger arbeiten und Altersteilzeit“."
+  })[k] || "";
+}
+const artInfo = k => confirmDlg(artText(k), "OK", () => {}, false);
+let artLang = null, artLangOk = false, artLetzt = {k: "", t: 0};
+$("artCh").addEventListener("touchstart", e => { const b = e.target.closest("[data-art]"); if (!b) return; artLangOk = false; clearTimeout(artLang); artLang = setTimeout(() => { artLangOk = true; artInfo(b.dataset.art); }, 550); }, {passive: true});
+["touchmove", "touchcancel"].forEach(ev => $("artCh").addEventListener(ev, () => clearTimeout(artLang), {passive: true}));
+$("artCh").addEventListener("touchend", e => { clearTimeout(artLang); if (artLangOk) { e.preventDefault(); artLangOk = false; } });
+$("artCh").addEventListener("contextmenu", e => { if (e.target.closest("[data-art]")) e.preventDefault(); });
 $("artCh").addEventListener("click", e => {
+  const ib = e.target.closest("[data-artinfo]"); if (ib) { e.preventDefault(); e.stopPropagation(); artInfo(ib.dataset.artinfo); return; }
   const b = e.target.closest("[data-art]"); if (!b) return;
+  const jetzt = Date.now(), doppelt = artLetzt.k === b.dataset.art && jetzt - artLetzt.t < 450;
+  artLetzt = {k: b.dataset.art, t: doppelt ? 0 : jetzt};
+  if (doppelt) { artInfo(b.dataset.art); return; }
   state.auswahl.art = b.dataset.art;
   if ((b.dataset.art === "datum" || b.dataset.art === "du") && (!state.auswahl.wunsch || state.auswahl.wunsch > (rechne("regel").beginn || ""))) { const r = rechne("antrag"); if (r.ok) state.auswahl.wunsch = r.beginn; }
   if (b.dataset.art === "hinaus") { const r = rechne("regel"); if (r.ok && !(state.auswahl.wunsch > r.beginn)) state.auswahl.wunsch = P.iso(P.addYears(P.D(r.beginn), 1)); }
@@ -458,30 +480,59 @@ function renderTools(r) {
   $("tzJSl").onchange = $("tzPSl").onchange = () => { persist(); render(); };
   // Länger arbeiten
   const rR = rechne("regel"); let hh = "";
+  const ix = (k, t) => { INFO[k] = t; return infoBtn(k); };
+  const H = num(w.hoechstsatz), maxJ = num(w.hinausMaxJahre) || 3, mj = s2 => dat(s2).slice(3);
   if (rR.ok && offenUndSichtbar("hinaus")) {
-    hh = `<div class="srow hd" style="grid-template-columns:minmax(0,.8fr) repeat(4,minmax(0,1fr))"><span>länger</span><span>Ruhestand</span><span>Satz</span><span>Pension</span><span>Zuschlag</span></div>`;
-    [0, 1, 2, 3].filter(n => n <= num(w.hinausMaxJahre)).forEach(n => {
-      const x = n ? rechne("hinaus", P.iso(P.addYears(P.D(rR.beginn), n))) : rR;
-      const zu = n ? (rR.satz >= num(w.hoechstsatz) - 1e-9 ? x.hinaus.zuschlag : 0) : 0;
-      hh += `<div class="srow" style="grid-template-columns:minmax(0,.8fr) repeat(4,minmax(0,1fr))"><span>${n ? "+" + n + " J." : "Altersgrenze"}</span><span>${dat(x.beginn)}</span><span>${de(x.satz)} %</span><span>${de(x.brutto, 0)} €</span><span>${zu ? "+" + de(zu, 0) + " €" : n ? "ab Höchstsatz" : "–"}</span></div>`;
+    const X = [0, 1, 2, 3].filter(n => n <= maxJ).map(n => n ? rechne("hinaus", P.iso(P.addYears(P.D(rR.beginn), n))) : rR);
+    const gc = "grid-template-columns:minmax(0,.8fr) repeat(4,minmax(0,1fr))";
+    hh = `<h4 class="sub" style="margin-top:4px">1. Was bringt es?${ix("hiWas", "Du arbeitest nach der Altersgrenze weiter, höchstens " + maxJ + " Jahre (§ 53 BBG). Solange bekommst du volle Besoldung statt Pension. Fehlen dir noch Jahre bis " + de(H) + " %, steigt deine spätere Pension mit jedem Jahr um " + String(w.steigerung).replace(".", ",") + " Prozentpunkte. Hast du den Höchstsatz schon, steigt die Pension nicht mehr – dafür gibt es den Zuschlag (Punkt 2). Voraussetzung: dein Antrag und dienstliches Interesse.")}</h4>${infoBox("hiWas")}
+      <div class="srow hd" style="${gc}"><span>länger</span><span>Ruhestand</span><span>Satz</span><span>Pension</span><span>Zuschlag</span></div>`;
+    X.forEach((x, n) => {
+      const zm = n ? x.hinaus.zuschlagMonate : 0, spaet = zm && x.hinaus.zuschlagAb > rR.beginn;
+      hh += `<div class="srow" style="${gc}"><span>${n ? "+" + n + " J." : "regulär"}</span><span>${dat(x.beginn)}</span><span>${de(x.satz)} %</span><span>${de(x.brutto, 0)} €</span><span>${zm ? "+" + de(x.hinaus.zuschlag, 0) + " €" + (spaet ? `<small style="display:block">ab ${mj(x.hinaus.zuschlagAb)}</small>` : "") : n ? "–" : ""}</span></div>`;
     });
-    const aktivBrutto = rR.summe; // Besoldung (ruhegehaltfähige Teile) ohne Faktor
-    const zu1 = rR.satz >= num(w.hoechstsatz) - 1e-9 ? rechne("hinaus", P.iso(P.addYears(P.D(rR.beginn), 1))).hinaus.zuschlag : 0;
-    hh += `<div class="zrow sum" style="margin-top:6px"><span>Mehr im Monat während des Hinausschiebens<small>Besoldung ${eur(aktivBrutto)}${zu1 ? " + Zuschlag " + eur(zu1) : ""} statt Pension ${eur(rR.brutto)} (brutto, ohne nicht ruhegehaltfähige Zulagen)</small></span><b>+${eur(aktivBrutto + zu1 - rR.brutto)}</b></div>
-      <p class="note">Hinausschieben (§ 53 BBG): auf deinen Antrag bis zu ${w.hinausMaxJahre} Jahre, wenn es im dienstlichen Interesse liegt. Antrag spätestens ${w.hinausAntragMon} Monate vor der Altersgrenze. Ist der Höchstsatz erreicht, gibt es ${de(w.hinausZuschlag, 0)} % Zuschlag aufs Grundgehalt (§ 7a BBesG, nicht ruhegehaltfähig). Ohne Höchstsatz steigt stattdessen die Pension weiter. Oben unter „Länger arbeiten“ kannst du ein Datum wählen.</p>
-      <h4 class="sub">Altersteilzeit</h4><p class="note" style="margin-top:0">Beim Bund gibt es derzeit keine neue Altersteilzeit: Sie war nur in Restrukturierungs- und Stellenabbaubereichen möglich und musste vor dem 1. 1. 2023 beginnen (§ 93 Abs. 3 BBG). Eine Alternative ist normale Teilzeit (Bereich „Teilzeit und Elternzeit“) oder Teilzeit beim Hinausschieben (§ 7a Abs. 3 BBesG).</p>`;
+    const aktivBrutto = rR.gruppe !== d.gruppe ? mit({amtSeit: ""}, {}, () => rechne("regel").summe) : rR.summe, x1 = X[1], zu1 = x1 && x1.hinaus.zuschlagMonate && x1.hinaus.zuschlagAb <= rR.beginn ? x1.hinaus.zuschlag : 0;
+    hh += `<div class="zrow sum" style="margin-top:6px"><span>Mehr im Monat, solange du länger arbeitest<small>Besoldung ${eur(aktivBrutto)}${zu1 ? " + Zuschlag " + eur(zu1) : ""} statt Pension ${eur(rR.brutto)} (brutto, ohne nicht ruhegehaltfähige Zulagen)</small></span><b>+${eur(aktivBrutto + zu1 - rR.brutto)}</b></div>`;
+    // 2. Zuschlag
+    const xm = X[X.length - 1], gg = xm.hinaus.gg;
+    let zt;
+    if (rR.satz >= H - 1e-9) zt = `Du hast den Höchstsatz schon an der Altersgrenze. Arbeitest du länger, bekommst du ab ${dat(rR.beginn)} jeden Monat <b>${eur(gg * num(w.hinausZuschlag) / 100)}</b> extra (${de(w.hinausZuschlag, 0)} % von ${eur(gg)} Grundgehalt).`;
+    else if (xm.hinaus.zuschlagMonate) zt = `Höchstsatz erst beim Länger-Arbeiten: Zuschlag ca. <b>${eur(gg * num(w.hinausZuschlag) / 100)}</b> im Monat ab ${dat(xm.hinaus.zuschlagAb)}, bis dahin steigt die Pension.`;
+    else zt = `Du erreichst den Höchstsatz auch mit +${maxJ} Jahren nicht. Dann gibt es keinen Zuschlag – dafür steigt deine Pension mit jedem Jahr (siehe Tabelle).`;
+    hh += `<h4 class="sub">2. Der Zuschlag (§ 7a BBesG)${ix("hiZu", "Der Zuschlag ist eine Belohnung fürs Länger-Arbeiten: " + de(w.hinausZuschlag, 0) + " % deines Grundgehalts zusätzlich zur normalen Besoldung, jeden Monat. Er wird nur gezahlt, wenn du die " + de(H) + " % schon erreicht hast – ab dem Monat nach der Altersgrenze, oder wenn du den Höchstsatz erst später erreichst, ab dem Monat danach. Er ist nicht ruhegehaltfähig: Er erhöht deine spätere Pension nicht, er endet mit dem Ruhestand. Selten: weitere " + de(w.hinausZuschlagBes, 0) + " %, wenn die oberste Dienstbehörde deine Aufgabe als unaufschiebbar einstuft (§ 7a Abs. 2). Arbeitest du beim Hinausschieben in Teilzeit, gibt es statt der Kürzung einen Teilzeit-Zuschlag aus der Pension, die dir zustünde (§ 7a Abs. 3).")}</h4>${infoBox("hiZu")}<p class="note" style="margin-top:0">${zt}</p>`;
+    // 3. Beförderung
+    const bj = num(w.amtsJahre) || 2;
+    hh += `<h4 class="sub">3. Beförderung in dieser Zeit${ix("hiBef", "Eine Beförderung bringt sofort mehr Besoldung (und einen höheren Zuschlag). Für die Pension zählt das neue Amt aber erst, wenn du es mindestens " + bj + " Jahre hattest, bevor der Ruhestand beginnt (§ 5 Abs. 3 BeamtVG). Sonst wird die Pension aus dem Amt davor berechnet. Ausnahme: Du schaffst die " + bj + " Jahre wegen eines Dienstunfalls nicht (§ 5 Abs. 4). Länger arbeiten kann also helfen, dass eine späte Beförderung noch für die Pension zählt. Auch die Erfahrungsstufen steigen weiter, bis Stufe 8 erreicht ist.")}</h4>${infoBox("hiBef")}
+      <p class="note" style="margin-top:0">Damit eine Beförderung für die Pension zählt, muss sie spätestens an diesem Tag wirksam sein:</p>`;
+    X.forEach((x, n) => { hh += `<div class="zrow"><span>${n ? "+" + n + " J." : "Altersgrenze"}: Ruhestand ${dat(x.beginn)}</span><b>${dat(P.iso(P.addYears(P.D(x.beginn), -bj)))}</b></div>`; });
+    if (d.amtSeit && d.gruppeVorher && d.gruppe) {
+      const zaehlt = P.iso(P.addYears(P.D(d.amtSeit), bj));
+      if (zaehlt <= rR.beginn) hh += `<p class="note">Deine Beförderung nach ${esc(d.gruppe)} am ${dat(d.amtSeit)} zählt schon an der Altersgrenze für die Pension. ✓</p>`;
+      else {
+        const xz = X.find(x => x.beginn >= zaehlt);
+        hh += `<p class="note">Deine Beförderung nach ${esc(d.gruppe)} am ${dat(d.amtSeit)} zählt erst bei einem Ruhestand ab ${dat(zaehlt)}.${xz ? ` Mit „${X.indexOf(xz) ? "+" + X.indexOf(xz) + " J." : ""}“ wäre sie dabei: Pension ${eur(xz.brutto)} statt ${eur(rR.brutto)}.` : " Das ist auch mit Länger-Arbeiten nicht zu schaffen."}</p>`;
+      }
+    } else hh += `<p class="note">Schon befördert? Trage unter Meine Daten → Dienst und Besoldung „Im jetzigen Amt seit“ und die Gruppe davor ein (Modus Experte), dann rechnet die App das für dich mit.</p>`;
+    // 4. Antrag
+    hh += `<h4 class="sub">4. Antrag und Frist</h4><p class="note" style="margin-top:0">Antrag spätestens ${w.hinausAntragMon} Monate vor der Altersgrenze (${dat(P.iso(P.addMonths(P.D(rR.beginn), -num(w.hinausAntragMon))))}), Musterantrag unter „Anträge“. Ein Datum wählst du oben bei „Länger arbeiten“.</p>
+      <h4 class="sub">Altersteilzeit</h4><p class="note" style="margin-top:0">Beim Bund gibt es derzeit keine neue Altersteilzeit: Sie musste vor dem 1. 1. 2023 beginnen (§ 93 Abs. 3 BBG). Alternativen: normale Teilzeit oder Teilzeit beim Hinausschieben (§ 7a Abs. 3 BBesG).</p>`;
   }
   $("tHinaus").innerHTML = hh;
-  setSum("hinaus", rR.ok ? (rR.satz >= num(w.hoechstsatz) - 1e-9 ? "Höchstsatz erreicht: +" + de(w.hinausZuschlag, 0) + " % Zuschlag beim Hinausschieben" : "Satz " + de(rR.satz) + " % – länger arbeiten erhöht die Pension") : "");
-  // Hinzuverdienst
+  setSum("hinaus", rR.ok ? (rR.satz >= H - 1e-9 ? "Höchstsatz erreicht: +" + de(w.hinausZuschlag, 0) + " % Zuschlag, Beförderung, Frist" : "Satz " + de(rR.satz) + " % – länger arbeiten erhöht die Pension") : "");
+  // Nebenverdienst und Hinzuverdienst
   const Z = r.hzv, ein = Math.max(0, num(d.hzvEink) || 0), oed = d.hzvOed === "Ja";
   const vor = P.hinzuverdienst(r, ein, Z.hg, w), nach = oed ? P.hinzuverdienst(r, ein, Z.hg1, w) : {grenze: Infinity, ruhen: 0, zahlbar: r.brutto, frei: Infinity};
-  $("tHzv").innerHTML = tf("hzvEink", "Hinzuverdienst brutto (€/Monat)", "Arbeitslohn, Selbständigkeit, Gewerbe – Jahresbetrag ÷ 12", "z. B. 1500") + tf("hzvOed", "Im öffentlichen Dienst?", "z. B. Angestellter beim Bund, Land, Kommune", "", JN) +
+  const endGG = d.gruppe ? P.grundgehalt(w, d.gruppe, 8) : 0, nvJahr = endGG * 12 * num(w.nebenVerguetung) / 100, nvStd = num(w.wochenStd) * num(w.nebenZeitAnteil) / 100;
+  const anzJ = Z.vorRegel ? w.ruheAnzeigeJ : w.ruheAnzeigeJRegel;
+  $("tHzv").innerHTML = `<h4 class="sub" style="margin-top:4px">1. Im Dienst (auch beim Länger-Arbeiten)${ix("nvDienst", "Nebentätigkeiten brauchen meist eine Genehmigung (§ 99 BBG). Sie wird in der Regel versagt, wenn sie mehr als ein Fünftel deiner Wochenarbeitszeit kostet oder alle Vergütungen zusammen über " + de(w.nebenVerguetung, 0) + " % deines Endgrundgehalts im Jahr liegen; Ausnahmen sind möglich. Ein Minijob ist genehmigungsfrei, muss aber " + w.minijobAnzeigeMon + " Monate vorher angezeigt werden. Ohne Genehmigung, aber mit Anzeige bei Bezahlung: schriftstellerische, wissenschaftliche, künstlerische und Vortragstätigkeit sowie Arbeit für Gewerkschaft oder Berufsverband (§ 100 BBG). Die Verwaltung eigenen Vermögens (z. B. Vermietung) ist frei.")}</h4>${infoBox("nvDienst")}
+    <div class="tiles">${tile("Vergütung höchstens", endGG ? eur(nvJahr) : "–", endGG ? "im Jahr (" + de(w.nebenVerguetung, 0) + " % Endgrundgehalt " + d.gruppe + ")" : "Besoldungsgruppe fehlt")}${tile("Zeit höchstens", de(nvStd, 1) + " Std.", "pro Woche (1/5 von " + de(w.wochenStd, 0) + " Std.)")}</div>
+    <h4 class="sub">2. Im Ruhestand${ix("hzvRuhe", "Grenze bis zur Altersgrenze: ruhegehaltfähige Dienstbezüge aus der Endstufe (mindestens das " + de(w.hzvA4Faktor, 1) + "-Fache von A 4) plus Familienzuschlag für Kinder. Bei Dienstunfähigkeit oder Schwerbehinderung vor der Altersgrenze nur " + de(H) + " % davon plus 14/12 der Minijob-Grenze. Was darüber liegt, wird von der Pension abgezogen, mindestens " + de(w.hzvMindest, 0) + " % der Pension bleiben (§ 53 BeamtVG). Ab der Altersgrenze zählt nur noch Arbeit im öffentlichen Dienst. Nicht angerechnet: Aufwandsentschädigungen, Werbungskosten, Jubiläumszuwendungen, schriftstellerische, wissenschaftliche, künstlerische und Vortragstätigkeit. Eine Rente wird extra nach § 55 angerechnet (Bereich „Gegenrechnung mit der Rente“).")}</h4>${infoBox("hzvRuhe")}` +
+    tf("hzvEink", "Hinzuverdienst brutto (€/Monat)", "Arbeitslohn, Selbständigkeit, Gewerbe – Jahresbetrag ÷ 12", "z. B. 1500") + tf("hzvOed", "Im öffentlichen Dienst?", "z. B. Angestellter beim Bund, Land, Kommune", "", JN) +
     `<div class="tiles">${Z.vorRegel ? tile("Grenze bis zur Altersgrenze", eur(Z.hg), Z.nr3 ? "§ 53 Abs. 2 Nr. 3" : "§ 53 Abs. 2 Nr. 1") + tile("Frei dazuverdienen", eur(vor.frei), "pro Monat ohne Kürzung") : ""}${tile("Ab Altersgrenze " + dat(Z.regel), oed ? eur(Z.hg1) : "unbegrenzt", oed ? "Grenze für öffentlichen Dienst" : "Privatwirtschaft wird nicht angerechnet")}</div>` +
     (ein > 0 ? (Z.vorRegel ? `<div class="zrow"><span>Pension + Hinzuverdienst bis zur Altersgrenze<small>${eur(r.brutto)} + ${eur(ein)} − Grenze ${eur(Z.hg)}</small></span><b>${vor.ruhen ? "−" + eur(vor.ruhen) : "keine Kürzung"}</b></div><div class="zrow sum"><span>Pension bleibt</span><b>${eur(vor.zahlbar)}</b></div>` : "") +
       `<div class="zrow"><span>Ab der Altersgrenze</span><b>${nach.ruhen ? "−" + eur(nach.ruhen) + " → " + eur(nach.zahlbar) : "keine Kürzung"}</b></div>` : "") +
-    `<p class="note">Grenze: ruhegehaltfähige Dienstbezüge aus der Endstufe (mindestens das 1,5-Fache von A 4) plus Familienzuschlag für Kinder${Z.nr3 ? "; bei Dienstunfähigkeit oder Schwerbehinderung vor der Altersgrenze nur 71,75 % davon plus " + eur(num(w.geringGrenze) * num(w.hzvGeringFaktor)) + " (14/12 der Minijob-Grenze)" : ""}. Was darüber liegt, wird von der Pension abgezogen, mindestens 20 % der Pension bleiben (§ 53 Abs. 5). Nicht angerechnet: Aufwandsentschädigungen, Werbungskosten, Jubiläumszuwendungen, schriftstellerische, wissenschaftliche, künstlerische Nebentätigkeiten (§ 100 Abs. 1 Nr. 2 BBG). Eine Rente wird extra nach § 55 angerechnet.</p>`;
-  setSum("hzv", Z.vorRegel ? "bis zur Altersgrenze ca. " + eur(vor.frei) + " im Monat frei" : "nach der Altersgrenze: Privatwirtschaft unbegrenzt");
+    `<h4 class="sub">3. Anzeigepflicht nach dem Dienst${ix("nvAnz", "Willst du im Ruhestand außerhalb des öffentlichen Dienstes etwas machen, das mit deiner Arbeit der letzten 5 Jahre zu tun hat (z. B. Zoll- oder Steuerberatung, Spedition), musst du das vorher anzeigen, möglichst 1 Monat vorher. Das gilt " + w.ruheAnzeigeJRegel + " Jahre nach Ruhestand ab der Altersgrenze, sonst " + w.ruheAnzeigeJ + " Jahre. Die Behörde kann die Tätigkeit untersagen, wenn dienstliche Interessen leiden (§ 105 BBG). Andere Jobs musst du nicht anzeigen.")}</h4>${infoBox("nvAnz")}<p class="note" style="margin-top:0">Bei dir: ${anzJ} Jahre ab Ruhestand, nur für Tätigkeiten mit Bezug zu deiner letzten Arbeit.</p>`;
+  setSum("hzv", (endGG ? "im Dienst bis " + eur(nvJahr) + "/Jahr · " : "") + (Z.vorRegel ? "Ruhestand bis Altersgrenze " + eur(vor.frei) + "/Monat frei" : "ab Altersgrenze Privatwirtschaft unbegrenzt"));
   // Kaufkraft
   const inf = isNaN(num(d.infl)) ? num(w.inflation) : num(d.infl), anp = isNaN(num(d.infAnp)) ? (num(w.dynamik) || 2) : num(d.infAnp);
   const base = r.brutto / (r.dynFaktor || 1), baseN = r.netto / (r.dynFaktor || 1), y0 = jahreBis(r.beginn);
@@ -643,7 +694,7 @@ document.querySelectorAll("details.acc[data-acc]").forEach(el => {
 
 // ---------- Ansicht: Einfach/Experte, Bereiche, Dunkelmodus
 const ACC = [["frei", "Früher ohne Abschlag?"], ["vgl", "Früher gehen? Vergleich nach Alter"], ["gegen", "Gegenrechnung mit der Rente"], ["verlauf", "Verlauf als Grafik"], ["ber", "Berechnung Schritt für Schritt"], ["tl", "Zeitstrahl: Jubiläen und Stufen"],
-  ["hinterbl", "Hinterbliebene"], ["bh", "Beihilfe und PKV im Ruhestand"], ["tz", "Teilzeit und Elternzeit"], ["hinaus", "Länger arbeiten und Altersteilzeit"], ["hzv", "Hinzuverdienst im Ruhestand"], ["inf", "Kaufkraft (Inflation)"],
+  ["hinterbl", "Hinterbliebene"], ["bh", "Beihilfe und PKV im Ruhestand"], ["tz", "Teilzeit und Elternzeit"], ["hinaus", "Länger arbeiten und Altersteilzeit"], ["hzv", "Nebenverdienst und Hinzuverdienst"], ["inf", "Kaufkraft (Inflation)"],
   ["szen", "Szenarien speichern und vergleichen"], ["antr", "Anträge und Vorlagen"], ["fristen", "Fristen und Erinnerungen"], ["vst", "Gespräch mit der Versorgungsstelle"]];
 const EINFACH = ["frei", "vgl", "gegen", "verlauf", "tl", "hinterbl", "antr", "fristen"];
 const DG_EINFACH = ["Zur Person (steht auf dem PDF)", "Familie und Kinder"];
@@ -1217,7 +1268,8 @@ const VGROUPS = [
   ["Beihilfe (§§ 6, 46 BBhV)", [["bhAktiv", "Bemessungssatz aktiv (%)", "§ 46 Abs. 2 Nr. 1"], ["bhAktivKinder", "… mit zwei und mehr Kindern (%)", "§ 46 Abs. 3"], ["bhRuhe", "Versorgungsempfänger (%)", "§ 46 Abs. 2 Nr. 2"], ["bhPartner", "Ehepartner (%)", "§ 46 Abs. 2 Nr. 3"], ["bhKind", "Kinder (%)", "§ 46 Abs. 2 Nr. 4"], ["bhPartnerGrenze", "Einkünftegrenze Ehepartner (€/Jahr)", "§ 6 Abs. 2"]]],
   ["Dienstunfall (§§ 36, 37 BeamtVG)", [["unfallPlus", "Erhöhung Ruhegehaltssatz (%-Punkte)", "§ 36 Abs. 3"], ["unfallMin", "Mindestsatz (%)", "§ 36 Abs. 3"], ["unfallMax", "Höchstsatz (%)", "§ 36 Abs. 3"], ["unfallA4Proz", "Mindestens … % aus A 4 Endstufe", "§ 36 Abs. 3 Satz 3"], ["unfallZurFaktor", "Anteil Zurechnungszeit", "§ 36 Abs. 2 (0,5 = Hälfte)"], ["unfallQual", "Erhöhtes Unfallruhegehalt (%)", "§ 37 Abs. 1"]]],
   ["Hinzuverdienst (§ 53 BeamtVG)", [["hzvA4Faktor", "Höchstgrenze mindestens … × A 4 Endstufe", "§ 53 Abs. 2 Nr. 1"], ["hzvMindest", "Mindestbelassung (%)", "§ 53 Abs. 5"], ["geringGrenze", "Geringfügigkeitsgrenze (€/Monat)", "§ 8 Abs. 1a SGB IV, 2026"], ["hzvGeringFaktor", "… davon × (14/12)", "§ 53 Abs. 2 Nr. 3"]]],
-  ["Länger arbeiten (§ 53 BBG, § 7a BBesG)", [["hinausMaxJahre", "Hinausschieben höchstens (Jahre)", "§ 53 Abs. 1 BBG"], ["hinausZuschlag", "Zuschlag aufs Grundgehalt (%)", "§ 7a Abs. 1 BBesG"], ["hinausAntragMon", "Antrag spätestens … Monate vorher", "§ 53 Abs. 1 BBG"]]],
+  ["Länger arbeiten (§ 53 BBG, § 7a BBesG)", [["hinausMaxJahre", "Hinausschieben höchstens (Jahre)", "§ 53 Abs. 1 BBG"], ["hinausZuschlag", "Zuschlag aufs Grundgehalt (%)", "§ 7a Abs. 1 BBesG"], ["hinausAntragMon", "Antrag spätestens … Monate vorher", "§ 53 Abs. 1 BBG"], ["hinausZuschlagBes", "Besonderer Zuschlag (%)", "§ 7a Abs. 2 BBesG"]]],
+  ["Nebentätigkeit (§§ 99, 105 BBG)", [["nebenVerguetung", "Vergütung höchstens (% Endgrundgehalt/Jahr)", "§ 99 Abs. 3 BBG"], ["nebenZeitAnteil", "Zeit höchstens (% der Wochenarbeitszeit)", "§ 99 Abs. 3 BBG"], ["wochenStd", "Wochenarbeitszeit (Std.)", "§ 3 AZV"], ["minijobAnzeigeMon", "Minijob anzeigen … Monate vorher", "§ 99 Abs. 6 BBG"], ["ruheAnzeigeJ", "Anzeigepflicht im Ruhestand (Jahre)", "§ 105 BBG"], ["ruheAnzeigeJRegel", "… ab Altersgrenze (Jahre)", "§ 105 BBG"]]],
   ["Dienstjubiläum (DJubV, SUrlV)", [["jub25", "Zuwendung 25 Jahre (€)", "§ 2 Abs. 2 DJubV"], ["jub40", "Zuwendung 40 Jahre (€)", "§ 2 Abs. 2 DJubV"], ["jub50", "Zuwendung 50 Jahre (€)", "§ 2 Abs. 2 DJubV"], ["jubUrlaub", "Sonderurlaub am Jubiläum (Arbeitstage)", "§ 19 Abs. 1 Nr. 3 SUrlV"]]],
   ["Private Krankenversicherung", [["pkvZuschlag", "Gesetzlicher Zuschlag bis 60 (%)", "§ 149 VAG"], ["pkvSteigerung", "Beitragssteigerung pro Jahr (%) – Mittelwert", "Annahme; PKV-Verband 2017–2027: 5,1 %"]]],
   ["Fristen (Empfehlungen) und Annahmen", [["fristAuskunftAlter", "Versorgungsauskunft ab Alter", "Empfehlung"], ["fristAntragMon", "Ruhestandsantrag … Monate vorher", "Empfehlung"], ["fristRenteMon", "Rentenantrag … Monate vorher", "Empfehlung DRV"], ["fristPkvMon", "PKV-Umstellung … Monate vorher", "Empfehlung"], ["inflation", "Inflation pro Jahr (%)", "Annahme für die Kaufkraft"]]],

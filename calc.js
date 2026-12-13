@@ -114,7 +114,8 @@ const WERTE = {
   // Hinzuverdienst § 53 BeamtVG
   hzvA4Faktor: 1.5, hzvMindest: 20, geringGrenze: 603, hzvGeringFaktor: 14 / 12,
   // Hinausschieben § 53 BBG, Zuschlag § 7a BBesG
-  hinausMaxJahre: 3, hinausZuschlag: 10, hinausAntragMon: 6,
+  hinausMaxJahre: 3, hinausZuschlag: 10, hinausAntragMon: 6, hinausZuschlagBes: 5,
+  nebenZeitAnteil: 20, nebenVerguetung: 40, wochenStd: 41, ruheAnzeigeJ: 5, ruheAnzeigeJRegel: 3, minijobAnzeigeMon: 2, // §§ 99, 105 BBG, § 3 AZV
   // Fristen (Empfehlungen, keine gesetzlichen Fristen außer Hinausschieben)
   fristAuskunftAlter: 55, fristAntragMon: 6, fristRenteMon: 3, fristPkvMon: 3,
   // Annahme Kaufkraft (keine Rechtsgröße)
@@ -482,6 +483,18 @@ function rechnePension(e, wIn, art, wunschDatum) {
   if (art === "hinaus") {
     out.hinaus = {monate: (ymd(beginn)[0] - ymd(tRegel)[0]) * 12 + ymd(beginn)[1] - ymd(tRegel)[1], gg: r2(grundgehalt(w, gruppe, st.stufe) * dyn)};
     out.hinaus.zuschlag = r2(out.hinaus.gg * num(w.hinausZuschlag) / 100);
+    // § 7a Abs. 1 BBesG: Zuschlag erst ab dem Monat nach Erreichen des Höchstsatzes
+    const jMax = num(w.hoechstsatz) / num(w.steigerung), jH = out.dienst.jahre;
+    let zAb = null;
+    if (jH >= jMax - 1e-9) {
+      const h = ende - Math.round((jH - jMax) * 365) * DAY;
+      const [hy, hm] = ymd(h), nach = Date.UTC(hy, hm, 1);
+      zAb = h < tRegel ? tRegel : nach;
+      if (zAb >= beginn) zAb = null;
+    }
+    out.hinaus.zuschlagAb = zAb != null ? iso(zAb) : "";
+    out.hinaus.zuschlagMonate = zAb != null ? (ymd(beginn)[0] - ymd(zAb)[0]) * 12 + ymd(beginn)[1] - ymd(zAb)[1] : 0;
+    out.hinaus.letzteBef = iso(addYears(beginn, -(num(w.amtsJahre) || 2)));
   }
   out.ok = true;
   return out;
@@ -631,6 +644,6 @@ function zeitstrahl(e, wIn) {
 }
 const fmt = x => (Math.round(x * 100) / 100).toLocaleString("de-DE", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
-const API = {zeiten45, Z45ART, hinterbliebene, hinzuverdienst, addYears, addMonths, tarif, versorgungsfreibetrag, steuerRechnen, TAB_GELTEND, TAB_ENTWURF, GRUPPEN, WERTE, rechnePension, zeitstrahl, regelGrenze, sbGrenze, stufeAm, jahreTage, ruhestandNach, num, D, iso};
+const API = {grundgehalt, zeiten45, Z45ART, hinterbliebene, hinzuverdienst, addYears, addMonths, tarif, versorgungsfreibetrag, steuerRechnen, TAB_GELTEND, TAB_ENTWURF, GRUPPEN, WERTE, rechnePension, zeitstrahl, regelGrenze, sbGrenze, stufeAm, jahreTage, ruhestandNach, num, D, iso};
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Pension = API;
 })(this);
