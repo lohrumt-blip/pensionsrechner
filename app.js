@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.32";
+const APP_VERSION = "Version 2.33";
 const WERTE_STAND = "2026-12-13"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -789,6 +789,7 @@ document.addEventListener("click", e => { if (e.target.closest("[data-ds]")) { e
 // ---------- Was ist neu?
 document.addEventListener("click", e => { if (e.target.closest("[data-neu]")) { e.preventDefault(); zeigeNeu(true); } });
 const NEU = [
+  ["2.33", ["Meine Daten: alle Eingabefelder gleich breit, Datumsfelder bleiben sauber im Rahmen (iPhone)"]],
   ["2.32", ["„Werte aktualisieren“ zeigt jetzt genau, welche Werte sich ändern, und den Werte-Stand", "Alle Gesetzeswerte (auch Rente, Altersvorsorgedepot, Steuer, Kirchensteuer, Zulagen in Texten) kommen aus der Werte-Datei"]],
   ["2.31", ["Meine Daten → Stammdaten: neue Frage „Rentenzeiten vor der Verbeamtung?“", "Renten-Erinnerungen nur noch bei einer echten Versorgungslücke, bei „Nein“ verschwinden alle Renten-Hinweise"]],
   ["2.30", ["ⓘ an jedem fälligen Termin auf der Startseite: was gemeint ist und was zu tun ist", "Doppelte Hinweise aufgeräumt, falscher Erklärtext am Bundesland korrigiert"]],

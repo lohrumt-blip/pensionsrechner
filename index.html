@@ -104,7 +104,12 @@ button{cursor:pointer}
 .set input,.set select{width:100%;font-size:17px;text-align:right;background:var(--input);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:6px 10px}
 .set.wide input,.set select{text-align:left}
 .set input.man{border-color:var(--acc)}
-.inx{position:relative;display:block;min-width:0}.inx input{padding-left:30px}.set:has(.inx){grid-template-columns:minmax(0,1fr) 172px}
+.inx{position:relative;display:block;min-width:0}.inx input{padding-left:30px}.set:has(.inx),.set:has(select){grid-template-columns:minmax(0,1fr) 172px}
+.set>*{min-width:0}
+.set input,.set select{box-sizing:border-box;max-width:100%;min-width:0}
+input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;box-sizing:border-box}
+.set input[type=date]{display:block;width:100%}
+.set input[type=date]::-webkit-date-and-time-value{text-align:right;margin:0}
 .inx .x{position:absolute;left:4px;top:50%;transform:translateY(-50%);width:24px;height:24px;border:0;border-radius:50%;background:var(--chip);color:var(--mute);font-size:12px;line-height:24px;padding:0;cursor:pointer}
 .tg{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:1px;white-space:nowrap}
 .tg.req{background:var(--accbg);color:light-dark(#9A4A10,#F4B084)}.tg.def{background:light-dark(#D7F0DF,#173524);color:var(--good)}.tg.own{background:var(--chip);color:var(--navy2)}
