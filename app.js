@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.27";
+const APP_VERSION = "Version 2.28";
 const WERTE_STAND = "2026-12-13"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -246,7 +246,7 @@ function render() {
   if (!r.ok) {
     ["cTage", "cJ", "cM", "cT", "eBrutto", "eSatz", "eJahre", "eAbs"].forEach(id => $(id).textContent = "–");
     $("cDatum").textContent = "Es fehlt: " + r.fehler.join(", "); $("eNetto").textContent = ""; $("eHeute").innerHTML = ""; $("erinn").innerHTML = ""; renderPlausi(); $("cChips").innerHTML = ""; $("eChips").innerHTML = "";
-    ["vgl", "tNetto", "tGegen", "dBez", "dZeit", "dBer", "tl", "hinw", "verlauf", "tHinterbl", "tBh", "tTz", "tHinaus", "tHzv", "tInf", "tFristen", "tVst"].forEach(id => $(id).innerHTML = "");
+    ["vgl", "tNetto", "tGegen", "dBez", "dZeit", "dBer", "tl", "hinw", "verlauf", "tHinterbl", "tBh", "tTz", "tHinaus", "tHzv", "tInf", "tVors", "tFristen", "tVst"].forEach(id => $(id).innerHTML = "");
     renderSzen(); $("meilen").innerHTML = ""; $("meilenSum").textContent = ""; $("hinwD").hidden = true; $("alterSl").innerHTML = ""; applyView();
     return;
   }
@@ -562,6 +562,7 @@ function renderTools(r) {
   if (sichtbar("fristen")) renderFristen(r, rR);
   renderErinn(r, rR); renderPlausi();
   if (sichtbar("netto")) renderNetto(r);
+  if (offenUndSichtbar("vors")) renderVors(r);
   if (sichtbar("frei")) renderFrei(r);
   if (sichtbar("gegen")) renderGegen(r);
   if ($("wegeD").open) renderWege(r);
@@ -666,9 +667,74 @@ document.addEventListener("click", e => {
   });
 });
 
+
+// ---------- Pensionsaufbesserung: private Vorsorge (Beispielrechnungen, keine Anlageberatung)
+function sparEnde(monat, jahre, renditeP) { const i = renditeP / 100 / 12, n = Math.round(jahre * 12); if (n <= 0) return 0; return i ? monat * (Math.pow(1 + i, n) - 1) / i : monat * n; }
+function entnahme(k, jahre, renditeP) { const i = renditeP / 100 / 12, n = jahre * 12; return i ? k * i / (1 - Math.pow(1 + i, -n)) : k / n; }
+function renderVors(r) {
+  const w = W(), d = state.daten, heute = todayIso();
+  const B = num(d.vBeitrag) > 0 ? num(d.vBeitrag) : 100, R = isNaN(num(d.vRendite)) || d.vRendite === undefined || d.vRendite === "" ? num(w.vorsRendite) : num(d.vRendite);
+  const inf = isNaN(num(d.infl)) ? num(w.inflation) : num(d.infl), ent = num(w.vorsEntnahmeJahre) || 20, rE = Math.min(R, 3);
+  const alter = d.geburt ? (P.D(heute) - P.D(d.geburt)) / (365.25 * 86400000) : 40, ruAlter = alter + jahreBis(r.beginn), n = Math.max(0, jahreBis(r.beginn));
+  const real = (x, j) => x / Math.pow(1 + inf / 100, j);
+  const steuerQ = num(w.abgeltung) / 100 * (1 - num(w.teilfreistellung) / 100);
+  const etf = j => { const k = sparEnde(B, j, R), ein = B * 12 * j, netto = k - Math.max(0, k - ein) * steuerQ; return {k, ein, netto}; };
+  let h = `<p class="note" style="margin-top:0"><b>Nur zur Orientierung – keine Anlage- oder Steuerberatung.</b> Beispielrechnungen mit festen Annahmen, echte Renditen schwanken. Vor einem Abschluss unabhängig beraten lassen (z. B. Verbraucherzentrale).${infoBtnT("vorsAll", "Alle Beträge werden in heutigem Geld gezeigt, also abzüglich " + de(inf, 1) + " % Inflation pro Jahr (änderbar unter „Kaufkraft“). Die Auszahlung rechnet mit " + ent + " Jahren Entnahme und " + de(rE, 1) + " % Rendite in dieser Zeit. Steuern sind vereinfacht. Die Pension allein deckt meist 65–75 % des letzten Nettos – private Vorsorge schließt diese Lücke.")}</p>
+    <div class="grid2">${tf("vBeitrag", "Monatlicher Beitrag (€)", "für alle Beispiele", "100")}${tf("vRendite", "Rendite pro Jahr (%)", "Annahme, z. B. Aktien-ETF", de(num(w.vorsRendite), 1))}</div>`;
+  // 1. Früher angefangen?
+  const starts = [25, 30, 35, 40, 45, 50, 55].filter(a => a < ruAlter - 1);
+  const col = "grid-template-columns:minmax(0,1.1fr) repeat(3,minmax(0,1fr))";
+  h += `<h4 class="sub">1. Was bringt ein früher Start?${infoBtnT("vorsStart", "So viel hättest du bei deinem Ruhestand mit " + eur(B) + " im Monat in einem Aktien-ETF mit " + de(R, 1) + " % Rendite – je nachdem, mit welchem Alter du angefangen hättest. Der Zinseszins macht den Unterschied: Wer 10 Jahre früher anfängt, hat oft doppelt so viel. Die markierte Zeile ist dein Start ab heute.")}</h4>
+    <div class="srow hd" style="${col}"><span>Start mit</span><span>eingezahlt</span><span>Vermögen*</span><span>pro Monat*</span></div>`;
+  const zeile = (lab, j, cur) => { const e = etf(j), kr = real(e.netto, j), m = entnahme(kr, ent, rE); return `<div class="srow${cur ? " cur" : ""}" style="${col}"><span>${lab}</span><span>${de(e.ein, 0)} €</span><span>${de(kr, 0)} €</span><span>${de(m, 0)} €</span></div>`; };
+  starts.filter(a => a < alter - 0.5).forEach(a => { h += zeile(a + " J.", ruAlter - a, false); });
+  h += n > 0.5 ? zeile("heute (" + Math.floor(alter) + ")", n, true) : "";
+  h += `<p class="note">* nach Abgeltungsteuer, in heutigem Geld; „pro Monat“ = Auszahlung über ${ent} Jahre ab dem Ruhestand.</p>`;
+  // 2. Modelle
+  h += `<h4 class="sub">2. Modelle im Überblick</h4>`;
+  const M = (id, titel, kurz, inhalt) => `<details class="opt vm"${state.offen["vm_" + id] ? " open" : ""} data-vm="${id}"><summary><b>${titel}</b><small>${kurz}</small></summary>${inhalt}</details>`;
+  // ETF
+  const e0 = etf(n), kr0 = real(e0.netto, n);
+  h += M("etf", "ETF-Sparplan (Depot)", "flexibel, günstig, Kursschwankungen", `<p class="note" style="margin-top:4px">Breit gestreuter Aktien-Indexfonds (z. B. Welt-Index), monatlich besparbar ab wenigen Euro, jederzeit verfügbar. Kosten meist unter 0,3 % im Jahr. Gewinne kosten Abgeltungsteuer (bei Aktienfonds sind 30 % steuerfrei), 1.000 € Sparerpauschbetrag pro Jahr. Risiko: Kurseinbrüche, daher eher für 10+ Jahre.</p>
+    <div class="tiles">${tile("Bis zum Ruhestand", eur(kr0), "nach Steuer, heutiges Geld")}${tile("Entnahme", eur(entnahme(kr0, ent, rE)), "pro Monat über " + ent + " Jahre")}</div>`);
+  // Altersvorsorgedepot
+  const nK = kinderHeute(), E = B * 12, gz = Math.min(E, num(w.avdGrenze1)) * num(w.avdSatz1) / 100 + Math.max(0, Math.min(E, num(w.avdGrenze2)) - num(w.avdGrenze1)) * num(w.avdSatz2) / 100;
+  const kz = nK * Math.min(E, num(w.avdKindMax)), nA = Math.max(0, n - Math.max(0, num(w.avdStartJahr) - +heute.slice(0, 4)));
+  const kA = sparEnde((Math.min(E, num(w.avdGrenze2)) + gz + kz) / 12, nA, R - num(w.avdKosten)) + sparEnde(Math.max(0, E - num(w.avdGrenze2)) / 12, nA, R - num(w.avdKosten));
+  h += M("avd", "Altersvorsorgedepot (neu ab " + w.avdStartJahr + ")", "Staat legt bis " + eur(num(w.avdGrenze1) * num(w.avdSatz1) / 100 + (num(w.avdGrenze2) - num(w.avdGrenze1)) * num(w.avdSatz2) / 100).replace(",00", "") + " im Jahr dazu", `<p class="note" style="margin-top:4px">Nachfolger der Riester-Rente (Altersvorsorgereformgesetz, ab 1. 1. ${w.avdStartJahr}). Auch Beamte sind förderberechtigt – dafür willigst du beim Dienstherrn in die Datenübermittlung ein. Zulage: ${de(w.avdSatz1, 0)} Cent je Euro bis ${de(w.avdGrenze1, 0)} € Eigenbeitrag im Jahr, ${de(w.avdSatz2, 0)} Cent je Euro bis ${de(w.avdGrenze2, 0)} €; Kinderzulage 1 € je Euro bis ${de(w.avdKindMax, 0)} € je Kind mit Kindergeld; Bonus ${de(w.avdEinsteiger, 0)} € für Einsteiger unter 25. Anlage in Fonds/ETF möglich, Standardprodukt mit höchstens ${de(w.avdKosten, 0)} % Kosten. Auszahlung erst im Alter (z. B. Auszahlplan bis 85), dann voll steuerpflichtig. Details regelt noch eine Verordnung.</p>
+    <div class="tiles">${tile("Deine Zulage", eur(gz + kz), "pro Jahr bei " + eur(E).replace(",00", "") + " Eigenbeitrag" + (nK ? " (mit " + nK + (nK === 1 ? " Kind)" : " Kindern)") : ""))}${tile("Bis zum Ruhestand", nA > 0 ? eur(real(kA, n)) : "–", nA > 0 ? "inkl. Zulagen, heutiges Geld, vor Steuer" : "Start erst " + w.avdStartJahr)}</div>
+    <p class="note">Am meisten bringt der Staat bei kleinen Beiträgen: bis ${de(w.avdGrenze1, 0)} € im Jahr (${de(num(w.avdGrenze1) / 12, 0)} € im Monat) gibt es 50 % dazu.</p>`);
+  // Riester
+  h += M("riester", "Riester-Rente (Bestand)", "keine neuen Verträge mehr ab " + w.avdStartJahr, `<p class="note" style="margin-top:4px">Bestehende Verträge laufen weiter. Du kannst sie ins neue Altersvorsorgedepot wechseln, ohne Zulagen zurückzuzahlen – vorher Kosten des Wechsels prüfen. Beamte waren und bleiben förderberechtigt. Tipp: Prüfen, ob die Zulagen jedes Jahr wirklich ankommen (Zulagenantrag bzw. Dauerzulagenantrag).</p>`);
+  // Freiwillige gesetzliche Rente
+  const rvB = Math.max(num(w.rvMinBeitrag), Math.min(num(w.rvMaxBeitrag), B)), ep = rvB * 12 / (num(w.rvSatz) / 100 * num(w.rvDurchschnitt)), jR = Math.floor(n);
+  const renteM = ep * jR * num(w.rvRentenwert);
+  h += M("grv", "Freiwillige Beiträge zur gesetzlichen Rente", "bleibt bei der Pension anrechnungsfrei", `<p class="note" style="margin-top:4px">Auch Beamte dürfen freiwillig einzahlen (§ 7 SGB VI): ${eur(num(w.rvMinBeitrag))} bis ${eur(num(w.rvMaxBeitrag))} im Monat, jederzeit änderbar. Vorteil: Die Rente aus freiwilligen Beiträgen wird <b>nicht</b> auf die Pension angerechnet (§ 55 BeamtVG), sie ist lebenslang, steigt mit den Rentenerhöhungen und hat Hinterbliebenenschutz. Voraussetzung für eine Rente: mindestens 5 Jahre Beiträge (Wartezeit) – frühere Zeiten aus Ausbildung oder Bundeswehr zählen mit. Die Rente ist größtenteils steuerpflichtig.</p>
+    <div class="tiles">${tile("Beitrag", eur(rvB), rvB !== B ? "auf Mindest-/Höchstbeitrag gesetzt" : "pro Monat")}${tile("Rente dafür", jR > 0 ? "ca. " + eur(renteM) : "–", jR > 0 ? "pro Monat nach " + jR + " Jahren, heutige Werte" : "")}</div>
+    ${jR > 0 && jR < 5 ? `<p class="note warn">Weniger als 5 Jahre: Rente nur, wenn du mit früheren Zeiten auf 60 Monate kommst.</p>` : ""}`);
+  // Rürup
+  let rr = "";
+  try {
+    const dyn = r.dynFaktor || 1, aB = (r.summe + (r.fzKinder || 0)) / dyn, PK = pkvSchaetzung(w), eff = Object.assign({}, datenEff(), {aktiv: true, pkv: PK ? PK.heute : 0});
+    const st = P.steuerRechnen(aB, +heute.slice(0, 4), eff, w), zve = st.zve || 0, grenz = zve > 0 ? (P.tarif(zve + 1200, w) - P.tarif(zve, w)) / 1200 : 0;
+    const maxAbz = Math.max(0, num(w.ruerupMax) - aB * 12 * num(w.rvSatz) / 100);
+    rr = `<div class="tiles">${tile("Absetzbar bis", eur(maxAbz).replace(",00", ""), "pro Jahr (Höchstbetrag minus " + de(w.rvSatz, 1) + " % deiner Besoldung)")}${tile("Steuer sparst du", "ca. " + de(grenz * 100, 0) + " %", "von jedem eingezahlten Euro (" + eur(E * grenz).replace(",00", "") + " bei " + eur(E).replace(",00", "") + "/Jahr)")}</div>`;
+  } catch (e) { rr = ""; }
+  h += M("ruerup", "Basisrente (Rürup)", "Steuervorteil jetzt, Steuer später", `<p class="note" style="margin-top:4px">Beiträge sind als Sonderausgaben absetzbar (§ 10 Abs. 3 EStG, ${eur(num(w.ruerupMax)).replace(",00", "")} im Jahr). Bei Beamten wird der Höchstbetrag um einen gedachten Rentenbeitrag von ${de(w.rvSatz, 1)} % der Besoldung gekürzt. Nachteile: nicht kündbar, nicht vererbbar (nur Hinterbliebenenschutz), nur als lebenslange Rente, später steuerpflichtig. Lohnt sich vor allem bei hohem Steuersatz.</p>${rr}`);
+  // Private Rentenversicherung
+  h += M("prv", "Private Rentenversicherung", "Sicherheit oder Fonds, oft teuer", `<p class="note" style="margin-top:4px">Klassisch mit Garantie (niedrige Verzinsung) oder fondsgebunden. Vorteil: lebenslange Rente, Langlebigkeitsschutz. Nachteil: Abschluss- und Verwaltungskosten fressen oft 1–2 % Rendite. Steuer: Rente nur mit dem Ertragsanteil (z. B. 17 % ab 67), Kapitalauszahlung nach 12 Jahren und ab 62 nur zur Hälfte steuerpflichtig. Vor Abschluss Effektivkosten vergleichen.</p>`);
+  // Immobilie
+  h += M("immo", "Eigene Immobilie und Sondertilgung", "mietfrei wohnen als „Rente“", `<p class="note" style="margin-top:4px">Wer im Ruhestand schuldenfrei wohnt, spart die Miete – oft der größte Ausgabenposten. Sondertilgungen vor dem Ruhestand senken Zinsen und machen dich früher schuldenfrei. Bausparen sichert Zinsen für später. Instandhaltung (ca. 1 % des Hauswerts im Jahr) einplanen. Mit Wohn-Riester bzw. dem neuen Altersvorsorgedepot kann geförderte Vorsorge auch in die Tilgung fließen.</p>`);
+  h += `<p class="note">Faustregel: zuerst Notgroschen (3 Monatsgehälter), dann Zulagen mitnehmen (Altersvorsorgedepot mit kleinem Beitrag), dann ETF für den Rest. Freiwillige Rentenbeiträge lohnen sich besonders, wenn schon Rentenzeiten da sind.</p>`;
+  $("tVors").innerHTML = h;
+  $("tVors").querySelectorAll("details[data-vm]").forEach(x => x.addEventListener("toggle", () => { state.offen["vm_" + x.dataset.vm] = x.open; persist(); }));
+  setSum("vors", "z. B. " + de(B, 0) + " €/Monat ab heute: ca. " + de(entnahme(kr0, ent, rE), 0) + " € im Monat extra");
+}
+
 // ---------- Was ist neu?
 document.addEventListener("click", e => { if (e.target.closest("[data-neu]")) { e.preventDefault(); zeigeNeu(true); } });
 const NEU = [
+  ["2.28", ["Neuer Bereich „Pensionsaufbesserung“: ETF, neues Altersvorsorgedepot, Riester, freiwillige Rente, Rürup, private Rente, Immobilie – mit kleinen Rechnern", "Tabelle: Was hätte ein früherer Start gebracht?"]],
   ["2.27", ["Erinnerungen: fällige Termine stehen oben auf der Startseite (mit „Erledigt“)", "Netto-Vergleich: letztes Gehalt gegen Pension, mit Steuern und PKV", "Pension in heutigem Geld direkt unter dem Betrag", "Prüfung der Eingaben: unstimmige Daten werden gemeldet", "Mehrere Profile, z. B. für Partner oder Kollegen (Meine Daten oben)", "Dieses Fenster „Was ist neu?“"]],
   ["2.26", ["Altersgrenze ohne Abschlag als Tabelle je Jahrgang", "Beförderung beim Länger-Arbeiten: geprüft und erklärt"]],
   ["2.22", ["Länger arbeiten neu gegliedert: Zuschlag, Beförderung, Frist", "Nebenverdienst im Dienst und im Ruhestand", "ⓘ an den 6 Ruhestands-Knöpfen (auch Doppeltipp oder lang drücken)"]]
@@ -829,14 +895,14 @@ $("meilenD").open = !!(state.offen && state.offen.meilen0); $("meilenD").addEven
 document.querySelectorAll("details.acc[data-acc]").forEach(el => {
   if (!state.offen) state.offen = {};
   el.open = !!state.offen[el.dataset.acc];
-  el.addEventListener("toggle", () => { state.offen[el.dataset.acc] = el.open; persist(); if (el.open && ["verlauf", "hinaus", "szen"].includes(el.dataset.acc)) render(); });
+  el.addEventListener("toggle", () => { state.offen[el.dataset.acc] = el.open; persist(); if (el.open && ["verlauf", "hinaus", "szen", "vors"].includes(el.dataset.acc)) render(); });
 });
 
 // ---------- Ansicht: Einfach/Experte, Bereiche, Dunkelmodus
 const ACC = [["frei", "Früher ohne Abschlag?"], ["vgl", "Früher gehen? Vergleich nach Alter"], ["netto", "Netto: Gehalt gegen Pension"], ["gegen", "Gegenrechnung mit der Rente"], ["verlauf", "Verlauf als Grafik"], ["ber", "Berechnung Schritt für Schritt"], ["tl", "Zeitstrahl: Jubiläen und Stufen"],
-  ["hinterbl", "Hinterbliebene"], ["bh", "Beihilfe und PKV im Ruhestand"], ["tz", "Teilzeit und Elternzeit"], ["hinaus", "Länger arbeiten und Altersteilzeit"], ["hzv", "Nebenverdienst und Hinzuverdienst"], ["inf", "Kaufkraft (Inflation)"],
+  ["hinterbl", "Hinterbliebene"], ["bh", "Beihilfe und PKV im Ruhestand"], ["tz", "Teilzeit und Elternzeit"], ["hinaus", "Länger arbeiten und Altersteilzeit"], ["hzv", "Nebenverdienst und Hinzuverdienst"], ["inf", "Kaufkraft (Inflation)"], ["vors", "Pensionsaufbesserung: private Vorsorge"],
   ["szen", "Szenarien speichern und vergleichen"], ["antr", "Anträge und Vorlagen"], ["fristen", "Fristen und Erinnerungen"], ["vst", "Gespräch mit der Versorgungsstelle"]];
-const EINFACH = ["frei", "vgl", "netto", "gegen", "verlauf", "tl", "hinterbl", "antr", "fristen"];
+const EINFACH = ["frei", "vgl", "netto", "gegen", "vors", "verlauf", "tl", "hinterbl", "antr", "fristen"];
 const DG_EINFACH = ["Zur Person (steht auf dem PDF)", "Familie und Kinder"];
 const F_EXPERTE = ["jubStart", "amtSeit", "gruppeVorher", "amtszulageVorher"];
 const modus = () => state.modus === "experte" ? "experte" : "einfach";

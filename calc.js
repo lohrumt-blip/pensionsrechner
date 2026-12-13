@@ -98,7 +98,11 @@ const WERTE = {
   s4: 0.42, d4: 11135.63, z4: 277825, s5: 0.45, d5: 19470.38,
   soliSatz: 5.5, soliFrei: 20350, soliMild: 11.9, // § 3, § 4 SolZG 1995, Freigrenze 2026 (Zusammenveranlagung doppelt)
   wkVers: 102, saPausch: 36, // § 9a Satz 1 Nr. 1 b, § 10c EStG
-  wkAN: 1230,             // § 9a Satz 1 Nr. 1 a EStG: Arbeitnehmer-Pauschbetrag (für den Netto-Vergleich aktiv)
+  wkAN: 1230,
+  // Private Vorsorge (Beispielrechnungen): Altersvorsorgedepot ab 2027 (Altersvorsorgereformgesetz), gesetzliche Rente 2026, Basisrente § 10 Abs. 3 EStG
+  avdStartJahr: 2027, avdSatz1: 50, avdGrenze1: 360, avdSatz2: 25, avdGrenze2: 1800, avdKindMax: 300, avdEinsteiger: 200, avdKosten: 1,
+  rvSatz: 18.6, rvMinBeitrag: 112.16, rvMaxBeitrag: 1571.70, rvRentenwert: 42.52, rvDurchschnitt: 51944, ruerupMax: 30826,
+  abgeltung: 26.375, teilfreistellung: 30, vorsRendite: 5, vorsEntnahmeJahre: 20,             // § 9a Satz 1 Nr. 1 a EStG: Arbeitnehmer-Pauschbetrag (für den Netto-Vergleich aktiv)
   vfbBasisJahr: 2023, vfbProz: 14.0, vfbMax: 1050, vfbZus: 315, vfbSchrittProz: 0.4, vfbSchrittMax: 30, vfbSchrittZus: 9, // § 19 Abs. 2 EStG
   kistSatz8: 8, kistSatz9: 9,
   // Hinterbliebene §§ 20, 24 BeamtVG
