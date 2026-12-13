@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.19";
+const APP_VERSION = "Version 2.20";
 const WERTE_STAND = "2026-12-12"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -859,10 +859,20 @@ function makeAntrag(typ) {
   let y = 70;
   const t = (s, o = {}) => { doc.setFont("helvetica", o.b ? "bold" : "normal"); doc.setFontSize(o.s || 10.5); const L = doc.splitTextToSize(pdfTxt(s), o.w || W0 - 2 * M); doc.text(L, o.x || M, y, {align: o.a || "left"}); y += (o.lh || 14.5) * L.length + (o.gap || 0); };
   const heute = todayIso(), geb = P.D(d.geburt), rg = P.regelGrenze(geb, w), tReg = P.iso(P.ruhestandNach(geb, rg.jahre, rg.monate));
-  // Absender
-  [d.name || "____________________", d.amtsbez, d.dienststelle, d.persNr ? "Personalnummer: " + d.persNr : "Personalnummer: __________", d.stellenz ? "Stellenzeichen: " + d.stellenz : null, d.strasse, [d.plz, d.ort].filter(Boolean).join(" ")].filter(Boolean).forEach(x => t(x, {lh: 13}));
-  y += 8; t((d.ort || "__________") + ", den " + dat(heute), {a: "right", x: W0 - M}); y += 10;
-  t("An die Dienststellenleitung", {lh: 13}); t((d.dienststelle || "__________") + " – auf dem Dienstweg –", {lh: 13}); y += 18;
+  // Briefkopf (angelehnt an DIN 5008): links Absender, rechts beschriftete dienstliche Angaben, darunter Empfänger
+  y = 64;
+  const dienstl = d.absender === "Dienstanschrift" && (d.dStrasse || d.dOrt);
+  const adr = dienstl ? [d.dienststelle, d.dStrasse, [d.dPlz, d.dOrt].filter(Boolean).join(" ")] : [d.strasse, [d.plz, d.ort].filter(Boolean).join(" ")];
+  t(d.name || "____________________", {b: true, s: 11.5, lh: 15, w: 270});
+  adr.filter(Boolean).forEach(x => t(x, {lh: 13.5, w: 270}));
+  const yL = y; let yR = 64; const XL = 380, XV = 460, ortB = dienstl ? d.dOrt : d.ort;
+  [["Personalnummer", d.persNr || "__________"], ["Datum", dat(heute)], ["Ort", ortB]].filter(x => x[1]).forEach(([l, v]) => {
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(110); doc.text(pdfTxt(l), XL, yR);
+    doc.setFontSize(9.5); doc.setTextColor(20); const L = doc.splitTextToSize(pdfTxt(v), W0 - M - XV); doc.text(L, XV, yR); yR += 13 * L.length;
+  });
+  doc.setTextColor(0);
+  y = Math.max(yL, yR) + 8; doc.setDrawColor(190); doc.setLineWidth(0.6); doc.line(M, y, W0 - M, y); y += 26;
+  t("An die", {lh: 13.5}); t("Dienststellenleitung", {lh: 13.5}); t(d.dienststelle || "__________", {lh: 13.5}); t("– auf dem Dienstweg –", {lh: 13.5}); y += 26;
   const a = aktuell();
   let betreff = "", text = [];
   if (typ === "antrag") {
@@ -894,7 +904,7 @@ function makeAntrag(typ) {
     text = ["Sehr geehrte Damen und Herren,", "hiermit beantrage ich nach § 49 Abs. 2 Satz 2 BeamtVG eine Vorabentscheidung darüber, welche der folgenden Zeiten als ruhegehaltfähige Dienstzeit berücksichtigt werden:", (z.length ? z.map(x => "– " + x).join("\n") : "– ____________________________________________"), "Nachweise (Zeugnisse, Dienstzeitbescheinigung, Wehrdienstbescheinigung) liegen bei bzw. werden nachgereicht."];
   }
   if (typ === "a45" || typ === "p45") {
-    const R = pruef45(), z = R.x.z45, ab = R.ab || R.t65;
+    const R = pruef45(), ab = R.ab || R.t65, z = typ === "a45" ? rechne("datum", ab).z45 : R.x.z45; // Zeiten bis zum beantragten Ruhestand
     const liste = z.liste.sort((a, b) => a.von < b.von ? -1 : 1).map(x => "– " + x.n + ": " + dat(x.von) + " bis " + dat(x.bis) + (x.anteil < 1 ? " (zu " + de(x.anteil * 100, 0) + " %)" : "")).concat(z.pausch ? ["– weitere Zeiten (Kindererziehung/Pflege/Pflichtbeiträge) pauschal: " + de(z.pausch, 2) + " Jahre"] : []);
     if (typ === "a45") {
       betreff = "Antrag auf Versetzung in den Ruhestand nach § 52 Abs. 3 BBG ohne Versorgungsabschlag (§ 14 Abs. 3 Satz 5 BeamtVG)";
@@ -1113,7 +1123,7 @@ function zulagenHtml(teil) {
 function gruppenStatus(g, items) {
   const d = state.daten, has = k => d[k] !== undefined && d[k] !== "";
   if (Array.isArray(items)) {
-    const keys = [].concat(...items.filter(x => x[0] && x[0][0] !== "#" && x[0] !== "KIDS").map(x => x[0] === "ADR" ? ["strasse", "plz", "ort"] : [x[0]]));
+    const keys = [].concat(...items.filter(x => x[0] && x[0][0] !== "#" && x[0] !== "KIDS").map(x => x[0] === "ADR" ? ["strasse", "plz", "ort", "dStrasse", "dPlz", "dOrt", "absender"] : [x[0]]));
     const offen = keys.filter(k => REQ.includes(k) && !has(k)).length, n = keys.filter(has).length;
     if (offen) return {cls: "open", txt: offen + (offen === 1 ? " Pflichtfeld offen" : " Pflichtfelder offen")};
     if (items.some(x => x[0] === "KIDS")) { const k = (d.kids || []).length; return {cls: k || has("fz1") ? "done" : "", txt: (d.fz1 === "Ja" ? "verheiratet" : has("fz1") ? "nicht verheiratet" : "Familienstand") + " · " + (k ? k + (k === 1 ? " Kind" : " Kinder") + (d.kidsOn === "Nein" ? " (aus)" : "") : "keine Kinder")}; }
@@ -1145,7 +1155,9 @@ function fillDaten() {
     else if (items === "TZ") {}
     else items.forEach(([n, l, info, opts]) => {
       if (n === "KIDS") { h += kidsHtml(); return; }
-      if (n === "ADR") { h += `<div class="adr"><h4 class="sub" style="margin-top:0">Anschrift <small>für die Anträge</small></h4>` + feld("strasse", "Straße und Hausnummer", "", "text") + `<div class="adr2">` + feld("plz", "PLZ", "", "text") + feld("ort", "Ort", "", "text") + `</div></div>`; return; }
+      if (n === "ADR") { h += `<div class="adr"><h4 class="sub" style="margin-top:0">Privatanschrift</h4>` + feld("strasse", "Straße und Hausnummer", "", "text") + `<div class="adr2">` + feld("plz", "PLZ", "", "text") + feld("ort", "Ort", "", "text") + `</div></div>`
+        + `<div class="adr"><h4 class="sub" style="margin-top:0">Dienstanschrift</h4>` + feld("dStrasse", "Straße und Hausnummer", "", "text") + `<div class="adr2">` + feld("dPlz", "PLZ", "", "text") + feld("dOrt", "Ort", "", "text") + `</div></div>`
+        + feld("absender", "Absender in den Anträgen", "", ["Privatanschrift", "Dienstanschrift"]); return; }
       if (n[0] === "#") { h += `<h4 class="sub">${esc(n.slice(1))}${infoBtn(l)}</h4>${infoBox(l)}`; return; }
       h += feld(n, l, info, opts, REQ.includes(n));
     });
