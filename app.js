@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.35";
+const APP_VERSION = "Version 2.36";
 const WERTE_STAND = "2026-12-13"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -790,6 +790,7 @@ document.addEventListener("click", e => { if (e.target.closest("[data-ds]")) { e
 // ---------- Was ist neu?
 document.addEventListener("click", e => { if (e.target.closest("[data-neu]")) { e.preventDefault(); zeigeNeu(true); } });
 const NEU = [
+  ["2.36", ["Neu sortiert nach Themen: Startseite mit Reitern Pension, Geld, Planen, Anträge", "Meine Daten mit Reitern Person, Besoldung, Zeiten, Familie, Rente & Steuer", "Einstellungen mit Reitern App, Werte, Sicherung", "Symbole statt langer Texte, Erklärungen hinter ⓘ"]],
   ["2.35", ["Neuer Bereich Barrierefreiheit unter ⚙: hoher Kontrast, Schriftgröße, Bewegung reduzieren, Vorlesen (auch ohne VoiceOver) und Anleitung für VoiceOver"]],
   ["2.34", ["Barrierefreiheit nach WCAG 2.1 AA: VoiceOver liest alle Felder und Info-Knöpfe vor, bessere Kontraste, Schrift folgt der iPhone-Textgröße, Tastatur und Fokus in Dialogen"]],
   ["2.33", ["Meine Daten: alle Eingabefelder gleich breit, Datumsfelder bleiben sauber im Rahmen (iPhone)"]],
@@ -969,13 +970,29 @@ const EINFACH = ["frei", "vgl", "netto", "gegen", "vors", "verlauf", "tl", "hint
 const DG_EINFACH = ["Zur Person (steht auf dem PDF)", "Familie und Kinder"];
 const F_EXPERTE = ["jubStart", "amtSeit", "gruppeVorher", "amtszulageVorher"];
 const modus = () => state.modus === "experte" ? "experte" : "einfach";
-const sichtbar = k => !(k === "gegen" && state.daten.renteOn === "Nein") && !(state.hidden && state.hidden[k]) && (modus() === "experte" || EINFACH.includes(k));
+// Startseite: Themen-Reiter
+const HTABS = [["pension", "🏛️", "Pension", ["meilen", "ber", "frei", "vgl", "verlauf", "tl"]], ["geld", "💶", "Geld", ["netto", "inf", "bh", "gegen", "vors"]], ["plan", "🗓️", "Planen", ["hinaus", "tz", "hzv", "hinterbl", "szen"]], ["antr", "📄", "Anträge", ["antr", "fristen", "vst"]]];
+const hTab = () => HTABS.some(t => t[0] === state.hTab) ? state.hTab : "pension";
+const tabVonAcc = k => (HTABS.find(t => t[3].includes(k)) || HTABS[0])[0];
+(function hTabsAufbauen() {
+  const bar = $("hTabs"); let nach = bar;
+  HTABS.forEach(([, , , ks]) => ks.forEach(k => { const el = k === "meilen" ? $("meilenD") : document.querySelector('details.acc[data-acc="' + k + '"]'); if (el) { nach.after(el); nach = el; } }));
+  bar.addEventListener("click", e => { const b = e.target.closest("[data-htab]"); if (!b) return; state.hTab = b.dataset.htab; persist(); render(); });
+  bar.addEventListener("keydown", e => { if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return; const i = HTABS.findIndex(t => t[0] === hTab()), j = (i + (e.key === "ArrowRight" ? 1 : HTABS.length - 1)) % HTABS.length; state.hTab = HTABS[j][0]; persist(); render(); bar.querySelector('[data-htab="' + state.hTab + '"]').focus(); });
+})();
+function renderHTabs() {
+  const t = hTab();
+  $("hTabs").innerHTML = HTABS.map(([k, ic, l, ks]) => { const n = ks.filter(x => x === "meilen" || sichtbarOhneTab(x)).length; return `<button role="tab" data-htab="${k}" class="${k === t ? "on" : ""}" aria-selected="${k === t}" tabindex="${k === t ? 0 : -1}" aria-label="${l}, ${n} Bereiche"><i aria-hidden="true">${ic}</i>${l}</button>`; }).join("");
+  $("meilenD").hidden = t !== "pension";
+}
+const sichtbarOhneTab = k => !(k === "gegen" && state.daten.renteOn === "Nein") && !(state.hidden && state.hidden[k]) && (modus() === "experte" || EINFACH.includes(k));
+const sichtbar = k => tabVonAcc(k) === hTab() && sichtbarOhneTab(k);
 const offenUndSichtbar = k => sichtbar(k) && !!(state.offen && state.offen[k]);
 function applyTheme() { const t = state.theme || "auto"; document.documentElement.style.colorScheme = t === "hell" ? "light" : t === "dunkel" ? "dark" : ""; }
 function applyView() {
   document.querySelectorAll("#modeSeg [data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === modus()));
   document.querySelectorAll("details.acc[data-acc]").forEach(el => el.hidden = !sichtbar(el.dataset.acc));
-  document.querySelectorAll("h2.grp").forEach(h => { let n = h.nextElementSibling, any = false; while (n && !n.matches("h2.grp, p.hint, #viewBtn2")) { if (n.matches("details.acc") && !n.hidden) any = true; n = n.nextElementSibling; } h.hidden = !any; });
+  renderHTabs();
 }
 $("modeSeg").addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (!b) return; state.modus = b.dataset.mode; persist(); render(); toast(b.dataset.mode === "experte" ? "Experte: alle Bereiche und Felder." : "Einfach: nur die wichtigsten Bereiche und Felder."); });
 function fillView() {
@@ -1160,7 +1177,7 @@ function renderFrei(r) {
   setSum("frei", best ? "Ohne Abschlag schon ab " + dat(P.iso(best)) + " möglich" : "Ohne Abschlag ab " + dat(P.iso(tReg)) + " – Wege geprüft");
 }
 $("tFrei").addEventListener("click", e => { if (e.target.closest("[data-chk45]")) { openChk(); return; } const b = e.target.closest("[data-take]"); if (!b) return; const [art, iso] = b.dataset.take.split("|"); state.auswahl.art = art; state.auswahl.wunsch = iso; persist(); render(); window.scrollTo({top: 0, behavior: "smooth"}); toast("Ruhestand ab " + dat(iso) + " übernommen."); });
-$("freiBtn").onclick = () => { const el = document.querySelector('details[data-acc="frei"]'); if (state.hidden) delete state.hidden.frei; el.hidden = false; el.open = true; el.scrollIntoView({behavior: "smooth", block: "start"}); };
+$("freiBtn").onclick = () => { state.hTab = "pension"; applyView(); const el = document.querySelector('details[data-acc="frei"]'); if (state.hidden) delete state.hidden.frei; el.hidden = false; el.open = true; el.scrollIntoView({behavior: "smooth", block: "start"}); };
 
 // ---------- Anträge und Vorlagen (vorausgefüllt)
 const ANTR = [
@@ -1318,6 +1335,10 @@ let dlgYes = null;
 function confirmDlg(text, yesLabel, fn, noLabel) { $("dlgT").style.whiteSpace = ""; $("dlgT").textContent = text; $("dlgYes").textContent = yesLabel; $("dlgNo").textContent = noLabel || "Abbrechen"; $("dlgNo").hidden = noLabel === false; dlgYes = fn; if (!$("dlg").classList.contains("open")) { fokusMerken(); $("dlg").classList.add("open"); lockScroll(); } fokusSetzen($("dlgYes")); }
 const dlgZu = () => { if ($("dlg").classList.contains("open")) { $("dlg").classList.remove("open"); unlockScroll(); fokusZurueck(); } };
 
+// ---------- Einstellungen: Reiter
+const STABS = [["app", "⚙️", "App", "App und Barrierefreiheit"], ["werte", "§", "Werte", "Werte und Gesetz"], ["sich", "💾", "Sicherung", "Sicherung"]];
+const sTab = () => STABS.some(t => t[0] === state.sTab) ? state.sTab : "app";
+document.addEventListener("click", e => { const b = e.target.closest("[data-stab]"); if (!b || !$("setBody").contains(b)) return; state.sTab = b.dataset.stab; persist(); fillWerte(); $("setBody").scrollTop = 0; });
 // ---------- Einstellungen „Barrierefreiheit“: Kontrast, Schriftgröße, Bewegung, Vorlesen
 const A11Y_FZ = {"": 1, gross: 1.15, sgross: 1.3, riesig: 1.5};
 function a11yAnwenden() {
@@ -1338,13 +1359,13 @@ function startVorlesen() {
 }
 function a11yHtml() {
   const a = state.a11y || {}, sw = (k, t, sub) => `<label class="sw"><input type="checkbox" class="zchk" data-a11y="${k}"${a[k] === "Ja" ? " checked" : ""}><span><b>${t}</b><small>${sub}</small></span></label>`;
-  return `${wAcc("Barrierefreiheit", [a.kontrast === "Ja" ? "hoher Kontrast" : "", a.schrift ? "große Schrift" : "", a.bewegung === "Ja" ? "ohne Animation" : "", a.vorlesen === "Ja" ? "Vorlesen an" : ""].filter(Boolean).join(" · ") || "Kontrast, Schrift, Vorlesen, VoiceOver")}`
+  return `<div class="sec"><h3>♿ Barrierefreiheit</h3>`
     + sw("kontrast", "Hoher Kontrast", "dunklere Schrift, kräftige Rahmen, reines Weiß bzw. Schwarz")
     + `<div class="set"><div class="lt">Schriftgröße<small>zusätzlich zur iPhone-Einstellung</small></div><select data-a11y="schrift">${[["", "Normal"], ["gross", "Groß"], ["sgross", "Sehr groß"], ["riesig", "Riesig"]].map(([v, l]) => `<option value="${v}"${(a.schrift || "") === v ? " selected" : ""}>${l}</option>`).join("")}</select></div>`
     + sw("bewegung", "Bewegung reduzieren", "keine Animationen beim Öffnen der Blätter")
     + (sagbar() ? sw("vorlesen", "Vorlesen", "liest ⓘ-Erklärungen beim Antippen vor – auch ohne VoiceOver")
       + (a.vorlesen === "Ja" ? `<div class="set"><div class="lt">Sprechtempo</div><select data-a11y="tempo">${[["0.8", "langsam"], ["", "normal"], ["1.2", "schnell"]].map(([v, l]) => `<option value="${v}"${(a.tempo || "") === v ? " selected" : ""}>${l}</option>`).join("")}</select></div><button class="btn small" data-sag="start" style="width:100%;margin:4px 0 8px">🔊 Startseite vorlesen (Resttage, Pension)</button>` : "") : "")
-    + `<h4 class="sub">VoiceOver (Bildschirmleser des iPhones)</h4><p class="note" style="margin:0">Eine Web-App kann VoiceOver nicht selbst ein- oder ausschalten – das geht nur in iOS:</p><ul style="margin:4px 0 6px;padding-left:18px;font-size:calc(14*var(--u))"><li>Einschalten: <b>Einstellungen → Bedienungshilfen → VoiceOver</b></li><li>Schneller: <b>Einstellungen → Bedienungshilfen → Kurzbefehl → VoiceOver</b>, dann Seitentaste dreimal drücken</li><li>Oder Siri: „VoiceOver einschalten“</li><li>Bedienen: einmal tippen = vorlesen, zweimal tippen = auslösen, mit drei Fingern wischen = blättern</li><li>Textgröße fürs ganze iPhone: <b>Bedienungshilfen → Anzeige &amp; Textgröße → Größerer Text</b></li></ul><p class="note" style="margin:0">Die App ist für VoiceOver vorbereitet: alle Felder, Knöpfe und Erklärungen haben Namen.</p></div></details>`;
+    + `<details class="opt" style="margin-top:8px"><summary>📱 VoiceOver und iPhone-Einstellungen</summary><p class="note" style="margin:6px 0 0">Eine Web-App kann VoiceOver nicht selbst ein- oder ausschalten – das geht nur in iOS:</p><ul style="margin:4px 0 6px;padding-left:18px;font-size:calc(14*var(--u))"><li>Einschalten: <b>Einstellungen → Bedienungshilfen → VoiceOver</b></li><li>Schneller: <b>Einstellungen → Bedienungshilfen → Kurzbefehl → VoiceOver</b>, dann Seitentaste dreimal drücken</li><li>Oder Siri: „VoiceOver einschalten“</li><li>Bedienen: einmal tippen = vorlesen, zweimal tippen = auslösen, mit drei Fingern wischen = blättern</li><li>Textgröße fürs ganze iPhone: <b>Bedienungshilfen → Anzeige &amp; Textgröße → Größerer Text</b></li></ul><p class="note" style="margin:0">Die App ist für VoiceOver vorbereitet: alle Felder, Knöpfe und Erklärungen haben Namen.</p></details></div>`;
 }
 document.addEventListener("click", e => {
   const s2 = e.target.closest("[data-sag]"); if (s2) { e.preventDefault(); startVorlesen(); return; }
@@ -1553,21 +1574,31 @@ function gruppenStatus(g, items) {
   if (items === "TZ") { const n = (d.teilzeit || []).length; return {cls: n ? "done" : "", txt: n ? n + " Zeitraum" + (n > 1 ? "e" : "") : "Vollzeit, nichts eingetragen"}; }
   return {cls: "", txt: ""};
 }
+// Meine Daten: Themen-Reiter
+const DTABS = [["stamm", "👤", "Person", "Stammdaten"], ["bes", "💶", "Besoldung", "Besoldung und Zulagen"], ["zeit", "⏱️", "Zeiten", "Dienstzeiten"], ["fam", "👪", "Familie", "Familie"], ["rst", "🧾", "Rente & Steuer", "Rente, Steuer und PKV"]];
+const DG_TAB = {"Zur Person (steht auf dem PDF)": "stamm", "Familie und Kinder": "fam", "Dienst und Besoldung": "bes", "Weitere Zulagen": "bes", "Zeiten vor dem jetzigen Dienstherrn": "zeit", "Teilzeit und Beurlaubung": "zeit", "Gesetzliche Rente": "rst", "Zuschläge und Versorgungsausgleich": "fam", "Brutto–Netto (Steuern und Versicherung)": "rst"};
+const dTab = () => DTABS.some(t => t[0] === state.dTab) ? state.dTab : "stamm";
 function fillDaten() {
-  const d = state.daten;
-  let h = profHtml() + renderPlausi(true) + `<p class="hint"><span class="tg req">Pflichtfeld</span> muss ausgefüllt sein · <span class="tg def">Wert hinterlegt</span> ist schon mit aktuellem Wert vorbelegt · Rest freiwillig · alles bleibt auf deinem Gerät.</p>`;
-  const stOffen = STAMM.filter(x => REQ.includes(x[0]) && !(d[x[0]] !== undefined && d[x[0]] !== "")).length;
-  const stZul = [d.pz === "Ja" && !d.pzVon ? "Polizeizulage seit" : ""].filter(Boolean);
-  h += `<section class="stamm"><h3>Stammdaten <span class="tg ${stOffen + stZul.length ? "req" : "def"}">${stOffen + stZul.length ? (stOffen + stZul.length) + " offen" : "vollständig"}</span></h3><p class="note" style="margin:0 0 6px">Das braucht die Berechnung. Einmal ausfüllen – alles Weitere unten ist freiwillig.</p>`;
-  STAMM.forEach(([n, l, info, opts]) => h += feld(n, l, info, opts, REQ.includes(n)));
-  h += `<h4 class="sub">Zulagen, die für die Pension zählen</h4><p class="note" style="margin:0 0 6px">Schalter an, wenn du sie bekommst – dann erscheinen die Felder.</p>` + zulagenHtml("stamm") + `<h4 class="sub">Private Krankenversicherung</h4>` + feld("pkvHeute", "Mein PKV-Beitrag heute (€/Monat)", "freiwillig – wird vom Netto abgezogen", "num") + renteStamm() + `</section>`;
-  if (modus() === "einfach") h += `<p class="note" style="margin:-4px 4px 10px">Modus Einfach: nur die wichtigsten Felder. Vordienstzeiten, Teilzeit, Rente und Steuern gibt es im Modus Experte (oben auf der Startseite umschalten).</p>`;
+  const d = state.daten, T = dTab();
+  const stOffen0 = STAMM.filter(x => REQ.includes(x[0]) && !(d[x[0]] !== undefined && d[x[0]] !== "")).length, zulOffen = d.pz === "Ja" && !d.pzVon ? 1 : 0;
+  const tOffen = {stamm: stOffen0, bes: zulOffen, rst: d.renteOn === "Ja" && !(num(d.renteBetrag) > 0) ? 1 : 0};
+  let h = `<div class="pltab dtab" role="tablist" aria-label="Themen">${DTABS.map(([k, ic, l, lang]) => `<button role="tab" data-dtab="${k}" class="${k === T ? "on" : ""}" aria-selected="${k === T}" tabindex="${k === T ? 0 : -1}" aria-label="${lang}${tOffen[k] ? ", " + tOffen[k] + " offen" : ""}"><i aria-hidden="true">${ic}</i>${l}${tOffen[k] ? `<span class="tdot">${tOffen[k]}</span>` : ""}</button>`).join("")}</div>`;
+  if (T === "stamm") h += profHtml() + renderPlausi(true);
+  h += `<p class="hint" style="margin:0 2px 8px"><span class="tg req">Pflicht</span> <span class="tg def">hinterlegt</span>${infoBtnT("legende", "Orange = Pflichtfeld, muss ausgefüllt sein. Grün = Wert hinterlegt, ist schon mit dem aktuellen Wert vorbelegt. Alles andere ist freiwillig. Deine Daten bleiben auf deinem Gerät.")}</p>`;
+  const stOffen = stOffen0;
+  const stZul = zulOffen ? ["Polizeizulage seit"] : [];
+  if (T === "stamm") { h += `<section class="stamm"><h3>Stammdaten <span class="tg ${stOffen ? "req" : "def"}">${stOffen ? stOffen + " offen" : "vollständig"}</span>${infoBtnT("stammI", "Das braucht die Berechnung. Einmal ausfüllen – alles in den anderen Reitern ist freiwillig und macht die Rechnung genauer.")}</h3>`;
+    STAMM.forEach(([n, l, info, opts]) => h += feld(n, l, info, opts, REQ.includes(n))); h += `</section>`; }
+  if (T === "bes") h += `<section class="stamm"><h3>Zulagen für die Pension <span class="tg ${stZul.length ? "req" : "def"}">${stZul.length ? stZul.length + " offen" : "ok"}</span>${infoBtnT("zulI", "Schalter an, wenn du die Zulage bekommst – dann erscheinen die Felder. Polizei- und Amtszulage zählen für die Pension.")}</h3>` + zulagenHtml("stamm") + `</section>`;
+  if (T === "rst") h += `<section class="stamm"><h3>Rente und PKV</h3>` + renteStamm().replace('<h4 class="sub">Gesetzliche Rente</h4>', "") + feld("pkvHeute", "Mein PKV-Beitrag heute (€/Monat)", "freiwillig – wird vom Netto abgezogen", "num") + `</section>`;
+  if (modus() === "einfach" && T !== "stamm") h += `<p class="note" style="margin:-4px 4px 10px">Modus Einfach: nur die wichtigsten Felder.${infoBtnT("einfI", "Vordienstzeiten, Teilzeit, Rente und Steuern gibt es im Modus Experte (oben auf der Startseite umschalten).")}</p>`;
   DGROUPS.forEach(([g, items], gi) => {
     if (modus() === "einfach" && !DG_EINFACH.includes(g)) return;
+    if ((DG_TAB[g] || "stamm") !== T) return;
     if (modus() === "einfach" && Array.isArray(items)) items = items.filter(x => !F_EXPERTE.includes(x[0]));
     if (Array.isArray(items) && !items.length) return;
     const st = gruppenStatus(g, items);
-    h += `<details class="acc dacc" data-dg="${gi}"${state.dOffen && state.dOffen[gi] ? " open" : ""}><summary><span class="at"><b>${esc(g)}</b><small class="${st.cls}">${esc(st.txt)}</small></span></summary><div class="ab">`;
+    h += `<details class="acc dacc" data-dg="${gi}"${state.dOffen && state.dOffen[gi] ? " open" : ""}><summary><span class="ai" aria-hidden="true">${({"Zur Person (steht auf dem PDF)": "🪪", "Familie und Kinder": "👶", "Dienst und Besoldung": "🏢", "Weitere Zulagen": "➕", "Zeiten vor dem jetzigen Dienstherrn": "🎖️", "Teilzeit und Beurlaubung": "⏳", "Gesetzliche Rente": "🌱", "Zuschläge und Versorgungsausgleich": "⚖️", "Brutto–Netto (Steuern und Versicherung)": "🧾"})[g] || "•"}</span><span class="at"><b>${esc(g)}</b><small class="${st.cls}">${esc(st.txt)}</small></span></summary><div class="ab">`;
     if (items === "ZULAGEN") h += zulagenHtml();
     else if (items === "RENTE") h += renteHtml();
     else if (items === "TZ") {}
@@ -1616,6 +1647,7 @@ $("datBody").addEventListener("change", e => {
   if (t) { const [k, f] = t.dataset.tz.split("|"); state.daten.teilzeit[+k][f] = t.value.trim(); persist(); render(); }
 });
 $("datBody").addEventListener("click", e => {
+  const dt = e.target.closest("[data-dtab]"); if (dt) { state.dTab = dt.dataset.dtab; persist(); fillDaten(); $("datBody").scrollTop = 0; return; }
   const kdel = e.target.closest("[data-kiddel]"); if (kdel) { state.daten.kids.splice(+kdel.dataset.kiddel, 1); persist(); fillDaten(); render(); return; }
   const ib = e.target.closest("[data-info]"); if (ib) { e.preventDefault(); const p = $("info-" + ib.dataset.info); if (p) p.hidden = !p.hidden; return; } const b = e.target.closest("[data-tzdel]"); if (b) { state.daten.teilzeit.splice(+b.dataset.tzdel, 1); persist(); fillDaten(); } });
 const openDaten = () => { fillDaten(); openSheet("datS"); };
@@ -1671,15 +1703,20 @@ const QUELLEN = [
   ["EStG § 32a (Tarif 2026) und § 19 Abs. 2 (Versorgungsfreibetrag)", "https://www.gesetze-im-internet.de/estg/__19.html"],
   ["Tarifformeln 2026 und Soli-Freigrenze", "https://meinrechner.eu/ratgeber/einkommensteuer-tabelle-2026/"],
   ["Dienstjubiläumsverordnung (DJubV)", "https://www.gesetze-im-internet.de/djubv/BJNR226700014.html"]];
-const wAcc = (t, sub) => `<details class="acc dacc" data-wg="${esc(t)}"${state.wOffen && state.wOffen[t] ? " open" : ""}><summary><span class="at"><b>${esc(t)}</b><small>${esc(sub)}</small></span></summary><div class="ab">`;
+const W_ICON = [[/^Besoldungstabelle/, "📊"], [/^Besoldung/, "💶"], [/^Ruhegehalt/, "🏛️"], [/^Hinterbliebene/, "❤️"], [/^Beihilfe/, "🩺"], [/^Dienstunfall/, "🚑"], [/^Hinzuverdienst/, "💼"], [/^Länger/, "⏩"], [/^Nebentätigkeit/, "🧰"], [/^Dienstjubiläum/, "🎉"], [/^Private Kranken/, "🏥"], [/^Fristen/, "⏰"], [/^Vorzeitiger/, "⏪"], [/^Altersgrenzen/, "🎂"], [/^Zulagen/, "➕"], [/^Polizeizulage/, "👮"], [/^Steuern/, "🧾"], [/^Arbeitszeit/, "🕒"], [/^Gesetzliche Rente/, "🌱"], [/^Nicht ruhegehalt/, "🚫"], [/^Quellen/, "📚"]];
+const wAcc = (t, sub) => { const ic = (W_ICON.find(([re]) => re.test(t)) || [, ""])[1]; return `<details class="acc dacc" data-wg="${esc(t)}"${state.wOffen && state.wOffen[t] ? " open" : ""}><summary>${ic ? `<span class="ai" aria-hidden="true">${ic}</span>` : ""}<span class="at"><b>${esc(t)}</b><small>${esc(sub)}</small></span></summary><div class="ab">`; };
 function fillWerte() {
   const w = W(), base = baseWerte(), u = state.update;
-  let h = `<div class="sec" style="padding:10px 12px"><h3 style="margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap">${APP_VERSION}<button class="btn small" data-neu>Was ist neu?</button><button class="btn small" data-ds>Datenschutz</button></h3><p class="note" style="margin:2px 0 0">Werte-Stand ${dat(state.basis && state.basis.stand || WERTE_STAND)}${state.basis && state.basis.hinweis ? " · " + esc(state.basis.hinweis) : ""}</p></div>`;
-  h += a11yHtml();
-  h += `<div class="sec"><h3>Werte aktualisieren</h3><p class="note" style="margin:0 0 8px">Holt die aktuelle Werte-Datei (Besoldungstabelle, Zulagen, Gesetzeswerte) aus dem GitHub-Repo. Deine eigenen Änderungen (orange umrandet) bleiben erhalten.</p>
+  const T = sTab();
+  let h = `<div class="verb"><span>${APP_VERSION} · Werte ${dat(state.basis && state.basis.stand || WERTE_STAND)}</span></div>`
+    + `<div class="pltab stb" role="tablist" aria-label="Einstellungen">${STABS.map(([k, ic, l, lang]) => `<button role="tab" data-stab="${k}" class="${k === T ? "on" : ""}" aria-selected="${k === T}" tabindex="${k === T ? 0 : -1}" aria-label="${lang}"><i aria-hidden="true">${ic}</i>${l}</button>`).join("")}</div>`;
+  h += `<div data-st="app"${T === "app" ? "" : " hidden"}>`
+    + `<div class="kach">${[["viewBtn3", "🧭", "Ansicht", "Einfach/Experte, Bereiche"], ["dsBtn2", "🔒", "Datenschutz", "Was mit deinen Daten passiert"], ["neuBtn2", "✨", "Was ist neu?", APP_VERSION]].map(([id, ic, t, sub]) => `<button class="kb" id="${id}"${id === "dsBtn2" ? " data-ds" : id === "neuBtn2" ? " data-neu" : ""}><i aria-hidden="true">${ic}</i><span><b>${t}</b><small>${esc(sub)}</small></span><em aria-hidden="true">›</em></button>`).join("")}</div>`
+    + a11yHtml() + `</div><div data-st="werte"${T === "werte" ? "" : " hidden"}>`;
+  h += `<div class="sec"><h3>🔄 Werte aktualisieren${infoBtnT("upHolt", "Holt die aktuelle Werte-Datei (Besoldungstabelle, Zulagen, Gesetzeswerte) aus dem GitHub-Repo. Deine eigenen Änderungen (orange umrandet) bleiben erhalten.")}</h3>
     <button class="btn pri" id="upNow" style="width:100%">Werte jetzt aktualisieren</button>
     <div class="set"><div class="lt">Beim Start automatisch prüfen<small>höchstens einmal am Tag</small></div><select id="upAuto">${JN.slice().reverse().map(o => `<option${o === (u.auto || "Ja") ? " selected" : ""}>${o}</option>`).join("")}</select></div>
-    <div class="set wide"><div class="lt">Adresse der Werte-Datei<small>leer = Standard (${esc(UPDATE_URL)})</small></div><input id="upUrl" value="${esc(u.url || "")}" placeholder="https://…/werte.json"></div>
+    <details class="opt"><summary>Erweitert: eigene Werte-Datei</summary><div class="set wide"><div class="lt">Adresse der Werte-Datei<small>leer = Standard (${esc(UPDATE_URL)})</small></div><input id="upUrl" value="${esc(u.url || "")}" placeholder="https://…/werte.json"></div></details>
     <p class="note">Werte-Stand: <b>${dat(state.basis && state.basis.stand || WERTE_STAND)}</b> · ${u.last ? "zuletzt geprüft " + new Date(u.last).toLocaleString("de-DE") : "noch nicht geprüft"}${infoBtnT("upWas", "Der Knopf holt die Werte-Datei aus dem GitHub-Repo. Darin stehen alle Gesetzes- und Versorgungswerte der App: Besoldungstabelle, Familienzuschlag, Zulagen, Ruhegehaltssatz, Abschläge, Altersgrenzen, Mindestversorgung, Hinterbliebene, Beihilfe, PKV-Zuschlag, Steuertarif, Soli, Kirchensteuer, Rente, Altersvorsorgedepot, Basisrente, Jubiläum, Fristen. Was die App rechnet und erklärt, nimmt diese Werte. Neue Werte gibt es, sobald die Datei im Repo aktualisiert wurde.")}</p>${u.letzte && u.letzte.liste ? `<details class="erinD plaus" style="margin-top:6px"><summary>Letzte Aktualisierung: Stand ${dat(u.letzte.stand)}, ${u.letzte.liste.length} Änderung${u.letzte.liste.length === 1 ? "" : "en"}</summary><ul style="margin:6px 0 0;padding-left:18px;font-size:13px">${u.letzte.liste.map(x => `<li>${esc(x)}</li>`).join("") || "<li>keine Beträge geändert</li>"}</ul></details>` : ""}</div>`;
   h += `${wAcc("Besoldungstabelle", "A 3 bis A 16, Stufen 1 bis 8")}<div class="set wide"><div class="lt">Welche Tabelle?<small>Geltend = was seit Mai 2026 als Abschlag gezahlt wird. Entwurf = Bundesalimentationsgesetz (noch nicht beschlossen).</small></div><select data-w="tabelle">${Object.values(TABN).map(o => `<option${o === w.tabelle ? " selected" : ""}>${esc(o)}</option>`).join("")}</select></div>`;
   const tk = w.tabelle === TABN.entwurf ? "entwurf" : "geltend", t = tab(tk), bt = baseTab(tk), own = state.tab[tk] || {};
@@ -1694,15 +1731,16 @@ function fillWerte() {
   h += `${wAcc("Nicht ruhegehaltfähig (zur Info)", "welche Zulagen nicht zählen")}<p class="note" style="margin:0">Zulage für Dienst zu ungünstigen Zeiten (DuZ), Wechselschicht- und Schichtzulage, Zulage für Dienst zu wechselnden Zeiten, Erschwerniszulagen nach EZulV, Prüfer-/Außendienstzulage Nr. 13, Mehrarbeitsvergütung, Auslandszuschläge. Die Polizeizulage ist seit 1. 1. 2024 wieder ruhegehaltfähig, wenn sie mindestens 10 Jahre bezogen wurde – auch wenn sie bei Ruhestandsbeginn nicht mehr gezahlt wird; maßgeblich ist der Betrag beim letzten Bezug (Vorbem. Nr. 3a Abs. 4).</p></div></details>`;
   h += `${wAcc("Quellen", "Gesetze und Tabellen, Stand " + dat(WERTE_STAND))}<ul class="src" style="margin:0;padding-left:18px">${QUELLEN.map(([n, u2]) => `<li><a href="${esc(u2)}" target="_blank" rel="noopener">${esc(n)}</a></li>`).join("")}</ul>
     <p class="note">${esc(state.basis && state.basis.hinweis || "Besoldung Bund: 3,0 % ab 1. 4. 2025 und 2,8 % ab 1. 5. 2026 werden nur als Abschlag unter Vorbehalt gezahlt; das Anpassungs- und Alimentationsgesetz war im Dezember 2026 noch nicht beschlossen. Sobald es verkündet ist, wird die Werte-Datei aktualisiert.")}</p></div></details>`;
-  h += `<div class="sec"><h3>Sicherung</h3><p class="note" style="margin:0 0 10px">Daten und eigene Werte als Datei sichern oder auf ein neues Handy übertragen.</p>
+  h += `</div><div data-st="sich"${T === "sich" ? "" : " hidden"}><div class="sec"><h3>💾 Sicherung${infoBtnT("sichI", "Daten und eigene Werte als Datei sichern oder auf ein neues Handy übertragen. Die Datei enthält persönliche Daten – sicher aufbewahren.")}</h3>
     <div class="grid2"><button class="btn" id="bkSave">Sicherung speichern</button><button class="btn" id="bkLoad">Sicherung laden</button></div>
     <button class="btn ghost" id="allDel" style="width:100%;margin-top:6px;color:#C0392B">Alle Daten löschen</button>
     <button class="btn ghost" id="setReset" style="width:100%;margin-top:6px">Eigene Werte auf Standard zurücksetzen</button>
-    <p class="note" id="syncSet">${esc(syncNote)}</p></div>`;
+    <p class="note" id="syncSet">${esc(syncNote)}</p></div></div>`;
   const sc = $("setBody").scrollTop;
   $("setBody").innerHTML = h; $("setBody").scrollTop = sc;
   $("setBody").querySelectorAll("details[data-wg]").forEach(el => el.addEventListener("toggle", () => { if (!state.wOffen) state.wOffen = {}; state.wOffen[el.dataset.wg] = el.open; persist(); }));
   $("upNow").onclick = () => checkUpdate(true);
+  $("viewBtn3").onclick = () => { closeSheet("setS"); openView(); };
   $("upAuto").onchange = e => { state.update.auto = e.target.value; persist(); };
   $("upUrl").onchange = e => { state.update.url = e.target.value.trim(); persist(); };
   $("bkSave").onclick = saveBackup; $("bkLoad").onclick = () => $("restoreIn").click();

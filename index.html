@@ -173,6 +173,26 @@ input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-width:1
 .acc[open]>summary::after{transform:rotate(-90deg)}
 .acc[open]>summary{border-bottom:1px solid var(--line)}
 .ai{width:38px;height:38px;border-radius:11px;background:var(--chip);color:var(--navy2);display:grid;place-items:center;font-weight:800;font-size:calc(14*var(--u));flex:none;letter-spacing:-1px}
+.acc .ai{font-size:calc(19*var(--u));letter-spacing:0;font-weight:400}
+.pltab{display:grid;gap:4px;background:var(--chip);border-radius:12px;padding:3px;margin:14px 0 10px}
+.pltab button{border:0;background:transparent;color:var(--ink);border-radius:9px;padding:6px 2px;font-weight:700;font-size:calc(12.5*var(--u));display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.15;overflow-wrap:anywhere;min-width:0}
+.pltab button i{font-style:normal;font-size:calc(19*var(--u))}
+.pltab button.on{background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.htab{grid-template-columns:repeat(4,minmax(0,1fr))}
+.verb{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;font-size:calc(12*var(--u));color:var(--mute);margin:0 2px 10px}
+.verb .vl{white-space:nowrap;margin-left:auto}
+.lnk{border:0;background:none;padding:2px 0;color:var(--navy2);font-weight:600;font-size:inherit;cursor:pointer}
+.kach{display:grid;gap:8px;margin-bottom:10px}
+.kb{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:var(--card);color:var(--ink);border-radius:14px;padding:12px;cursor:pointer}
+.kb i{font-style:normal;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--chip);font-size:calc(19*var(--u));flex:none}
+.kb span{flex:1;min-width:0}.kb b{display:block;font-size:calc(16*var(--u))}.kb small{display:block;color:var(--mute);font-size:calc(12.5*var(--u))}
+.kb em{font-style:normal;color:var(--mute);font-size:calc(22*var(--u))}
+#datS .pn,#setS .pn{height:94vh;height:94dvh}
+.dtab{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:0}
+.dtab button{font-size:calc(11*var(--u));overflow-wrap:normal;hyphens:manual;padding:6px 0}
+.stb{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0}
+.pltab button{position:relative}
+.tdot{position:absolute;top:2px;right:4px;min-width:16px;height:16px;border-radius:8px;background:var(--acc);color:#1a1a1a;font-size:calc(10.5*var(--u));line-height:16px;font-weight:800;padding:0 3px}
 .at{flex:1}.at b{display:block;font-size:calc(16*var(--u))}.at small{display:block;font-size:calc(13*var(--u));color:var(--mute)}
 .ab{padding:10px 14px 14px}
 .dacc>summary{padding:10px 12px}
@@ -279,15 +299,14 @@ a{color:var(--navy2)}
     <div class="chips" id="eChips"></div>
   </section>
 
-  <details class="acc" id="meilenD" data-acc0="meilen"><summary><span class="ai">✓</span><span class="at"><b>Meilensteine</b><small id="meilenSum"></small></span></summary><div class="ab"><div id="meilen"></div></div></details>
 
   <div class="sec">
     <h3>Wann in den Ruhestand?</h3>
     <div class="grid3" id="artCh"></div>
     <div id="alterSl"></div>
 
-    <div id="maxBox"></div>
     <details class="opt" id="optD"><summary id="optSum">Weitere Einstellungen</summary>
+    <div id="maxBox"></div>
     <div id="wunschBox" hidden style="margin-top:4px">
       <div class="set"><div class="lt">Ruhestand ab (Datum)<small id="wunschInfo">Beginn des Ruhestands, meist der 1. eines Monats</small></div><input type="date" id="wunsch"></div>
       <div class="set" id="duBox" hidden><div class="lt">Dienstunfähigkeit durch Dienstunfall<small>dann kein Abschlag (§ 14 Abs. 3 BeamtVG nur „nicht auf Dienstunfall beruhend“)</small></div><select id="duDienst"><option>Nein</option><option>Ja</option></select></div>
@@ -298,28 +317,26 @@ a{color:var(--navy2)}
     <details class="opt" id="wegeD"><summary>Wege, früher zu Hause zu bleiben</summary><div id="wege"></div></details>
     <details class="hinwD" id="hinwD" hidden><summary id="hinwSum"></summary><div id="hinw"></div></details>
   </div>
-
-  <h2 class="grp">Ergebnis im Detail</h2>
-  <details class="acc" data-acc="frei"><summary><span class="ai">0 %</span><span class="at"><b>Früher ohne Abschlag?</b><small id="sum-frei">alle gesetzlichen Wege – automatisch geprüft</small></span></summary><div class="ab"><div id="tFrei"></div></div></details>
-  <details class="acc" data-acc="vgl"><summary><span class="ai">⇆</span><span class="at"><b>Früher gehen? Vergleich nach Alter</b><small id="sum-vgl">Satz, Abschlag, brutto und netto je Alter</small></span></summary><div class="ab"><div class="mrow hd"><span>Alter</span><span>ab</span><span>Satz</span><span>Abschlag</span><span>Brutto</span><span>Netto</span></div><div id="vgl"></div><p class="note">Zeile antippen, um diesen Termin oben zu übernehmen. Jahre bis zur Altersgrenze sind weiter Dienstzeit, deshalb steigt der Satz bis zum Höchstsatz.</p></div></details>
-  <details class="acc" data-acc="netto"><summary><span class="ai">€</span><span class="at"><b>Netto: Gehalt gegen Pension</b><small id="sum-netto">Was bleibt im Ruhestand vom Netto?</small></span></summary><div class="ab"><div id="tNetto"></div></div></details>
-  <details class="acc" data-acc="gegen"><summary><span class="ai">⇄</span><span class="at"><b>Gegenrechnung mit der Rente</b><small id="sum-gegen">Füllt die gesetzliche Rente den Abschlag wieder auf?</small></span></summary><div class="ab"><div id="tGegen"></div></div></details>
-  <details class="acc" data-acc="verlauf"><summary><span class="ai">▁▃▆</span><span class="at"><b>Verlauf als Grafik</b><small id="sum-verlauf">Ruhegehaltssatz je Dienstjahr bis 71,75 %</small></span></summary><div class="ab"><div id="verlauf"></div></div></details>
-  <details class="acc" data-acc="ber"><summary><span class="ai">∑</span><span class="at"><b>Berechnung Schritt für Schritt</b><small id="sum-ber">Dienstbezüge, Dienstzeit, Abschlag, Steuern</small></span></summary><div class="ab"><h4 class="sub">Ruhegehaltfähige Dienstbezüge</h4><div id="dBez"></div><h4 class="sub">Ruhegehaltfähige Dienstzeit</h4><div id="dZeit"></div><h4 class="sub">Berechnung</h4><div id="dBer"></div></div></details>
-  <details class="acc" data-acc="tl"><summary><span class="ai">◷</span><span class="at"><b>Zeitstrahl: Jubiläen und Stufen</b><small id="sum-tl">25/40/50 Jahre, Stufenaufstiege, Altersgrenzen</small></span></summary><div class="ab"><div id="tl"></div></div></details>
-  <h2 class="grp">Planen und Absichern</h2>
-  <details class="acc" data-acc="hinterbl"><summary><span class="ai">♡</span><span class="at"><b>Hinterbliebene</b><small id="sum-hinterbl">Witwen-/Witwergeld und Waisengeld</small></span></summary><div class="ab"><div id="tHinterbl"></div></div></details>
-  <details class="acc" data-acc="bh"><summary><span class="ai">✚</span><span class="at"><b>Beihilfe und PKV im Ruhestand</b><small id="sum-bh">Beihilfe steigt auf 70 % – was kostet die PKV dann?</small></span></summary><div class="ab"><div id="tBh"></div></div></details>
-  <details class="acc" data-acc="tz"><summary><span class="ai">◐</span><span class="at"><b>Teilzeit und Elternzeit</b><small id="sum-tz">Was kostet ein Jahr weniger Arbeit an Pension?</small></span></summary><div class="ab"><div id="tTz"></div></div></details>
-  <details class="acc" data-acc="hinaus"><summary><span class="ai">⏩</span><span class="at"><b>Länger arbeiten und Altersteilzeit</b><small id="sum-hinaus">bis 3 Jahre: Zuschlag, Beförderung, Frist</small></span></summary><div class="ab"><div id="tHinaus"></div></div></details>
-  <details class="acc" data-acc="hzv"><summary><span class="ai">€+</span><span class="at"><b>Nebenverdienst und Hinzuverdienst</b><small id="sum-hzv">Wie viel darf ich dazuverdienen? (§ 99 BBG, § 53 BeamtVG)</small></span></summary><div class="ab"><div id="tHzv"></div></div></details>
-  <details class="acc" data-acc="inf"><summary><span class="ai">%</span><span class="at"><b>Kaufkraft (Inflation)</b><small id="sum-inf">Was ist die Pension in heutigen Euro wert?</small></span></summary><div class="ab"><div id="tInf"></div></div></details>
-  <h2 class="grp">Vergleichen und Vorbereiten</h2>
-  <details class="acc" data-acc="vors"><summary><span class="ai">↗</span><span class="at"><b>Pensionsaufbesserung: private Vorsorge</b><small id="sum-vors">ETF, Altersvorsorgedepot, freiwillige Rente, Rürup … mit Rechnern</small></span></summary><div class="ab"><div id="tVors"></div></div></details>
-  <details class="acc" data-acc="szen"><summary><span class="ai">▤</span><span class="at"><b>Szenarien speichern und vergleichen</b><small id="sum-szen">verschiedene Annahmen nebeneinander</small></span></summary><div class="ab"><div id="tSzen"></div></div></details>
-  <details class="acc" data-acc="antr"><summary><span class="ai">✎</span><span class="at"><b>Anträge und Vorlagen</b><small id="sum-antr">Musteranträge mit deinen Daten als PDF</small></span></summary><div class="ab"><div id="tAntr"></div></div></details>
-  <details class="acc" data-acc="fristen"><summary><span class="ai">⏰</span><span class="at"><b>Fristen und Erinnerungen</b><small id="sum-fristen">Anträge rechtzeitig stellen – auch als Kalendertermine</small></span></summary><div class="ab"><div id="tFristen"></div></div></details>
-  <details class="acc" data-acc="vst"><summary><span class="ai">📄</span><span class="at"><b>Gespräch mit der Versorgungsstelle</b><small id="sum-vst">PDF mit Daten, Zeiten und Fragen zum Mitnehmen</small></span></summary><div class="ab"><div id="tVst"></div></div></details>
+  <div class="pltab htab" role="tablist" id="hTabs" aria-label="Themen"></div>
+  <details class="acc" id="meilenD" data-acc0="meilen"><summary><span class="ai" aria-hidden="true">🏁</span><span class="at"><b>Meilensteine</b><small id="meilenSum"></small></span></summary><div class="ab"><div id="meilen"></div></div></details>
+  <details class="acc" data-acc="frei"><summary><span class="ai" aria-hidden="true">🆓</span><span class="at"><b>Früher ohne Abschlag?</b><small id="sum-frei">alle gesetzlichen Wege – automatisch geprüft</small></span></summary><div class="ab"><div id="tFrei"></div></div></details>
+  <details class="acc" data-acc="vgl"><summary><span class="ai" aria-hidden="true">⚖️</span><span class="at"><b>Früher gehen? Vergleich nach Alter</b><small id="sum-vgl">Satz, Abschlag, brutto und netto je Alter</small></span></summary><div class="ab"><div class="mrow hd"><span>Alter</span><span>ab</span><span>Satz</span><span>Abschlag</span><span>Brutto</span><span>Netto</span></div><div id="vgl"></div><p class="note">Zeile antippen, um diesen Termin oben zu übernehmen. Jahre bis zur Altersgrenze sind weiter Dienstzeit, deshalb steigt der Satz bis zum Höchstsatz.</p></div></details>
+  <details class="acc" data-acc="netto"><summary><span class="ai" aria-hidden="true">💶</span><span class="at"><b>Netto: Gehalt gegen Pension</b><small id="sum-netto">Was bleibt im Ruhestand vom Netto?</small></span></summary><div class="ab"><div id="tNetto"></div></div></details>
+  <details class="acc" data-acc="gegen"><summary><span class="ai" aria-hidden="true">🔁</span><span class="at"><b>Gegenrechnung mit der Rente</b><small id="sum-gegen">Füllt die gesetzliche Rente den Abschlag wieder auf?</small></span></summary><div class="ab"><div id="tGegen"></div></div></details>
+  <details class="acc" data-acc="verlauf"><summary><span class="ai" aria-hidden="true">📈</span><span class="at"><b>Verlauf als Grafik</b><small id="sum-verlauf">Ruhegehaltssatz je Dienstjahr bis 71,75 %</small></span></summary><div class="ab"><div id="verlauf"></div></div></details>
+  <details class="acc" data-acc="ber"><summary><span class="ai" aria-hidden="true">🧮</span><span class="at"><b>Berechnung Schritt für Schritt</b><small id="sum-ber">Dienstbezüge, Dienstzeit, Abschlag, Steuern</small></span></summary><div class="ab"><h4 class="sub">Ruhegehaltfähige Dienstbezüge</h4><div id="dBez"></div><h4 class="sub">Ruhegehaltfähige Dienstzeit</h4><div id="dZeit"></div><h4 class="sub">Berechnung</h4><div id="dBer"></div></div></details>
+  <details class="acc" data-acc="tl"><summary><span class="ai" aria-hidden="true">🗓️</span><span class="at"><b>Zeitstrahl: Jubiläen und Stufen</b><small id="sum-tl">25/40/50 Jahre, Stufenaufstiege, Altersgrenzen</small></span></summary><div class="ab"><div id="tl"></div></div></details>
+  <details class="acc" data-acc="hinterbl"><summary><span class="ai" aria-hidden="true">❤️</span><span class="at"><b>Hinterbliebene</b><small id="sum-hinterbl">Witwen-/Witwergeld und Waisengeld</small></span></summary><div class="ab"><div id="tHinterbl"></div></div></details>
+  <details class="acc" data-acc="bh"><summary><span class="ai" aria-hidden="true">🩺</span><span class="at"><b>Beihilfe und PKV im Ruhestand</b><small id="sum-bh">Beihilfe steigt auf 70 % – was kostet die PKV dann?</small></span></summary><div class="ab"><div id="tBh"></div></div></details>
+  <details class="acc" data-acc="tz"><summary><span class="ai" aria-hidden="true">⏳</span><span class="at"><b>Teilzeit und Elternzeit</b><small id="sum-tz">Was kostet ein Jahr weniger Arbeit an Pension?</small></span></summary><div class="ab"><div id="tTz"></div></div></details>
+  <details class="acc" data-acc="hinaus"><summary><span class="ai" aria-hidden="true">⏩</span><span class="at"><b>Länger arbeiten und Altersteilzeit</b><small id="sum-hinaus">bis 3 Jahre: Zuschlag, Beförderung, Frist</small></span></summary><div class="ab"><div id="tHinaus"></div></div></details>
+  <details class="acc" data-acc="hzv"><summary><span class="ai" aria-hidden="true">💼</span><span class="at"><b>Nebenverdienst und Hinzuverdienst</b><small id="sum-hzv">Wie viel darf ich dazuverdienen? (§ 99 BBG, § 53 BeamtVG)</small></span></summary><div class="ab"><div id="tHzv"></div></div></details>
+  <details class="acc" data-acc="inf"><summary><span class="ai" aria-hidden="true">🛒</span><span class="at"><b>Kaufkraft (Inflation)</b><small id="sum-inf">Was ist die Pension in heutigen Euro wert?</small></span></summary><div class="ab"><div id="tInf"></div></div></details>
+  <details class="acc" data-acc="vors"><summary><span class="ai" aria-hidden="true">🌱</span><span class="at"><b>Pensionsaufbesserung: private Vorsorge</b><small id="sum-vors">ETF, Altersvorsorgedepot, freiwillige Rente, Rürup … mit Rechnern</small></span></summary><div class="ab"><div id="tVors"></div></div></details>
+  <details class="acc" data-acc="szen"><summary><span class="ai" aria-hidden="true">🗂️</span><span class="at"><b>Szenarien speichern und vergleichen</b><small id="sum-szen">verschiedene Annahmen nebeneinander</small></span></summary><div class="ab"><div id="tSzen"></div></div></details>
+  <details class="acc" data-acc="antr"><summary><span class="ai" aria-hidden="true">✍️</span><span class="at"><b>Anträge und Vorlagen</b><small id="sum-antr">Musteranträge mit deinen Daten als PDF</small></span></summary><div class="ab"><div id="tAntr"></div></div></details>
+  <details class="acc" data-acc="fristen"><summary><span class="ai" aria-hidden="true">⏰</span><span class="at"><b>Fristen und Erinnerungen</b><small id="sum-fristen">Anträge rechtzeitig stellen – auch als Kalendertermine</small></span></summary><div class="ab"><div id="tFristen"></div></div></details>
+  <details class="acc" data-acc="vst"><summary><span class="ai" aria-hidden="true">🤝</span><span class="at"><b>Gespräch mit der Versorgungsstelle</b><small id="sum-vst">PDF mit Daten, Zeiten und Fragen zum Mitnehmen</small></span></summary><div class="ab"><div id="tVst"></div></div></details>
   <button class="btn ghost small" id="viewBtn2" style="width:100%;margin-top:4px">Bereiche ein- und ausblenden</button>
   <p class="hint" id="stand"></p>
 </main>
@@ -341,7 +358,7 @@ a{color:var(--navy2)}
 <section class="sheet" id="setS" aria-modal="true" role="dialog" aria-labelledby="setS-h">
   <div class="bd" data-close></div>
   <div class="pn">
-    <div class="sh"><h2 id="setS-h" tabindex="-1">Werte und Gesetz</h2><button class="btn pri small" data-close>Fertig</button></div>
+    <div class="sh"><h2 id="setS-h" tabindex="-1">Einstellungen</h2><button class="btn pri small" data-close>Fertig</button></div>
     <div class="sb" id="setBody"></div>
   </div>
 </section>
