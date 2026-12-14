@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.39";
+const APP_VERSION = "Version 2.40";
 const WERTE_STAND = "2026-12-13"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -790,6 +790,7 @@ document.addEventListener("click", e => { if (e.target.closest("[data-ds]")) { e
 // ---------- Was ist neu?
 document.addEventListener("click", e => { if (e.target.closest("[data-neu]")) { e.preventDefault(); zeigeNeu(true); } });
 const NEU = [
+  ["2.40", ["PDF-Vorschau zoomen: zwei Finger spreizen, doppelt tippen oder unten − / +.", "Optik an die Arbeitszeit-App angeglichen: Info-Knöpfe, Reiter und „Fertig“-Knopf sehen jetzt gleich aus."]],
   ["2.39", ["Vor dem Teilen fragt die App: mit Passwort verschlüsseln (AES-256) oder ohne – wichtig bei persönlichen Daten.", "Das Passwort nie im selben Chat oder in derselben Mail mitschicken – lieber anrufen oder per SMS."]],
   ["2.38", ["PDFs öffnen sich zuerst als Vorschau in der App – oben „Teilen“ schickt sie per Mail, WhatsApp usw.", "Seite antippen = größer"]],
   ["2.37", ["Einstellungen → App: Barrierefreiheit als aufklappbare Karte wie der Rest"]],
@@ -1578,7 +1579,7 @@ function gruppenStatus(g, items) {
   return {cls: "", txt: ""};
 }
 // Meine Daten: Themen-Reiter
-const DTABS = [["stamm", "👤", "Person", "Stammdaten"], ["bes", "💶", "Besoldung", "Besoldung und Zulagen"], ["zeit", "⏱️", "Zeiten", "Dienstzeiten"], ["fam", "👪", "Familie", "Familie"], ["rst", "🧾", "Rente & Steuer", "Rente, Steuer und PKV"]];
+const DTABS = [["stamm", "👤", "Person", "Person: Stammdaten"], ["bes", "💶", "Besoldung", "Besoldung und Zulagen"], ["zeit", "⏱️", "Zeiten", "Zeiten: Dienstzeiten"], ["fam", "👪", "Familie", "Familie"], ["rst", "🧾", "Rente & Steuer", "Rente & Steuer: Rente, Steuer und PKV"]];
 const DG_TAB = {"Zur Person (steht auf dem PDF)": "stamm", "Familie und Kinder": "fam", "Dienst und Besoldung": "bes", "Weitere Zulagen": "bes", "Zeiten vor dem jetzigen Dienstherrn": "zeit", "Teilzeit und Beurlaubung": "zeit", "Gesetzliche Rente": "rst", "Zuschläge und Versorgungsausgleich": "fam", "Brutto–Netto (Steuern und Versicherung)": "rst"};
 const dTab = () => DTABS.some(t => t[0] === state.dTab) ? state.dTab : "stamm";
 function fillDaten() {
@@ -1832,10 +1833,10 @@ async function pdfVorschau(blob, filename, title) {
   if (!v.classList.contains("open")) { fokusMerken(); v.classList.add("open"); lockScroll(); fokusSetzen($("pdfVT")); }
   try {
     const lib = await ladePdfJs(), doc = await lib.getDocument({data: new Uint8Array(await blob.arrayBuffer())}).promise;
-    body.innerHTML = `<p style="margin:0;color:#fff;font-size:12px;opacity:.9">Seite antippen = größer · oben „Teilen“ zum Senden</p>`; const breite = Math.min(body.clientWidth || 360, 760) - 16, dpr = Math.min(window.devicePixelRatio || 1, 3);
+    body.innerHTML = `<p style="margin:0;color:#fff;font-size:12px;opacity:.9">Zoomen: zwei Finger spreizen, doppelt tippen oder − / + · oben „Teilen“ zum Senden</p>`; if (window.pdfZoom) window.pdfZoom.an(body); const breite = Math.min(body.clientWidth || 360, 760) - 16, dpr = Math.min(window.devicePixelRatio || 1, 3);
     for (let i = 1; i <= doc.numPages; i++) {
       const page = await doc.getPage(i), vp0 = page.getViewport({scale: 1}), sc = breite / vp0.width, vp = page.getViewport({scale: sc * dpr * 2});
-      const cv = document.createElement("canvas"); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height); cv.style.width = Math.floor(vp.width / dpr / 2) + "px"; cv.dataset.w = Math.floor(vp.width / dpr / 2); cv.title = "Antippen zum Vergrößern"; cv.onclick = () => { const g = cv.classList.toggle("gross"); cv.style.width = (g ? cv.dataset.w * 2 : cv.dataset.w) + "px"; cv.style.maxWidth = g ? "none" : ""; if (g) cv.scrollIntoView({block: "nearest", inline: "start"}); }; cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "Seite " + i + " von " + doc.numPages);
+      const cv = document.createElement("canvas"); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height); cv.style.width = Math.floor(vp.width / dpr / 2) + "px"; cv.dataset.w = Math.floor(vp.width / dpr / 2); if (body._pvz && body._pvz.z > 1) { cv.style.width = Math.round(cv.dataset.w * body._pvz.z) + "px"; cv.style.maxWidth = "none"; } cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "Seite " + i + " von " + doc.numPages);
       body.appendChild(cv); await page.render({canvasContext: cv.getContext("2d"), viewport: vp}).promise;
       if (!$("pdfV").classList.contains("open")) return;
     }
