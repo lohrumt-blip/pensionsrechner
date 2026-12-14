@@ -15,8 +15,19 @@
 <link rel="icon" href="icon-192.png">
 <style>
 [tabindex="-1"]:focus{outline:none}
-html{--u:.0625rem}
-@supports (font:-apple-system-body){html{font:-apple-system-body;--u:calc(1rem/17)}}
+html{--u:calc(.0625rem*var(--fz,1))}
+@supports (font:-apple-system-body){html{font:-apple-system-body;--u:calc(1rem/17*var(--fz,1))}}
+html.hk{--mute:var(--ink);--line:light-dark(#5D6A80,#9AA7BD);--accT:light-dark(#7A3A06,#FFC08A);--accBig:light-dark(#8A4207,#FFC08A);--chip:light-dark(#DDE3EE,#2A3756);--input:light-dark(#FFFFFF,#000000);--card:light-dark(#FFFFFF,#000000);--bg:light-dark(#FFFFFF,#000000)}
+html.hk .set input,html.hk .set select,html.hk .btn{border-width:2px;border-color:var(--ink)}
+html.hk small,html.hk .note,html.hk .lbl{opacity:1!important;color:var(--ink)}
+html.hk a{text-decoration:underline}
+html.rm *,html.rm *::before,html.rm *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+html.gz .ib,html.gz .x{min-width:32px;min-height:32px}
+.sagBtn{margin-top:6px}
+html.gz .set,html.gz .set:has(.inx),html.gz .set:has(select),html.gz .ab .set{grid-template-columns:1fr}
+html.gz .set input,html.gz .set select{text-align:left}
+html.gz nav.bar .btn{font-size:calc(16*var(--u)/var(--fz,1));white-space:normal;line-height:1.15}
+
 
 /* VOICE: ruhiges Werkzeug wie der Arbeitszeitrechner, klar und groß, für den Daumen gemacht.
    IDEA: der Weg zur Pension – oben die Resttage, darunter das Ruhegehalt und der Vergleich „früher gehen“.

@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.34";
+const APP_VERSION = "Version 2.35";
 const WERTE_STAND = "2026-12-13"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -243,6 +243,7 @@ function render() {
   $("stand").textContent = "Werte-Stand " + dat(state.basis && state.basis.stand || WERTE_STAND) + " · Tabelle: " + w.tabelle + " · " + APP_VERSION + " · Schätzung ohne Gewähr. Verbindlich ist die Versorgungsauskunft deiner Versorgungsdienststelle.";
   const r = aktuell();
   $("start").hidden = r.ok;
+  { let sb = $("sagStart"); if ((state.a11y || {}).vorlesen === "Ja" && sagbar()) { if (!sb) { sb = document.createElement("button"); sb.id = "sagStart"; sb.className = "btn small sagBtn"; sb.dataset.sag = "start"; sb.textContent = "🔊 Vorlesen"; $("countK").firstElementChild.appendChild(sb); } } else if (sb) sb.remove(); }
   if (!r.ok) {
     ["cTage", "cJ", "cM", "cT", "eBrutto", "eSatz", "eJahre", "eAbs"].forEach(id => $(id).textContent = "–");
     $("cDatum").textContent = "Es fehlt: " + r.fehler.join(", "); $("eNetto").textContent = ""; $("eHeute").innerHTML = ""; $("erinn").innerHTML = ""; renderPlausi(); $("cChips").innerHTML = ""; $("eChips").innerHTML = "";
@@ -789,6 +790,7 @@ document.addEventListener("click", e => { if (e.target.closest("[data-ds]")) { e
 // ---------- Was ist neu?
 document.addEventListener("click", e => { if (e.target.closest("[data-neu]")) { e.preventDefault(); zeigeNeu(true); } });
 const NEU = [
+  ["2.35", ["Neuer Bereich Barrierefreiheit unter ⚙: hoher Kontrast, Schriftgröße, Bewegung reduzieren, Vorlesen (auch ohne VoiceOver) und Anleitung für VoiceOver"]],
   ["2.34", ["Barrierefreiheit nach WCAG 2.1 AA: VoiceOver liest alle Felder und Info-Knöpfe vor, bessere Kontraste, Schrift folgt der iPhone-Textgröße, Tastatur und Fokus in Dialogen"]],
   ["2.33", ["Meine Daten: alle Eingabefelder gleich breit, Datumsfelder bleiben sauber im Rahmen (iPhone)"]],
   ["2.32", ["„Werte aktualisieren“ zeigt jetzt genau, welche Werte sich ändern, und den Werte-Stand", "Alle Gesetzeswerte (auch Rente, Altersvorsorgedepot, Steuer, Kirchensteuer, Zulagen in Texten) kommen aus der Werte-Datei"]],
@@ -1316,6 +1318,43 @@ let dlgYes = null;
 function confirmDlg(text, yesLabel, fn, noLabel) { $("dlgT").style.whiteSpace = ""; $("dlgT").textContent = text; $("dlgYes").textContent = yesLabel; $("dlgNo").textContent = noLabel || "Abbrechen"; $("dlgNo").hidden = noLabel === false; dlgYes = fn; if (!$("dlg").classList.contains("open")) { fokusMerken(); $("dlg").classList.add("open"); lockScroll(); } fokusSetzen($("dlgYes")); }
 const dlgZu = () => { if ($("dlg").classList.contains("open")) { $("dlg").classList.remove("open"); unlockScroll(); fokusZurueck(); } };
 
+// ---------- Einstellungen „Barrierefreiheit“: Kontrast, Schriftgröße, Bewegung, Vorlesen
+const A11Y_FZ = {"": 1, gross: 1.15, sgross: 1.3, riesig: 1.5};
+function a11yAnwenden() {
+  const a = state.a11y || {}, h = document.documentElement;
+  h.classList.toggle("hk", a.kontrast === "Ja"); h.classList.toggle("rm", a.bewegung === "Ja"); h.classList.toggle("gz", !!a.schrift);
+  h.style.setProperty("--fz", A11Y_FZ[a.schrift || ""] || 1);
+}
+function sagbar() { return "speechSynthesis" in window; }
+function sag(t) {
+  if (!sagbar() || !t) return; speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(String(t).replace(/§/g, "Paragraf").replace(/ⓘ/g, "").replace(/(\d),(\d)/g, "$1 Komma $2"));
+  u.lang = "de-DE"; u.rate = num((state.a11y || {}).tempo) || 1; const v = speechSynthesis.getVoices().find(x => /^de/i.test(x.lang)); if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+function startVorlesen() {
+  const T = id => ($(id) && $(id).innerText || "").replace(/\s+/g, " ").trim();
+  sag(["Resttage bis zur Pension: " + T("cTage") + ".", T("cRuh"), T("cDatum"), "Ruhegehalt brutto im Monat: " + T("eBrutto") + ".", T("eNetto"), "Ruhegehaltssatz " + T("eSatz") + "."].filter(Boolean).join(" "));
+}
+function a11yHtml() {
+  const a = state.a11y || {}, sw = (k, t, sub) => `<label class="sw"><input type="checkbox" class="zchk" data-a11y="${k}"${a[k] === "Ja" ? " checked" : ""}><span><b>${t}</b><small>${sub}</small></span></label>`;
+  return `${wAcc("Barrierefreiheit", [a.kontrast === "Ja" ? "hoher Kontrast" : "", a.schrift ? "große Schrift" : "", a.bewegung === "Ja" ? "ohne Animation" : "", a.vorlesen === "Ja" ? "Vorlesen an" : ""].filter(Boolean).join(" · ") || "Kontrast, Schrift, Vorlesen, VoiceOver")}`
+    + sw("kontrast", "Hoher Kontrast", "dunklere Schrift, kräftige Rahmen, reines Weiß bzw. Schwarz")
+    + `<div class="set"><div class="lt">Schriftgröße<small>zusätzlich zur iPhone-Einstellung</small></div><select data-a11y="schrift">${[["", "Normal"], ["gross", "Groß"], ["sgross", "Sehr groß"], ["riesig", "Riesig"]].map(([v, l]) => `<option value="${v}"${(a.schrift || "") === v ? " selected" : ""}>${l}</option>`).join("")}</select></div>`
+    + sw("bewegung", "Bewegung reduzieren", "keine Animationen beim Öffnen der Blätter")
+    + (sagbar() ? sw("vorlesen", "Vorlesen", "liest ⓘ-Erklärungen beim Antippen vor – auch ohne VoiceOver")
+      + (a.vorlesen === "Ja" ? `<div class="set"><div class="lt">Sprechtempo</div><select data-a11y="tempo">${[["0.8", "langsam"], ["", "normal"], ["1.2", "schnell"]].map(([v, l]) => `<option value="${v}"${(a.tempo || "") === v ? " selected" : ""}>${l}</option>`).join("")}</select></div><button class="btn small" data-sag="start" style="width:100%;margin:4px 0 8px">🔊 Startseite vorlesen (Resttage, Pension)</button>` : "") : "")
+    + `<h4 class="sub">VoiceOver (Bildschirmleser des iPhones)</h4><p class="note" style="margin:0">Eine Web-App kann VoiceOver nicht selbst ein- oder ausschalten – das geht nur in iOS:</p><ul style="margin:4px 0 6px;padding-left:18px;font-size:calc(14*var(--u))"><li>Einschalten: <b>Einstellungen → Bedienungshilfen → VoiceOver</b></li><li>Schneller: <b>Einstellungen → Bedienungshilfen → Kurzbefehl → VoiceOver</b>, dann Seitentaste dreimal drücken</li><li>Oder Siri: „VoiceOver einschalten“</li><li>Bedienen: einmal tippen = vorlesen, zweimal tippen = auslösen, mit drei Fingern wischen = blättern</li><li>Textgröße fürs ganze iPhone: <b>Bedienungshilfen → Anzeige &amp; Textgröße → Größerer Text</b></li></ul><p class="note" style="margin:0">Die App ist für VoiceOver vorbereitet: alle Felder, Knöpfe und Erklärungen haben Namen.</p></div></details>`;
+}
+document.addEventListener("click", e => {
+  const s2 = e.target.closest("[data-sag]"); if (s2) { e.preventDefault(); startVorlesen(); return; }
+  if ((state.a11y || {}).vorlesen !== "Ja") return;
+  const ib = e.target.closest("[data-info], [data-erinfo], [data-ki], [data-artinfo]");
+  if (ib) setTimeout(() => { const id = ib.dataset.info ? "info-" + ib.dataset.info : ib.dataset.erinfo ? "erinfo-" + ib.dataset.erinfo : ib.dataset.ki ? "kInfo" : null;
+    const p = id ? $(id) : ($("dlg").classList.contains("open") ? $("dlgT") : null); if (p && !p.hidden) sag(p.innerText); else speechSynthesis.cancel(); }, 80);
+});
+a11yAnwenden();
+
 // ---------- Barrierefreiheit (WCAG 2.1 AA): Fokus in Blättern und Dialogen, Feldnamen, ⓘ-Status, Überschriften
 const fokusStapel = [];
 function fokusMerken() { fokusStapel.push(document.activeElement); }
@@ -1636,6 +1675,7 @@ const wAcc = (t, sub) => `<details class="acc dacc" data-wg="${esc(t)}"${state.w
 function fillWerte() {
   const w = W(), base = baseWerte(), u = state.update;
   let h = `<div class="sec" style="padding:10px 12px"><h3 style="margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap">${APP_VERSION}<button class="btn small" data-neu>Was ist neu?</button><button class="btn small" data-ds>Datenschutz</button></h3><p class="note" style="margin:2px 0 0">Werte-Stand ${dat(state.basis && state.basis.stand || WERTE_STAND)}${state.basis && state.basis.hinweis ? " · " + esc(state.basis.hinweis) : ""}</p></div>`;
+  h += a11yHtml();
   h += `<div class="sec"><h3>Werte aktualisieren</h3><p class="note" style="margin:0 0 8px">Holt die aktuelle Werte-Datei (Besoldungstabelle, Zulagen, Gesetzeswerte) aus dem GitHub-Repo. Deine eigenen Änderungen (orange umrandet) bleiben erhalten.</p>
     <button class="btn pri" id="upNow" style="width:100%">Werte jetzt aktualisieren</button>
     <div class="set"><div class="lt">Beim Start automatisch prüfen<small>höchstens einmal am Tag</small></div><select id="upAuto">${JN.slice().reverse().map(o => `<option${o === (u.auto || "Ja") ? " selected" : ""}>${o}</option>`).join("")}</select></div>
@@ -1671,6 +1711,8 @@ function fillWerte() {
   });
 }
 $("setBody").addEventListener("change", e => {
+  const ax = e.target.closest("[data-a11y]");
+  if (ax) { const k = ax.dataset.a11y; state.a11y = state.a11y || {}; state.a11y[k] = ax.type === "checkbox" ? (ax.checked ? "Ja" : "") : ax.value; persist(); a11yAnwenden(); fillWerte(); render(); if (k === "vorlesen" && ax.checked) sag("Vorlesen ist eingeschaltet. Tippe auf ein i, dann lese ich die Erklärung vor."); return; }
   const i = e.target.closest("[data-w]");
   if (i) {
     const n = i.dataset.w, v = i.value.trim();
