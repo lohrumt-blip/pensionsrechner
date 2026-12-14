@@ -276,6 +276,26 @@ input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-width:1
 a{color:var(--navy2)}
 .src li{margin-bottom:6px;font-size:calc(14*var(--u))}
 @media(max-width:420px){.konto{grid-template-columns:1fr}.konto .big{font-size:calc(36*var(--u))}.set{grid-template-columns:minmax(0,1fr) min(calc(130*var(--u)),58%)}.mrow{font-size:calc(13*var(--u));gap:4px}}
+/* 2.44: ganze Breite für lange Felder, Tabellen-Beschriftungen umbrechen statt abschneiden */
+.set.wide,.set.wide:has(.inx),.set.wide:has(select),.set.full,.set.full:has(.inx),.set.full:has(select){grid-template-columns:1fr!important}
+.set.full select,.set.full input{text-align:left}
+.srow>:first-child{white-space:normal;overflow:visible;text-overflow:clip;hyphens:auto;-webkit-hyphens:auto;line-height:1.2}
+/* 2.44: große Schrift – nichts abschneiden, Kacheln untereinander, Kopfzeile kompakt */
+html.gz header.top{--u:calc(1rem/17*1.1)}html.gz .mbtn{width:44px;min-width:44px}
+html.gz main,html.gz .sb,html.gz .dlg .box{overflow-wrap:break-word}
+html.gz .konto .big{font-size:min(calc(40*var(--u)),15vw);white-space:normal}
+html.gz .mini,html.gz .grid3,html.gz .grid2{grid-template-columns:repeat(2,minmax(0,1fr))}
+html.gz .tiles{grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(150*var(--u))),1fr))}
+html[data-fz=sgross] .mini,html[data-fz=riesig] .mini,html[data-fz=riesig] .grid2,html[data-fz=riesig] .grid3:not(#artCh){grid-template-columns:minmax(0,1fr)}
+html.gz .frow,html.gz .tl{grid-template-columns:minmax(0,1fr)}
+html.gz .zrow{flex-wrap:wrap}html.gz .zrow>*{min-width:0}
+html.gz .ab:has(>.mrow),html.gz #vgl,html.gz #tGegen{overflow-x:auto;-webkit-overflow-scrolling:touch}
+html.gz .mrow{min-width:calc(560*var(--u)/var(--fz,1)*1.2)}
+html.gz .absSeg{flex-wrap:wrap}html.gz .chips{flex-wrap:wrap}
+html.gz .vrow,html.gz summary .at{min-width:0}
+html.gz .chips span{white-space:normal}html.gz .sl .lt{flex-wrap:wrap}html.gz .sl .lt b{white-space:normal}
+html.gz .ai{width:calc(38px*var(--fz,1));height:calc(38px*var(--fz,1))}html.gz .fbox{overflow-wrap:anywhere}
+html.gz main b,html.gz main span{white-space:normal}html.gz .zrow>:last-child{text-align:right;margin-left:auto}
 </style>
 </head>
 <body>

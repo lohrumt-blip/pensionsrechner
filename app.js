@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.43";
+const APP_VERSION = "Version 2.44";
 const WERTE_STAND = "2026-12-13"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -807,6 +807,7 @@ document.addEventListener("click", e => { if (e.target.closest("[data-anl]")) { 
 // ---------- Was ist neu?
 document.addEventListener("click", e => { if (e.target.closest("[data-neu]")) { e.preventDefault(); zeigeNeu(true); } });
 const NEU = [
+  ["2.44", ["Anleitung und Passwort-Dialog lassen sich am iPhone wieder wischen (scrollen).", "Felder, deren Inhalt nicht passt, nehmen automatisch die ganze Breite – nichts mehr abgeschnitten.", "Große Schrift (Groß bis Riesig): Kacheln untereinander, Beträge und Kopfzeile passen, lange Texte brechen um."]],
   ["2.43", ["Neu: 📖 Anleitung direkt in der App – ⚙ → App → Anleitung, mit Suche. Sie wird bei jeder Änderung mitgepflegt.", "Datenschutz: private App ohne Betreiber, Nutzung in eigener Verantwortung."]],
   ["2.42", ["Oben rechts jetzt 👁 Ansicht (wie in der Arbeitszeit-App): Bereiche ein- und ausblenden, Einfach/Experte. Einstellungen bleiben unten beim ⚙.", "Doppelte Knöpfe „Ansicht anpassen“ und „Bereiche ein- und ausblenden“ entfernt.", "Ist ein Reiter leer, weil alles ausgeblendet ist, steht dort ein Hinweis mit Knopf zur Ansicht."]],
   ["2.41", ["Anträge: Vor dem PDF öffnet sich ein Blatt zum Eintragen – Begründung, Ergänzung, Anlagen und Empfänger. Der Text bricht im PDF sauber um.", "Anträge im Briefbild nach DIN 5008: Absender, Anschriftfeld mit „Auf dem Dienstweg“, Infoblock mit Personalnummer und Datum, Falzmarken, Seitenzahlen bei langen Anträgen.", "Gespräch mit der Versorgungsstelle: eigene Fragen ergänzen."]],
@@ -1415,7 +1416,7 @@ function unlockScroll() { if (lockN === 0 || --lockN > 0) return; const b = docu
 function openSheet(id) { if ($(id).classList.contains("open")) return; fokusMerken(); $(id).classList.add("open"); lockScroll(); fokusSetzen($(id).querySelector(".sh h2")); }
 function closeSheet(id) { if (!$(id).classList.contains("open")) return; $(id).classList.remove("open"); unlockScroll(); render(); fokusZurueck(); }
 // Wischen auf dem abgedunkelten Hintergrund oder am Rand eines Blatts darf die Seite dahinter nicht bewegen
-document.addEventListener("touchmove", e => { if (lockN && !e.target.closest(".sb, .dlg .box, .pvb")) e.preventDefault(); }, {passive: false});
+document.addEventListener("touchmove", e => { if (lockN && !e.target.closest(".sb, .dlg .box, .pvb, .anlB, .psd .pb")) e.preventDefault(); }, {passive: false});
 document.querySelectorAll(".sheet").forEach(s => s.addEventListener("click", e => { if (e.target.closest("[data-close]")) closeSheet(s.id); }));
 document.addEventListener("keydown", e => { if (e.key === "Escape") { if ($("dlg").classList.contains("open")) { if (!$("dlgNo").hidden) dlgZu(); else $("dlgYes").click(); return; } document.querySelectorAll(".sheet.open").forEach(s => closeSheet(s.id)); } if (e.key === "Tab") fokusFalle(e); });
 let toastT = null;
@@ -1433,7 +1434,7 @@ const A11Y_FZ = {"": 1, gross: 1.15, sgross: 1.3, riesig: 1.5};
 function a11yAnwenden() {
   const a = state.a11y || {}, h = document.documentElement;
   h.classList.toggle("hk", a.kontrast === "Ja"); h.classList.toggle("rm", a.bewegung === "Ja"); h.classList.toggle("gz", !!a.schrift);
-  h.style.setProperty("--fz", A11Y_FZ[a.schrift || ""] || 1);
+  h.style.setProperty("--fz", A11Y_FZ[a.schrift || ""] || 1); h.dataset.fz = a.schrift || "";
 }
 function sagbar() { return "speechSynthesis" in window; }
 function sag(t) {
@@ -1502,7 +1503,20 @@ function a11yPass() {
   const md = document.querySelector("#meilenD > summary .at > b"); if (md) { md.setAttribute("role", "heading"); md.setAttribute("aria-level", "2"); }
 }
 let a11yT = 0;
-new MutationObserver(() => { if (!a11yT) a11yT = requestAnimationFrame(() => { a11yT = 0; a11yPass(); }); }).observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"]});
+// 2.44: Felder, deren Inhalt nicht in die rechte Spalte passt, bekommen die ganze Breite (Beschriftung oben, Feld darunter)
+const felderCtx = document.createElement("canvas").getContext("2d");
+function felderPass() {
+  document.querySelectorAll(".set:not(.full) select, .set:not(.full) input:not([type=checkbox]):not([type=radio]):not([type=date]):not([type=range])").forEach(e => {
+    if (!e.offsetParent || e.closest(".srow, .tabw, table")) return; const set = e.closest(".set"); if (!set) return;
+    let eng = false;
+    if (e.tagName === "SELECT") { const o = e.options[e.selectedIndex]; if (o) { const cs = getComputedStyle(e); felderCtx.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily; eng = felderCtx.measureText(o.text).width > e.clientWidth - 30; } }
+    else eng = e.scrollWidth > e.clientWidth + 2;
+    if (eng) set.classList.add("full");
+  });
+}
+let felderT = 0; const felderBald = () => { if (!felderT) felderT = requestAnimationFrame(() => { felderT = 0; felderPass(); }); };
+document.addEventListener("toggle", felderBald, true); window.addEventListener("resize", felderBald); document.addEventListener("change", felderBald, true); document.addEventListener("input", e => { if (e.target.closest && e.target.closest(".set:not(.full)")) felderBald(); }, true);
+new MutationObserver(() => { felderBald(); if (!a11yT) a11yT = requestAnimationFrame(() => { a11yT = 0; a11yPass(); }); }).observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"]});
 setTimeout(a11yPass, 0);
 $("dlgNo").onclick = dlgZu;
 $("dlgYes").onclick = () => { dlgZu(); if (dlgYes) dlgYes(); };
