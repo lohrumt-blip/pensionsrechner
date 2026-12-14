@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.40";
+const APP_VERSION = "Version 2.41";
 const WERTE_STAND = "2026-12-13"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -790,6 +790,7 @@ document.addEventListener("click", e => { if (e.target.closest("[data-ds]")) { e
 // ---------- Was ist neu?
 document.addEventListener("click", e => { if (e.target.closest("[data-neu]")) { e.preventDefault(); zeigeNeu(true); } });
 const NEU = [
+  ["2.41", ["Anträge: Vor dem PDF öffnet sich ein Blatt zum Eintragen – Begründung, Ergänzung, Anlagen und Empfänger. Der Text bricht im PDF sauber um.", "Anträge im Briefbild nach DIN 5008: Absender, Anschriftfeld mit „Auf dem Dienstweg“, Infoblock mit Personalnummer und Datum, Falzmarken, Seitenzahlen bei langen Anträgen.", "Gespräch mit der Versorgungsstelle: eigene Fragen ergänzen."]],
   ["2.40", ["PDF-Vorschau zoomen: zwei Finger spreizen, doppelt tippen oder unten − / +.", "Optik an die Arbeitszeit-App angeglichen: Info-Knöpfe, Reiter und „Fertig“-Knopf sehen jetzt gleich aus."]],
   ["2.39", ["Vor dem Teilen fragt die App: mit Passwort verschlüsseln (AES-256) oder ohne – wichtig bei persönlichen Daten.", "Das Passwort nie im selben Chat oder in derselben Mail mitschicken – lieber anrufen oder per SMS."]],
   ["2.38", ["PDFs öffnen sich zuerst als Vorschau in der App – oben „Teilen“ schickt sie per Mail, WhatsApp usw.", "Seite antippen = größer"]],
@@ -931,12 +932,14 @@ function vstFragen(r) {
   if (r.unfall) F.push("Wie wird das Unfallruhegehalt berechnet (§§ 36, 37 BeamtVG)?");
   F.push("Wie hoch ist mein Ruhegehalt zum geplanten Termin " + dat(r.beginn) + " (Versorgungsauskunft)?");
   F.push("Welche Unterlagen brauchen Sie noch von mir?");
+  (d.vst_eigen || "").split(/\n+/).map(x => x.trim()).filter(Boolean).forEach(x => F.push(x)); // 2.41: eigene Fragen
   return F;
 }
 function renderVst(r) {
   const F = vstFragen(r);
   $("tVst").innerHTML = `<p class="note" style="margin-top:0">Das PDF enthält deine Daten, alle Zeiten, die Berechnung und diese Fragen – zum Mitnehmen oder Vorabschicken.</p>
     <h4 class="sub">Fragen</h4><ol style="margin:4px 0 8px 20px;padding:0;font-size:14px">${F.map(f => `<li style="margin-bottom:4px">${esc(f)}</li>`).join("")}</ol>
+    ${antrTa("vst_eigen", "Eigene Fragen ergänzen (eine pro Zeile)", "Stehen im PDF unter „Meine Fragen“ und brechen sauber um.", "", 3)}
     <h4 class="sub">Mitnehmen</h4><p class="note" style="margin-top:0">Letzte Bezügemitteilung · Ernennungsurkunden · Nachweise über Ausbildung, Bundeswehr, frühere Dienstherren · Teilzeit- und Beurlaubungsbescheide · Geburtsurkunden der Kinder · Renteninformation · ggf. Schwerbehindertenausweis, Scheidungsurteil (Versorgungsausgleich), Dienstunfallbescheid</p>
     <button class="btn pri small" id="vstPdf" style="margin-top:8px;width:100%">PDF für die Versorgungsstelle</button>`;
   $("vstPdf").onclick = async () => { try { await ladePdf(); const {blob, name} = makePdf(true); deliver(blob, name, "Unterlage Versorgungsstelle"); } catch (e) { console.error(e); toast("PDF konnte nicht erstellt werden."); } };
@@ -949,6 +952,7 @@ document.addEventListener("click", e => {
   const n = b.dataset.clr; delete state.daten[n]; persist();
   if (b.closest("#datBody")) { const sc = $("datBody").scrollTop; fillDaten(); $("datBody").scrollTop = sc; }
   if (b.closest("#wizBody")) fillWiz();
+  if (b.closest("#antrBody")) fillAntr();
   render(); toast("Feld geleert.");
 }, true);
 // Eingaben in den Bereichen
@@ -1199,27 +1203,74 @@ function renderAntr(r) {
     `<p class="note">Offizielle Vordrucke: Beim Zoll gibt es sie im Intranet bzw. bei deiner Personalstelle; die Musteranträge enthalten alle nötigen Angaben und können formlos eingereicht werden. Der Ruhestand zur Altersgrenze kommt automatisch – dafür ist kein Antrag nötig. Fehlende Angaben (Personalnummer, Stellenzeichen, Anschrift) unter Meine Daten ergänzen.</p>`;
 }
 $("tAntr").addEventListener("click", e => { const sw = e.target.closest("[data-absw]"); if (!sw) return; e.stopPropagation(); state.daten.absender = sw.dataset.absw; persist(); renderAntr(aktuell()); if ((sw.dataset.absw === "Dienstanschrift" ? !(state.daten.dStrasse || state.daten.dOrt) : !(state.daten.strasse || state.daten.ort))) toast("Bitte unter Meine Daten → Zur Person die " + sw.dataset.absw + " eintragen."); }, true);
-$("tAntr").addEventListener("click", async e => { const b = e.target.closest("[data-antr]"); if (!b) return; try { await ladePdf(); const {blob, name} = makeAntrag(b.dataset.antr); deliver(blob, name, name.replace(".pdf", "")); } catch (err) { console.error(err); toast("PDF konnte nicht erstellt werden – Daten vollständig?"); } });
+$("tAntr").addEventListener("click", e => { const b = e.target.closest("[data-antr]"); if (!b) return; antrTyp = b.dataset.antr; antrSnap = null; fillAntr(); openSheet("antrS"); ladePdf().catch(() => {}); });
+// 2.41: Vor dem PDF alles eintragen, was im Antrag noch fehlt – der Text bricht im PDF automatisch sauber um
+let antrTyp = "", antrSnap = null;
+function antrTa(n, l, info, ph, rows) {
+  const v = state.daten[n] || "", has = !!v;
+  return `<div class="set full"><div class="lt">${esc(l)}${info ? `<small>${esc(info)}</small>` : ""}</div><span class="inx"><textarea data-d="${n}" rows="${rows || 3}" placeholder="${esc(ph || "")}" aria-label="${esc(l)}">${esc(v)}</textarea>${has ? `<button type="button" class="x" data-clr="${n}" aria-label="Feld leeren">✕</button>` : ""}</span></div>`;
+}
+function antrIn(n, l, ph) { const v = state.daten[n] || ""; return `<div class="set full"><div class="lt">${esc(l)}</div>${ctl(n, "text", v, ph, !!v)}</div>`; }
+function fillAntr() {
+  const d = state.daten, typ = antrTyp, A = ANTR.find(x => x[0] === typ); if (!A) return;
+  $("antrS-h").textContent = A[1].replace(/^Antrag auf /, "").replace(/^\w/, c => c.toUpperCase());
+  const dienst = d.absender === "Dienstanschrift", fehlt = [];
+  if (!antrSnap) antrSnap = {name: !d.name, persNr: !d.persNr, str: dienst ? !d.dStrasse : !d.strasse, ort: dienst ? !d.dOrt : !d.ort}; // beim Öffnen merken, damit Felder beim Tippen nicht verschwinden
+  if (antrSnap.name) fehlt.push(antrIn("name", "Name", "Vor- und Nachname"));
+  if (antrSnap.persNr) fehlt.push(antrIn("persNr", "Personalnummer", ""));
+  if (antrSnap.str) fehlt.push(antrIn(dienst ? "dStrasse" : "strasse", "Straße und Hausnummer", ""));
+  if (antrSnap.ort) fehlt.push(antrIn(dienst ? "dPlz" : "plz", "PLZ", ""), antrIn(dienst ? "dOrt" : "ort", "Ort", ""));
+  let h = `<p class="note" style="margin-top:0">Trag hier ein, was im Antrag noch fehlt. Längere Texte brechen im PDF automatisch sauber um. Alles wird gespeichert und ist beim nächsten Mal schon da.</p>`;
+  if (fehlt.length) h += `<h3 class="antrH">✍️ Absender – fehlt noch</h3>` + fehlt.join("");
+  h += `<h3 class="antrH">📮 Empfänger</h3>` + antrIn("ant_empf", "Stelle", "Dienststellenleitung") + antrIn("dienststelle", "Behörde / Dienststelle", "z. B. Hauptzollamt …")
+    + antrIn("ant_empfStr", "Straße", dienst || d.dStrasse ? d.dStrasse || "" : "") + antrIn("ant_empfOrt", "PLZ und Ort", [d.dPlz, d.dOrt].filter(Boolean).join(" "))
+    + `<p class="note">Leere Felder: oben „Dienststellenleitung“ und die Anschrift aus deiner Dienstanschrift. Der Antrag geht „auf dem Dienstweg“.</p>`;
+  h += `<h3 class="antrH">📝 Text</h3>`;
+  if (typ === "hinaus") h += antrTa("ant_begr", "Begründung (dienstliches Interesse)", "Warum dein Weiterarbeiten im Interesse des Dienstes liegt, z. B. Einarbeitung, Personalmangel, laufende Projekte.", "", 5);
+  if (typ === "vorab") h += antrTa("ant_zeiten", "Weitere Zeiten (eine pro Zeile)", "Zeiten, die nicht unter Meine Daten stehen – z. B. „Studium 01.10.1995 – 30.09.1998“.", "", 3);
+  h += antrTa("ant_erg_" + typ, "Ergänzung (optional)", "Eigener Absatz vor dem Gruß.", "", 3) + antrTa("ant_anl_" + typ, "Anlagen (optional, eine pro Zeile)", "", typ === "sb" ? "Kopie Schwerbehindertenausweis" : "z. B. Kopie Wehrdienstbescheinigung", 2);
+  h += `<button class="btn pri" id="antrGo" style="width:100%;margin-top:14px">📄 PDF erstellen</button>`;
+  $("antrBody").innerHTML = h;
+  $("antrGo").onclick = async () => { try { await ladePdf(); const {blob, name} = makeAntrag(typ); deliver(blob, name, name.replace(".pdf", "")); } catch (err) { console.error(err); toast("PDF konnte nicht erstellt werden – Daten vollständig?"); } };
+}
+$("antrBody").addEventListener("change", e => { const i = e.target.closest("[data-d]"); if (!i) return; state.daten[i.dataset.d] = i.value.trim(); persist(); const sc = $("antrBody").scrollTop, fo = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.d : null; fillAntr(); $("antrBody").scrollTop = sc; if (fo) { const f = $("antrBody").querySelector(`[data-d="${fo}"]`); if (f) f.focus(); } });
 function makeAntrag(typ) {
-  const d = state.daten, w = W(), {jsPDF} = window.jspdf, doc = new jsPDF({unit: "pt", format: "a4"}), M = 60, W0 = 595;
-  const pdfTxt = s => String(s).replace(/−/g, "-").replace(/–/g, "-").replace(/­/g, "");
+  // 2.41: Briefbild nach DIN 5008 (Form B): Rand links 25 mm, Anschriftfeld ab 45 mm, Informationsblock rechts ab 125 mm,
+  // Falz- und Lochmarken, Betreff fett ohne „Betreff:“, automatischer Seitenumbruch mit Seitenzahlen
+  const d = state.daten, w = W(), {jsPDF} = window.jspdf, doc = new jsPDF({unit: "pt", format: "a4"}), mm = x => x * 72 / 25.4, M = mm(25), W0 = 595.28, MR = mm(20);
+  const pdfTxt = s => String(s).replace(/−/g, "-").replace(/–/g, "-").replace(/­/g, "").replace(/[„“]/g, '"').replace(/[‚‘’]/g, "'");
   let y = 70;
-  const t = (s, o = {}) => { doc.setFont("helvetica", o.b ? "bold" : "normal"); doc.setFontSize(o.s || 10.5); const L = doc.splitTextToSize(pdfTxt(s), o.w || W0 - 2 * M); doc.text(L, o.x || M, y, {align: o.a || "left"}); y += (o.lh || 14.5) * L.length + (o.gap || 0); };
+  const neueSeite = () => { doc.addPage(); y = mm(25); };
+  const t = (s, o = {}) => {
+    doc.setFont("helvetica", o.b ? "bold" : "normal"); doc.setFontSize(o.s || 11); doc.setTextColor(0);
+    const L = doc.splitTextToSize(pdfTxt(s), o.w || W0 - M - MR), lh = o.lh || 15;
+    L.forEach(z => { if (!o.fest && y > 842 - mm(25)) neueSeite(); doc.text(z, o.x || M, y); y += lh; });
+    y += o.gap || 0;
+  };
   const heute = todayIso(), geb = P.D(d.geburt), rg = P.regelGrenze(geb, w), tReg = P.iso(P.ruhestandNach(geb, rg.jahre, rg.monate));
-  // Briefkopf (angelehnt an DIN 5008): links Absender, rechts beschriftete dienstliche Angaben, darunter Empfänger
-  y = 64;
   const dienstl = d.absender === "Dienstanschrift" && (d.dStrasse || d.dOrt);
-  const adr = dienstl ? [d.dienststelle, d.dStrasse, [d.dPlz, d.dOrt].filter(Boolean).join(" ")] : [d.strasse, [d.plz, d.ort].filter(Boolean).join(" ")];
-  t(d.name || "____________________", {b: true, s: 11.5, lh: 15, w: 270});
-  adr.filter(Boolean).forEach(x => t(x, {lh: 13.5, w: 270}));
-  const yL = y; let yR = 64; const XL = 380, XV = 460, ortB = dienstl ? d.dOrt : d.ort;
-  [["Personalnummer", d.persNr || "__________"], ["Datum", dat(heute)], ["Ort", ortB]].filter(x => x[1]).forEach(([l, v]) => {
-    doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(110); doc.text(pdfTxt(l), XL, yR);
-    doc.setFontSize(9.5); doc.setTextColor(20); const L = doc.splitTextToSize(pdfTxt(v), W0 - M - XV); doc.text(L, XV, yR); yR += 13 * L.length;
+  const strasse = dienstl ? d.dStrasse : d.strasse, plzOrt = (dienstl ? [d.dPlz, d.dOrt] : [d.plz, d.ort]).filter(Boolean).join(" ");
+  // Briefkopf: Absender
+  y = mm(17);
+  if (d.name) t(d.name, {b: true, s: 12, lh: 15, fest: true});
+  [dienstl ? d.dienststelle : "", strasse, plzOrt].filter(Boolean).forEach(x => t(x, {s: 10, lh: 13, fest: true}));
+  // Anschriftfeld (85 × 45 mm ab 45 mm): Rücksendeangabe, Vermerk, Empfänger
+  y = mm(45) + mm(12.7) - 9;
+  doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(90);
+  doc.text(pdfTxt([d.name, strasse, plzOrt].filter(Boolean).join(" · ")), M, y, {maxWidth: mm(85)}); doc.setDrawColor(150); doc.setLineWidth(0.4); doc.line(M, y + 2, M + mm(80), y + 2);
+  doc.setFontSize(9); doc.setTextColor(0); doc.text("Auf dem Dienstweg", M, mm(45) + mm(17.7) - 4);
+  y = mm(45) + mm(17.7) + 12;
+  const empfOrt = d.ant_empfOrt || [d.dPlz, d.dOrt].filter(Boolean).join(" "), empfStr = d.ant_empfStr || d.dStrasse;
+  [d.ant_empf || "Dienststellenleitung", d.dienststelle || "", empfStr, empfOrt].filter(Boolean).slice(0, 6).forEach(x => t(x, {lh: 13.5, w: mm(85), fest: true}));
+  // Informationsblock rechts (ab 125 mm, oben bündig mit dem Anschriftfeld 50 mm)
+  let yR = mm(50); const XL = mm(125), XV = mm(125) + 78;
+  [["Name", d.name], ["Personalnummer", d.persNr], ["Stellenzeichen", d.stellenz], ["Amtsbezeichnung", d.amtsbez], ["Datum", dat(heute)]].filter(x => x[1]).forEach(([l, v]) => {
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(90); doc.text(pdfTxt(l), XL, yR);
+    doc.setFontSize(9.5); doc.setTextColor(0); const L = doc.splitTextToSize(pdfTxt(v), W0 - MR - XV); doc.text(L, XV, yR); yR += 12.5 * L.length;
   });
-  doc.setTextColor(0);
-  y = Math.max(yL, yR) + 8; doc.setDrawColor(190); doc.setLineWidth(0.6); doc.line(M, y, W0 - M, y); y += 26;
-  t("An die", {lh: 13.5}); t("Dienststellenleitung", {lh: 13.5}); t(d.dienststelle || "__________", {lh: 13.5}); t("– auf dem Dienstweg –", {lh: 13.5}); y += 26;
+  // Falzmarken (105 / 210 mm) und Lochmarke (148,5 mm)
+  doc.setDrawColor(160); doc.setLineWidth(0.5); [105, 210].forEach(f => doc.line(mm(4), mm(f), mm(9), mm(f))); doc.line(mm(4), mm(148.5), mm(11), mm(148.5));
+  y = Math.max(mm(103.4), yR + 14);
   const a = aktuell();
   let betreff = "", text = [];
   if (typ === "antrag") {
@@ -1266,12 +1317,23 @@ function makeAntrag(typ) {
         "Ich bitte außerdem um eine Versorgungsauskunft nach § 49 Abs. 10 BeamtVG zum " + dat(R.ab || R.t65) + "."].filter(Boolean);
     }
   }
-  t(betreff, {b: true, s: 11.5, gap: 10});
-  text.forEach(x => t(x, {gap: 9}));
-  y += 6; t("Mit freundlichen Grüßen"); y += 40;
-  doc.setDrawColor(120); doc.line(M, y, M + 200, y); y += 13; t(d.name || "Unterschrift", {s: 9.5});
-  if (typ === "sb") { y += 10; t("Anlage: Kopie Schwerbehindertenausweis", {s: 9.5}); }
-  doc.setFontSize(7); doc.setTextColor(130); doc.text(pdfTxt("Musterantrag aus dem Pensionsrechner " + APP_VERSION + ", Rechtsstand " + dat(state.basis && state.basis.stand || WERTE_STAND) + " – bitte vor dem Absenden prüfen."), W0 / 2, 820, {align: "center"});
+  if (typ === "hinaus" && d.ant_begr) text = text.map(x => /^Begründung \(dienstliches Interesse\)/.test(x) ? "Begründung (dienstliches Interesse): " + d.ant_begr : x);
+  if (typ === "vorab" && d.ant_zeiten) { const extra = d.ant_zeiten.split(/\n+/).map(x => x.trim()).filter(Boolean).map(x => "– " + x).join("\n"); if (extra) text[2] = /^– _+$/.test(text[2]) ? extra : text[2] + "\n" + extra; }
+  if (d["ant_erg_" + typ]) text.push(d["ant_erg_" + typ]);
+  t(betreff, {b: true, s: 11, gap: 15});
+  text.forEach(x => t(x, {gap: x === "Sehr geehrte Damen und Herren," ? 6 : 9}));
+  if (y > 842 - mm(25) - 75) neueSeite();
+  y += 4; t("Mit freundlichen Grüßen"); y += 42;
+  t(d.name || "", {s: 11});
+  const anl = (d["ant_anl_" + typ] || (typ === "sb" ? "Kopie Schwerbehindertenausweis" : "")).split(/\n+/).map(x => x.trim()).filter(Boolean);
+  if (anl.length) { y += 14; t(anl.length > 1 ? "Anlagen" : "Anlage", {b: true, s: 10.5, lh: 14}); anl.forEach(x => t(x, {s: 10.5, lh: 14})); }
+  const seiten = doc.getNumberOfPages();
+  for (let i = 1; i <= seiten; i++) {
+    doc.setPage(i); doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(130);
+    doc.text(pdfTxt("Musterantrag aus dem Pensionsrechner " + APP_VERSION + ", Rechtsstand " + dat(state.basis && state.basis.stand || WERTE_STAND) + " – bitte vor dem Absenden prüfen."), W0 / 2, 822, {align: "center"});
+    if (seiten > 1) { doc.setFontSize(9); doc.setTextColor(60); doc.text("Seite " + i + " von " + seiten, W0 - MR, 822, {align: "right"}); }
+  }
+  doc.setProperties({title: betreff, author: d.name || ""});
   const n = {a45: "Antrag Ruhestand ohne Abschlag 45 Jahre", p45: "Bitte um Prüfung 45 Jahre", antrag: "Antrag Ruhestand", sb: "Antrag Ruhestand Schwerbehinderung", hinaus: "Antrag Hinausschieben", auskunft: "Antrag Versorgungsauskunft", vorab: "Antrag Vorabentscheidung"}[typ];
   return {blob: doc.output("blob"), name: n + (d.name ? " " + d.name.replace(/[\\/:*?"<>|]/g, "") : "") + ".pdf", doc};
 }
