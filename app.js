@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.33";
+const APP_VERSION = "Version 2.34";
 const WERTE_STAND = "2026-12-13"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -789,6 +789,7 @@ document.addEventListener("click", e => { if (e.target.closest("[data-ds]")) { e
 // ---------- Was ist neu?
 document.addEventListener("click", e => { if (e.target.closest("[data-neu]")) { e.preventDefault(); zeigeNeu(true); } });
 const NEU = [
+  ["2.34", ["Barrierefreiheit nach WCAG 2.1 AA: VoiceOver liest alle Felder und Info-Knöpfe vor, bessere Kontraste, Schrift folgt der iPhone-Textgröße, Tastatur und Fokus in Dialogen"]],
   ["2.33", ["Meine Daten: alle Eingabefelder gleich breit, Datumsfelder bleiben sauber im Rahmen (iPhone)"]],
   ["2.32", ["„Werte aktualisieren“ zeigt jetzt genau, welche Werte sich ändern, und den Werte-Stand", "Alle Gesetzeswerte (auch Rente, Altersvorsorgedepot, Steuer, Kirchensteuer, Zulagen in Texten) kommen aus der Werte-Datei"]],
   ["2.31", ["Meine Daten → Stammdaten: neue Frage „Rentenzeiten vor der Verbeamtung?“", "Renten-Erinnerungen nur noch bei einer echten Versorgungslücke, bei „Nein“ verschwinden alle Renten-Hinweise"]],
@@ -1303,17 +1304,57 @@ $("chkBody").addEventListener("click", e => { const b = e.target.closest("[data-
 let lockN = 0, lockY = 0;
 function lockScroll() { if (lockN++ > 0) return; lockY = window.scrollY; const b = document.body.style; b.position = "fixed"; b.top = -lockY + "px"; b.left = "0"; b.right = "0"; b.width = "100%"; b.overflow = "hidden"; }
 function unlockScroll() { if (lockN === 0 || --lockN > 0) return; const b = document.body.style; b.position = b.top = b.left = b.right = b.width = b.overflow = ""; window.scrollTo(0, lockY); }
-function openSheet(id) { if ($(id).classList.contains("open")) return; $(id).classList.add("open"); lockScroll(); }
-function closeSheet(id) { if (!$(id).classList.contains("open")) return; $(id).classList.remove("open"); unlockScroll(); render(); }
+function openSheet(id) { if ($(id).classList.contains("open")) return; fokusMerken(); $(id).classList.add("open"); lockScroll(); fokusSetzen($(id).querySelector(".sh h2")); }
+function closeSheet(id) { if (!$(id).classList.contains("open")) return; $(id).classList.remove("open"); unlockScroll(); render(); fokusZurueck(); }
 // Wischen auf dem abgedunkelten Hintergrund oder am Rand eines Blatts darf die Seite dahinter nicht bewegen
 document.addEventListener("touchmove", e => { if (lockN && !e.target.closest(".sb, .dlg .box")) e.preventDefault(); }, {passive: false});
 document.querySelectorAll(".sheet").forEach(s => s.addEventListener("click", e => { if (e.target.closest("[data-close]")) closeSheet(s.id); }));
-document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".sheet.open").forEach(s => closeSheet(s.id)); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { if ($("dlg").classList.contains("open")) { if (!$("dlgNo").hidden) dlgZu(); else $("dlgYes").click(); return; } document.querySelectorAll(".sheet.open").forEach(s => closeSheet(s.id)); } if (e.key === "Tab") fokusFalle(e); });
 let toastT = null;
 function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), 2600); }
 let dlgYes = null;
-function confirmDlg(text, yesLabel, fn, noLabel) { $("dlgT").style.whiteSpace = ""; $("dlgT").textContent = text; $("dlgYes").textContent = yesLabel; $("dlgNo").textContent = noLabel || "Abbrechen"; $("dlgNo").hidden = noLabel === false; dlgYes = fn; if (!$("dlg").classList.contains("open")) { $("dlg").classList.add("open"); lockScroll(); } }
-const dlgZu = () => { if ($("dlg").classList.contains("open")) { $("dlg").classList.remove("open"); unlockScroll(); } };
+function confirmDlg(text, yesLabel, fn, noLabel) { $("dlgT").style.whiteSpace = ""; $("dlgT").textContent = text; $("dlgYes").textContent = yesLabel; $("dlgNo").textContent = noLabel || "Abbrechen"; $("dlgNo").hidden = noLabel === false; dlgYes = fn; if (!$("dlg").classList.contains("open")) { fokusMerken(); $("dlg").classList.add("open"); lockScroll(); } fokusSetzen($("dlgYes")); }
+const dlgZu = () => { if ($("dlg").classList.contains("open")) { $("dlg").classList.remove("open"); unlockScroll(); fokusZurueck(); } };
+
+// ---------- Barrierefreiheit (WCAG 2.1 AA): Fokus in Blättern und Dialogen, Feldnamen, ⓘ-Status, Überschriften
+const fokusStapel = [];
+function fokusMerken() { fokusStapel.push(document.activeElement); }
+function fokusSetzen(el) { if (el) setTimeout(() => { try { el.focus({preventScroll: true}); } catch (e) {} }, 60); }
+function fokusZurueck() { const el = fokusStapel.pop(); if (el && el.focus && document.contains(el)) setTimeout(() => { try { el.focus({preventScroll: true}); } catch (e) {} }, 60); }
+function fokusFalle(e) {
+  const box = $("dlg").classList.contains("open") ? $("dlg").querySelector(".box") : [...document.querySelectorAll(".sheet.open")].pop();
+  if (!box) return;
+  const f = [...box.querySelectorAll('button, [href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])')].filter(x => !x.disabled && x.offsetParent !== null);
+  if (!f.length) return;
+  const erst = f[0], letzt = f[f.length - 1];
+  if (!box.contains(document.activeElement)) { e.preventDefault(); erst.focus(); }
+  else if (e.shiftKey && document.activeElement === erst) { e.preventDefault(); letzt.focus(); }
+  else if (!e.shiftKey && document.activeElement === letzt) { e.preventDefault(); erst.focus(); }
+}
+function a11yName(el) {
+  const set = el.closest(".set");
+  if (set) { const lt = set.querySelector(".lt"); if (lt) { const c = lt.cloneNode(true); c.querySelectorAll(".tg, button, small, .info").forEach(x => x.remove()); const t = c.textContent.replace(/\s+/g, " ").trim(); if (t) return t; } }
+  if (el.dataset.tz) { const [i, f] = el.dataset.tz.split("|"); return "Teilzeit " + (+i + 1) + ": " + ({von: "von", bis: "bis", proz: "Prozent"}[f] || f); }
+  if (el.dataset.kid) { const [i, f] = el.dataset.kid.split("|"); return "Kind " + (+i + 1) + ": " + ({geb: "Geburtsdatum", bis: "Kindergeld bis"}[f] || f); }
+  const row = el.closest("label, .row, div"); const lb = row && row.querySelector(".lbl, b, label");
+  if (lb && lb.textContent.trim()) return lb.textContent.replace(/\s+/g, " ").trim().slice(0, 80);
+  return el.placeholder || el.title || el.dataset.d || "";
+}
+function a11yPass() {
+  document.querySelectorAll("input:not([type=hidden]), select, textarea").forEach(el => {
+    if (el.hasAttribute("aria-label") || el.hasAttribute("aria-labelledby") || el.closest("label") || (el.id && document.querySelector('label[for="' + el.id + '"]'))) return;
+    const t = a11yName(el); if (t) el.setAttribute("aria-label", t);
+  });
+  document.querySelectorAll("[data-info], [data-erinfo]").forEach(b => {
+    const id = b.dataset.info ? "info-" + b.dataset.info : "erinfo-" + b.dataset.erinfo, p = document.getElementById(id);
+    if (p) { b.setAttribute("aria-controls", id); const v = String(!p.hidden); if (b.getAttribute("aria-expanded") !== v) b.setAttribute("aria-expanded", v); }
+  });
+  document.querySelectorAll("details.acc > summary .at > b, details.dacc > summary .at > b").forEach(b => { if (!b.hasAttribute("role")) { b.setAttribute("role", "heading"); b.setAttribute("aria-level", "3"); } });
+  const md = document.querySelector("#meilenD > summary .at > b"); if (md) { md.setAttribute("role", "heading"); md.setAttribute("aria-level", "2"); }
+}
+let a11yT = 0;
+new MutationObserver(() => { if (!a11yT) a11yT = requestAnimationFrame(() => { a11yT = 0; a11yPass(); }); }).observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"]});
+setTimeout(a11yPass, 0);
 $("dlgNo").onclick = dlgZu;
 $("dlgYes").onclick = () => { dlgZu(); if (dlgYes) dlgYes(); };
 
