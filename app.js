@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.36";
+const APP_VERSION = "Version 2.37";
 const WERTE_STAND = "2026-12-13"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -790,6 +790,7 @@ document.addEventListener("click", e => { if (e.target.closest("[data-ds]")) { e
 // ---------- Was ist neu?
 document.addEventListener("click", e => { if (e.target.closest("[data-neu]")) { e.preventDefault(); zeigeNeu(true); } });
 const NEU = [
+  ["2.37", ["Einstellungen → App: Barrierefreiheit als aufklappbare Karte wie der Rest"]],
   ["2.36", ["Neu sortiert nach Themen: Startseite mit Reitern Pension, Geld, Planen, Anträge", "Meine Daten mit Reitern Person, Besoldung, Zeiten, Familie, Rente & Steuer", "Einstellungen mit Reitern App, Werte, Sicherung", "Symbole statt langer Texte, Erklärungen hinter ⓘ"]],
   ["2.35", ["Neuer Bereich Barrierefreiheit unter ⚙: hoher Kontrast, Schriftgröße, Bewegung reduzieren, Vorlesen (auch ohne VoiceOver) und Anleitung für VoiceOver"]],
   ["2.34", ["Barrierefreiheit nach WCAG 2.1 AA: VoiceOver liest alle Felder und Info-Knöpfe vor, bessere Kontraste, Schrift folgt der iPhone-Textgröße, Tastatur und Fokus in Dialogen"]],
@@ -1359,13 +1360,13 @@ function startVorlesen() {
 }
 function a11yHtml() {
   const a = state.a11y || {}, sw = (k, t, sub) => `<label class="sw"><input type="checkbox" class="zchk" data-a11y="${k}"${a[k] === "Ja" ? " checked" : ""}><span><b>${t}</b><small>${sub}</small></span></label>`;
-  return `<div class="sec"><h3>♿ Barrierefreiheit</h3>`
+  return wAcc("Barrierefreiheit", [a.kontrast === "Ja" ? "hoher Kontrast" : "", a.schrift ? "große Schrift" : "", a.bewegung === "Ja" ? "ohne Animation" : "", a.vorlesen === "Ja" ? "Vorlesen an" : ""].filter(Boolean).join(" · ") || "Kontrast, Schrift, Vorlesen, VoiceOver")
     + sw("kontrast", "Hoher Kontrast", "dunklere Schrift, kräftige Rahmen, reines Weiß bzw. Schwarz")
     + `<div class="set"><div class="lt">Schriftgröße<small>zusätzlich zur iPhone-Einstellung</small></div><select data-a11y="schrift">${[["", "Normal"], ["gross", "Groß"], ["sgross", "Sehr groß"], ["riesig", "Riesig"]].map(([v, l]) => `<option value="${v}"${(a.schrift || "") === v ? " selected" : ""}>${l}</option>`).join("")}</select></div>`
     + sw("bewegung", "Bewegung reduzieren", "keine Animationen beim Öffnen der Blätter")
     + (sagbar() ? sw("vorlesen", "Vorlesen", "liest ⓘ-Erklärungen beim Antippen vor – auch ohne VoiceOver")
       + (a.vorlesen === "Ja" ? `<div class="set"><div class="lt">Sprechtempo</div><select data-a11y="tempo">${[["0.8", "langsam"], ["", "normal"], ["1.2", "schnell"]].map(([v, l]) => `<option value="${v}"${(a.tempo || "") === v ? " selected" : ""}>${l}</option>`).join("")}</select></div><button class="btn small" data-sag="start" style="width:100%;margin:4px 0 8px">🔊 Startseite vorlesen (Resttage, Pension)</button>` : "") : "")
-    + `<details class="opt" style="margin-top:8px"><summary>📱 VoiceOver und iPhone-Einstellungen</summary><p class="note" style="margin:6px 0 0">Eine Web-App kann VoiceOver nicht selbst ein- oder ausschalten – das geht nur in iOS:</p><ul style="margin:4px 0 6px;padding-left:18px;font-size:calc(14*var(--u))"><li>Einschalten: <b>Einstellungen → Bedienungshilfen → VoiceOver</b></li><li>Schneller: <b>Einstellungen → Bedienungshilfen → Kurzbefehl → VoiceOver</b>, dann Seitentaste dreimal drücken</li><li>Oder Siri: „VoiceOver einschalten“</li><li>Bedienen: einmal tippen = vorlesen, zweimal tippen = auslösen, mit drei Fingern wischen = blättern</li><li>Textgröße fürs ganze iPhone: <b>Bedienungshilfen → Anzeige &amp; Textgröße → Größerer Text</b></li></ul><p class="note" style="margin:0">Die App ist für VoiceOver vorbereitet: alle Felder, Knöpfe und Erklärungen haben Namen.</p></details></div>`;
+    + `<details class="opt" style="margin-top:8px"><summary>📱 VoiceOver und iPhone-Einstellungen</summary><p class="note" style="margin:6px 0 0">Eine Web-App kann VoiceOver nicht selbst ein- oder ausschalten – das geht nur in iOS:</p><ul style="margin:4px 0 6px;padding-left:18px;font-size:calc(14*var(--u))"><li>Einschalten: <b>Einstellungen → Bedienungshilfen → VoiceOver</b></li><li>Schneller: <b>Einstellungen → Bedienungshilfen → Kurzbefehl → VoiceOver</b>, dann Seitentaste dreimal drücken</li><li>Oder Siri: „VoiceOver einschalten“</li><li>Bedienen: einmal tippen = vorlesen, zweimal tippen = auslösen, mit drei Fingern wischen = blättern</li><li>Textgröße fürs ganze iPhone: <b>Bedienungshilfen → Anzeige &amp; Textgröße → Größerer Text</b></li></ul><p class="note" style="margin:0">Die App ist für VoiceOver vorbereitet: alle Felder, Knöpfe und Erklärungen haben Namen.</p></details></div></details>`;
 }
 document.addEventListener("click", e => {
   const s2 = e.target.closest("[data-sag]"); if (s2) { e.preventDefault(); startVorlesen(); return; }
@@ -1703,7 +1704,7 @@ const QUELLEN = [
   ["EStG § 32a (Tarif 2026) und § 19 Abs. 2 (Versorgungsfreibetrag)", "https://www.gesetze-im-internet.de/estg/__19.html"],
   ["Tarifformeln 2026 und Soli-Freigrenze", "https://meinrechner.eu/ratgeber/einkommensteuer-tabelle-2026/"],
   ["Dienstjubiläumsverordnung (DJubV)", "https://www.gesetze-im-internet.de/djubv/BJNR226700014.html"]];
-const W_ICON = [[/^Besoldungstabelle/, "📊"], [/^Besoldung/, "💶"], [/^Ruhegehalt/, "🏛️"], [/^Hinterbliebene/, "❤️"], [/^Beihilfe/, "🩺"], [/^Dienstunfall/, "🚑"], [/^Hinzuverdienst/, "💼"], [/^Länger/, "⏩"], [/^Nebentätigkeit/, "🧰"], [/^Dienstjubiläum/, "🎉"], [/^Private Kranken/, "🏥"], [/^Fristen/, "⏰"], [/^Vorzeitiger/, "⏪"], [/^Altersgrenzen/, "🎂"], [/^Zulagen/, "➕"], [/^Polizeizulage/, "👮"], [/^Steuern/, "🧾"], [/^Arbeitszeit/, "🕒"], [/^Gesetzliche Rente/, "🌱"], [/^Nicht ruhegehalt/, "🚫"], [/^Quellen/, "📚"]];
+const W_ICON = [[/^Besoldungstabelle/, "📊"], [/^Besoldung/, "💶"], [/^Ruhegehalt/, "🏛️"], [/^Hinterbliebene/, "❤️"], [/^Beihilfe/, "🩺"], [/^Dienstunfall/, "🚑"], [/^Hinzuverdienst/, "💼"], [/^Länger/, "⏩"], [/^Nebentätigkeit/, "🧰"], [/^Dienstjubiläum/, "🎉"], [/^Private Kranken/, "🏥"], [/^Fristen/, "⏰"], [/^Vorzeitiger/, "⏪"], [/^Altersgrenzen/, "🎂"], [/^Zulagen/, "➕"], [/^Polizeizulage/, "👮"], [/^Steuern/, "🧾"], [/^Arbeitszeit/, "🕒"], [/^Gesetzliche Rente/, "🌱"], [/^Nicht ruhegehalt/, "🚫"], [/^Quellen/, "📚"], [/^Barrierefreiheit/, "♿"]];
 const wAcc = (t, sub) => { const ic = (W_ICON.find(([re]) => re.test(t)) || [, ""])[1]; return `<details class="acc dacc" data-wg="${esc(t)}"${state.wOffen && state.wOffen[t] ? " open" : ""}><summary>${ic ? `<span class="ai" aria-hidden="true">${ic}</span>` : ""}<span class="at"><b>${esc(t)}</b><small>${esc(sub)}</small></span></summary><div class="ab">`; };
 function fillWerte() {
   const w = W(), base = baseWerte(), u = state.update;
