@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.37";
+const APP_VERSION = "Version 2.38";
 const WERTE_STAND = "2026-12-13"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -790,6 +790,7 @@ document.addEventListener("click", e => { if (e.target.closest("[data-ds]")) { e
 // ---------- Was ist neu?
 document.addEventListener("click", e => { if (e.target.closest("[data-neu]")) { e.preventDefault(); zeigeNeu(true); } });
 const NEU = [
+  ["2.38", ["PDFs öffnen sich zuerst als Vorschau in der App – oben „Teilen“ schickt sie per Mail, WhatsApp usw.", "Seite antippen = größer"]],
   ["2.37", ["Einstellungen → App: Barrierefreiheit als aufklappbare Karte wie der Rest"]],
   ["2.36", ["Neu sortiert nach Themen: Startseite mit Reitern Pension, Geld, Planen, Anträge", "Meine Daten mit Reitern Person, Besoldung, Zeiten, Familie, Rente & Steuer", "Einstellungen mit Reitern App, Werte, Sicherung", "Symbole statt langer Texte, Erklärungen hinter ⓘ"]],
   ["2.35", ["Neuer Bereich Barrierefreiheit unter ⚙: hoher Kontrast, Schriftgröße, Bewegung reduzieren, Vorlesen (auch ohne VoiceOver) und Anleitung für VoiceOver"]],
@@ -1327,7 +1328,7 @@ function unlockScroll() { if (lockN === 0 || --lockN > 0) return; const b = docu
 function openSheet(id) { if ($(id).classList.contains("open")) return; fokusMerken(); $(id).classList.add("open"); lockScroll(); fokusSetzen($(id).querySelector(".sh h2")); }
 function closeSheet(id) { if (!$(id).classList.contains("open")) return; $(id).classList.remove("open"); unlockScroll(); render(); fokusZurueck(); }
 // Wischen auf dem abgedunkelten Hintergrund oder am Rand eines Blatts darf die Seite dahinter nicht bewegen
-document.addEventListener("touchmove", e => { if (lockN && !e.target.closest(".sb, .dlg .box")) e.preventDefault(); }, {passive: false});
+document.addEventListener("touchmove", e => { if (lockN && !e.target.closest(".sb, .dlg .box, .pvb")) e.preventDefault(); }, {passive: false});
 document.querySelectorAll(".sheet").forEach(s => s.addEventListener("click", e => { if (e.target.closest("[data-close]")) closeSheet(s.id); }));
 document.addEventListener("keydown", e => { if (e.key === "Escape") { if ($("dlg").classList.contains("open")) { if (!$("dlgNo").hidden) dlgZu(); else $("dlgYes").click(); return; } document.querySelectorAll(".sheet.open").forEach(s => closeSheet(s.id)); } if (e.key === "Tab") fokusFalle(e); });
 let toastT = null;
@@ -1383,7 +1384,7 @@ function fokusMerken() { fokusStapel.push(document.activeElement); }
 function fokusSetzen(el) { if (el) setTimeout(() => { try { el.focus({preventScroll: true}); } catch (e) {} }, 60); }
 function fokusZurueck() { const el = fokusStapel.pop(); if (el && el.focus && document.contains(el)) setTimeout(() => { try { el.focus({preventScroll: true}); } catch (e) {} }, 60); }
 function fokusFalle(e) {
-  const box = $("dlg").classList.contains("open") ? $("dlg").querySelector(".box") : [...document.querySelectorAll(".sheet.open")].pop();
+  const box = $("dlg").classList.contains("open") ? $("dlg").querySelector(".box") : $("pdfV").classList.contains("open") ? $("pdfV") : [...document.querySelectorAll(".sheet.open")].pop();
   if (!box) return;
   const f = [...box.querySelectorAll('button, [href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])')].filter(x => !x.disabled && x.offsetParent !== null);
   if (!f.length) return;
@@ -1811,7 +1812,42 @@ $("restoreIn").addEventListener("change", async () => {
 
 // ---------- Datei weitergeben (Teilen-Menü → Mail, sonst Download)
 let downloads = null;
-async function deliver(blob, filename, title) {
+// PDF erst als Vorschau zeigen, Teilen-Knopf oben (statt sofort Teilen-Menü)
+async function deliver(blob, filename, title, direkt) {
+  if (!direkt && blob && blob.type === "application/pdf") return pdfVorschau(blob, filename, title);
+  return deliverDirekt(blob, filename, title);
+}
+let pdfJsLib = null;
+function ladePdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if (!pdfJsLib) pdfJsLib = new Promise((ok, err) => { const sc = document.createElement("script"); sc.src = "pdf.min.js"; sc.onload = () => { try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.min.js"; } catch (e) {} ok(window.pdfjsLib); }; sc.onerror = () => { pdfJsLib = null; err(new Error("Vorschau-Modul nicht geladen")); }; document.head.appendChild(sc); });
+  return pdfJsLib;
+}
+async function pdfVorschau(blob, filename, title) {
+  const v = $("pdfV"), body = $("pdfVBody");
+  $("pdfVT").textContent = title || filename.replace(/\.pdf$/, "");
+  body.innerHTML = `<p class="note" style="text-align:center;margin:30px 0">Vorschau wird erstellt …</p>`;
+  $("pdfVShare").onclick = () => deliverDirekt(blob, filename, title);
+  if (!v.classList.contains("open")) { fokusMerken(); v.classList.add("open"); lockScroll(); fokusSetzen($("pdfVT")); }
+  try {
+    const lib = await ladePdfJs(), doc = await lib.getDocument({data: new Uint8Array(await blob.arrayBuffer())}).promise;
+    body.innerHTML = `<p style="margin:0;color:#fff;font-size:12px;opacity:.9">Seite antippen = größer · oben „Teilen“ zum Senden</p>`; const breite = Math.min(body.clientWidth || 360, 760) - 16, dpr = Math.min(window.devicePixelRatio || 1, 3);
+    for (let i = 1; i <= doc.numPages; i++) {
+      const page = await doc.getPage(i), vp0 = page.getViewport({scale: 1}), sc = breite / vp0.width, vp = page.getViewport({scale: sc * dpr * 2});
+      const cv = document.createElement("canvas"); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height); cv.style.width = Math.floor(vp.width / dpr / 2) + "px"; cv.dataset.w = Math.floor(vp.width / dpr / 2); cv.title = "Antippen zum Vergrößern"; cv.onclick = () => { const g = cv.classList.toggle("gross"); cv.style.width = (g ? cv.dataset.w * 2 : cv.dataset.w) + "px"; cv.style.maxWidth = g ? "none" : ""; if (g) cv.scrollIntoView({block: "nearest", inline: "start"}); }; cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "Seite " + i + " von " + doc.numPages);
+      body.appendChild(cv); await page.render({canvasContext: cv.getContext("2d"), viewport: vp}).promise;
+      if (!$("pdfV").classList.contains("open")) return;
+    }
+    const txt = []; for (let i = 1; i <= doc.numPages; i++) { const tc = await (await doc.getPage(i)).getTextContent(); txt.push(tc.items.map(x => x.str).join(" ")); }
+    body.dataset.text = txt.join("\n");
+  } catch (e) {
+    const url = URL.createObjectURL(blob); body.innerHTML = `<iframe title="PDF-Vorschau" src="${url}" style="width:100%;height:70vh;border:0;background:#fff;border-radius:8px"></iframe>`; setTimeout(() => URL.revokeObjectURL(url), 600000);
+  }
+}
+function pdfVZu() { const v = $("pdfV"); if (!v.classList.contains("open")) return; v.classList.remove("open"); unlockScroll(); $("pdfVBody").innerHTML = ""; fokusZurueck(); }
+$("pdfVClose").onclick = pdfVZu;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("pdfV").classList.contains("open")) { e.stopImmediatePropagation(); pdfVZu(); } }, true);
+async function deliverDirekt(blob, filename, title) {
   if (!downloads && window.claude && window.claude.use) { try { downloads = await window.claude.use("downloads"); } catch (e) {} }
   if (downloads) {
     try { await downloads.save({filename, data: blob}); toast("Datei bereit – im Teilen-Menü „Mail“ wählen."); return; }

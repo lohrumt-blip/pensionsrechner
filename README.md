@@ -61,6 +61,7 @@ Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz
 - **Version 2.35:** Einstellungen → Barrierefreiheit: hoher Kontrast, Schriftgröße (bis Riesig, Felder dann untereinander), Bewegung reduzieren, Vorlesen per Sprachausgabe (ⓘ-Texte, Startseite), Anleitung für VoiceOver
 - **Version 2.36:** Nach Themen sortiert: Startseite mit Reitern Pension/Geld/Planen/Anträge, Meine Daten mit Reitern Person/Besoldung/Zeiten/Familie/Rente & Steuer, Einstellungen mit Reitern App/Werte/Sicherung; Symbole an allen Bereichen, Erklärungen hinter ⓘ
 - **Version 2.37:** Barrierefreiheit in den Einstellungen als aufklappbare Karte
+- **Version 2.38:** PDF-Vorschau in der App (pdf.js 3.11, Apache-2.0) mit Teilen-Knopf statt sofortigem Teilen-Menü
 
 📖 **Anleitung mit Bildern:** [docs/Anleitung.pdf](docs/Anleitung.pdf)
 - Alle Gesetzeswerte (auch die neuen) stehen in `werte.json` und werden mit „Werte aktualisieren“ übernommen
