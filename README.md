@@ -66,8 +66,9 @@ Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz
 - **Version 2.40:** Zoom in der PDF-Vorschau (pdfzoom.js, Pinch/Doppeltipp/Knöpfe), Optik an Arbeitszeit-App angeglichen
 - **Version 2.41:** Ausfüll-Blatt für Anträge (Begründung/Ergänzung/Anlagen/Empfänger), Briefbild nach DIN 5008 mit Seitenumbruch, eigene Fragen im Gesprächs-PDF
 - **Version 2.42:** Kopfzeile: 👁 Ansicht statt doppeltem ⚙, doppelte Ansicht-Knöpfe entfernt, Hinweis bei leerem Reiter
+- **Version 2.43:** Anleitung in der App (anleitung.js + ANLEITUNG in app.js), Datenschutz ohne Kontaktdaten: Nutzung in eigener Verantwortung
 
-📖 **Anleitung mit Bildern:** [docs/Anleitung.pdf](docs/Anleitung.pdf)
+📖 **Anleitung:** direkt in der App unter ⚙ → App → Anleitung – wird mit jeder Version mitgepflegt.
 - Alle Gesetzeswerte (auch die neuen) stehen in `werte.json` und werden mit „Werte aktualisieren“ übernommen
 
 **Zulagen per Haken**: Polizeizulage, Amtszulage, maritime Zulage und eigene Zulagen sind mit aktuellen Beträgen hinterlegt und frei änderbar. Pflichtfelder sind orange, hinterlegte Werte grün markiert.
