@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.38";
+const APP_VERSION = "Version 2.39";
 const WERTE_STAND = "2026-12-13"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -790,6 +790,7 @@ document.addEventListener("click", e => { if (e.target.closest("[data-ds]")) { e
 // ---------- Was ist neu?
 document.addEventListener("click", e => { if (e.target.closest("[data-neu]")) { e.preventDefault(); zeigeNeu(true); } });
 const NEU = [
+  ["2.39", ["Vor dem Teilen fragt die App: mit Passwort verschlüsseln (AES-256) oder ohne – wichtig bei persönlichen Daten.", "Das Passwort nie im selben Chat oder in derselben Mail mitschicken – lieber anrufen oder per SMS."]],
   ["2.38", ["PDFs öffnen sich zuerst als Vorschau in der App – oben „Teilen“ schickt sie per Mail, WhatsApp usw.", "Seite antippen = größer"]],
   ["2.37", ["Einstellungen → App: Barrierefreiheit als aufklappbare Karte wie der Rest"]],
   ["2.36", ["Neu sortiert nach Themen: Startseite mit Reitern Pension, Geld, Planen, Anträge", "Meine Daten mit Reitern Person, Besoldung, Zeiten, Familie, Rente & Steuer", "Einstellungen mit Reitern App, Werte, Sicherung", "Symbole statt langer Texte, Erklärungen hinter ⓘ"]],
@@ -1847,7 +1848,9 @@ async function pdfVorschau(blob, filename, title) {
 function pdfVZu() { const v = $("pdfV"); if (!v.classList.contains("open")) return; v.classList.remove("open"); unlockScroll(); $("pdfVBody").innerHTML = ""; fokusZurueck(); }
 $("pdfVClose").onclick = pdfVZu;
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("pdfV").classList.contains("open")) { e.stopImmediatePropagation(); pdfVZu(); } }, true);
-async function deliverDirekt(blob, filename, title) {
+async function deliverDirekt(blob, filename, title, geprueft) {
+  // 2.39: vor dem Senden eines PDFs fragen: mit Passwort (AES-256) verschlüsseln oder ohne?
+  if (!geprueft && blob && blob.type === "application/pdf" && window.pdfSchutz) return window.pdfSchutz.fragen([{blob, name: filename}], aus => deliverDirekt(aus[0].blob, aus[0].name, title, true));
   if (!downloads && window.claude && window.claude.use) { try { downloads = await window.claude.use("downloads"); } catch (e) {} }
   if (downloads) {
     try { await downloads.save({filename, data: blob}); toast("Datei bereit – im Teilen-Menü „Mail“ wählen."); return; }
