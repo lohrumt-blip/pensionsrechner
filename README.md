@@ -65,6 +65,7 @@ Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz
 - **Version 2.39:** PDF-Versand mit optionalem Passwortschutz (AES-256, PDF 2.0 Standard R6, lokal per WebCrypto in pdfcrypt.js)
 - **Version 2.40:** Zoom in der PDF-Vorschau (pdfzoom.js, Pinch/Doppeltipp/Knöpfe), Optik an Arbeitszeit-App angeglichen
 - **Version 2.41:** Ausfüll-Blatt für Anträge (Begründung/Ergänzung/Anlagen/Empfänger), Briefbild nach DIN 5008 mit Seitenumbruch, eigene Fragen im Gesprächs-PDF
+- **Version 2.42:** Kopfzeile: 👁 Ansicht statt doppeltem ⚙, doppelte Ansicht-Knöpfe entfernt, Hinweis bei leerem Reiter
 
 📖 **Anleitung mit Bildern:** [docs/Anleitung.pdf](docs/Anleitung.pdf)
 - Alle Gesetzeswerte (auch die neuen) stehen in `werte.json` und werden mit „Werte aktualisieren“ übernommen

@@ -282,11 +282,11 @@ a{color:var(--navy2)}
 <header class="top"><div class="row">
   <button class="mbtn" id="datBtnTop" aria-label="Meine Daten">👤</button>
   <div class="mtitle"><h1 class="h1t">Pension</h1><small id="mSub">Pensionsrechner Bund</small></div>
-  <button class="mbtn" id="setBtnTop" aria-label="Werte und Gesetz">⚙︎</button>
+  <button class="mbtn" id="setBtnTop" aria-label="Ansicht: Bereiche ein- und ausblenden">👁</button>
 </div></header>
 
 <main class="wrap">
-  <div class="modebar"><div class="seg" id="modeSeg" role="group" aria-label="Ansicht"><button data-mode="einfach">Einfach</button><button data-mode="experte">Experte</button></div><button class="btn ghost small" id="viewBtn">Ansicht anpassen</button></div>
+  <div class="modebar"><div class="seg" id="modeSeg" role="group" aria-label="Ansicht"><button data-mode="einfach">Einfach</button><button data-mode="experte">Experte</button></div><button class="btn ghost small" id="viewBtn" hidden>Ansicht anpassen</button></div>
   <div id="start" class="sec" hidden>
     <h3>Willkommen</h3>
     <p style="margin:0 0 10px">Trag zuerst deine Daten ein: Geburtsdatum, Beginn des Beamtenverhältnisses, Besoldungsgruppe und Stufe. Alles bleibt auf deinem Gerät.</p>
@@ -346,7 +346,7 @@ a{color:var(--navy2)}
   <details class="acc" data-acc="antr"><summary><span class="ai" aria-hidden="true">✍️</span><span class="at"><b>Anträge und Vorlagen</b><small id="sum-antr">Musteranträge mit deinen Daten als PDF</small></span></summary><div class="ab"><div id="tAntr"></div></div></details>
   <details class="acc" data-acc="fristen"><summary><span class="ai" aria-hidden="true">⏰</span><span class="at"><b>Fristen und Erinnerungen</b><small id="sum-fristen">Anträge rechtzeitig stellen – auch als Kalendertermine</small></span></summary><div class="ab"><div id="tFristen"></div></div></details>
   <details class="acc" data-acc="vst"><summary><span class="ai" aria-hidden="true">🤝</span><span class="at"><b>Gespräch mit der Versorgungsstelle</b><small id="sum-vst">PDF mit Daten, Zeiten und Fragen zum Mitnehmen</small></span></summary><div class="ab"><div id="tVst"></div></div></details>
-  <button class="btn ghost small" id="viewBtn2" style="width:100%;margin-top:4px">Bereiche ein- und ausblenden</button>
+  <div id="tabLeer" class="note" hidden style="text-align:center;margin:10px 0"></div><button class="btn ghost small" id="viewBtn2" hidden>Bereiche ein- und ausblenden</button>
   <p class="hint" id="stand"></p>
 </main>
 

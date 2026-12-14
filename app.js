@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.41";
+const APP_VERSION = "Version 2.42";
 const WERTE_STAND = "2026-12-13"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -790,6 +790,7 @@ document.addEventListener("click", e => { if (e.target.closest("[data-ds]")) { e
 // ---------- Was ist neu?
 document.addEventListener("click", e => { if (e.target.closest("[data-neu]")) { e.preventDefault(); zeigeNeu(true); } });
 const NEU = [
+  ["2.42", ["Oben rechts jetzt 👁 Ansicht (wie in der Arbeitszeit-App): Bereiche ein- und ausblenden, Einfach/Experte. Einstellungen bleiben unten beim ⚙.", "Doppelte Knöpfe „Ansicht anpassen“ und „Bereiche ein- und ausblenden“ entfernt.", "Ist ein Reiter leer, weil alles ausgeblendet ist, steht dort ein Hinweis mit Knopf zur Ansicht."]],
   ["2.41", ["Anträge: Vor dem PDF öffnet sich ein Blatt zum Eintragen – Begründung, Ergänzung, Anlagen und Empfänger. Der Text bricht im PDF sauber um.", "Anträge im Briefbild nach DIN 5008: Absender, Anschriftfeld mit „Auf dem Dienstweg“, Infoblock mit Personalnummer und Datum, Falzmarken, Seitenzahlen bei langen Anträgen.", "Gespräch mit der Versorgungsstelle: eigene Fragen ergänzen."]],
   ["2.40", ["PDF-Vorschau zoomen: zwei Finger spreizen, doppelt tippen oder unten − / +.", "Optik an die Arbeitszeit-App angeglichen: Info-Knöpfe, Reiter und „Fertig“-Knopf sehen jetzt gleich aus."]],
   ["2.39", ["Vor dem Teilen fragt die App: mit Passwort verschlüsseln (AES-256) oder ohne – wichtig bei persönlichen Daten.", "Das Passwort nie im selben Chat oder in derselben Mail mitschicken – lieber anrufen oder per SMS."]],
@@ -1001,6 +1002,9 @@ function applyView() {
   document.querySelectorAll("#modeSeg [data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === modus()));
   document.querySelectorAll("details.acc[data-acc]").forEach(el => el.hidden = !sichtbar(el.dataset.acc));
   renderHTabs();
+  // 2.42: leerer Reiter (alles ausgeblendet) – Hinweis statt leerer Fläche
+  const T = HTABS.find(x => x[0] === hTab()), leer = T && !T[3].some(k => k !== "meilen" && sichtbar(k)) && T[0] !== "pension", tl = $("tabLeer");
+  if (tl) { tl.hidden = !leer; if (leer) { const nurExp = modus() === "einfach" && T[3].some(k => !EINFACH.includes(k)); tl.innerHTML = `In „${esc(T[2])}“ ist gerade nichts eingeblendet.${nurExp ? " Weitere Bereiche gibt es im Modus Experte." : ""}<br><button class="btn ghost small" data-leer-view>👁 Ansicht öffnen</button>`; } }
 }
 $("modeSeg").addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (!b) return; state.modus = b.dataset.mode; persist(); render(); toast(b.dataset.mode === "experte" ? "Experte: alle Bereiche und Felder." : "Einfach: nur die wichtigsten Bereiche und Felder."); });
 function fillView() {
@@ -1018,6 +1022,7 @@ $("viewBody").addEventListener("change", e => {
   const c = e.target.closest("[data-hide]"); if (c) { if (!state.hidden) state.hidden = {}; state.hidden[c.dataset.hide] = !c.checked; persist(); render(); }
 });
 const openView = () => { fillView(); openSheet("viewS"); };
+document.addEventListener("click", e => { if (e.target.closest("[data-leer-view]")) openView(); });
 $("viewBtn").onclick = openView; $("viewBtn2").onclick = openView;
 
 // ---------- Meilensteine (Ampel)
@@ -1834,7 +1839,7 @@ $("setBody").addEventListener("change", e => {
 });
 $("setBody").addEventListener("click", e => { const ib = e.target.closest("[data-info]"); if (ib) { e.preventDefault(); const p = $("info-" + ib.dataset.info); if (p) p.hidden = !p.hidden; } });
 const openWerte = () => { fillWerte(); openSheet("setS"); };
-$("setBtn").onclick = openWerte; $("setBtnTop").onclick = openWerte;
+$("setBtn").onclick = openWerte; $("setBtnTop").onclick = () => openView(); // 2.42: oben 👁 = Ansicht (wie Arbeitszeit-App), ⚙ unten = Einstellungen
 
 // ---------- Werte-Datei aus dem Repo holen
 async function holeJson(url) {
