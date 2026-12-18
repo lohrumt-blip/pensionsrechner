@@ -68,6 +68,7 @@ Handy-App (PWA) zur Schätzung des Ruhegehalts nach dem Beamtenversorgungsgesetz
 - **Version 2.42:** Kopfzeile: 👁 Ansicht statt doppeltem ⚙, doppelte Ansicht-Knöpfe entfernt, Hinweis bei leerem Reiter
 - **Version 2.43:** Anleitung in der App (anleitung.js + ANLEITUNG in app.js), Datenschutz ohne Kontaktdaten: Nutzung in eigener Verantwortung
 - **Version 2.44:** Wischen in Anleitung/Passwort-Dialog behoben (touchmove-Sperre), automatische Feldbreite (felderPass), große Schrift ohne Abschneiden
+- **Version 2.45:** Langzeitkonto ausführlich (§§ 7a–7c AZV) mit ⓘ und Rechenbeispiel; neue Werte lzkWoche, lzkMehrarbeit, lzkBlockMon
 
 📖 **Anleitung:** direkt in der App unter ⚙ → App → Anleitung – wird mit jeder Version mitgepflegt.
 - Alle Gesetzeswerte (auch die neuen) stehen in `werte.json` und werden mit „Werte aktualisieren“ übernommen
