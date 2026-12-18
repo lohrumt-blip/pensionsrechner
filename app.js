@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad2 = n => (n < 10 ? "0" : "") + n;
 const LS = "pension.app.v1";
-const APP_VERSION = "Version 2.45";
+const APP_VERSION = "Version 2.46";
 const WERTE_STAND = "2026-12-18"; // Stand der eingebauten Werte
 const UPDATE_URL = "https://raw.githubusercontent.com/lohrumt-blip/pensionsrechner/main/werte.json";
 const TABN = {geltend: "Geltend (Abschlag ab 05/2026)", entwurf: "Entwurf BAlimG (nur Vergleich)"};
@@ -432,7 +432,7 @@ function hbBlock(r) {
   hb += fr("einmalig", "Sterbegeld " + eur(H.sterbegeld), "das Zweifache der Monatsbezüge (" + (imDienst ? "Besoldung" : "Ruhegehalt") + "), für Ehepartner und Kinder (§ 18)");
   if (H.anspruch) {
     hb += fr("ab " + dat(H.ab), "Witwen-/Witwergeld " + eur(H.witwe) + " monatlich", "lebenslang");
-    hb += fr("bei Heirat", "Witwengeld endet mit Ablauf des Heiratsmonats", "einmalige Abfindung " + de(w.abfindung, 0) + " Monatsbeträge = " + eur(H.abfindung) + " (§§ 21, 61 Abs. 1 Nr. 2); wird die neue Ehe aufgelöst, lebt es wieder auf (§ 61 Abs. 3)");
+    hb += fr("bei Heirat", "Witwengeld endet mit Ablauf des Heiratsmonats " + `<button class="ib sm" data-info="heirat" aria-label="Was passiert, wenn die neue Ehe scheitert?">i</button>`, "einmalige Abfindung " + de(w.abfindung, 0) + " Monatsbeträge = " + eur(H.abfindung) + " (§§ 21, 61 Abs. 1 Nr. 2); wird die neue Ehe aufgelöst, lebt es wieder auf (§ 61 Abs. 3)") + heiratBox(H, w);
   } else hb += fr("–", "Kein Witwengeld", "nur Unterhaltsbeitrag möglich (§ 22)");
   H.kinder.forEach(k => {
     hb += fr(k.aktiv ? "bis " + dat(k.jetzt18 ? k.bis18 : k.bis27) : "–", "Kind " + k.nr + " (geb. " + dat(k.geb) + "): Waisengeld" + (k.aktiv ? " " + eur(H.halb) : " – wäre schon beendet"),
@@ -801,12 +801,14 @@ const ANLEITUNG = [
   {ic: "§", t: "Werte und Gesetz aktualisieren", k: "⚙ → Werte", p: ["Unter **⚙ → Werte** steht „Werte jetzt aktualisieren“. Damit holt die App die aktuelle Werte-Datei mit Besoldung, Zulagen, Sätzen und Steuer.", "Danach listet sie, was sich geändert hat.", "Eigene Werte (orange) bleiben erhalten."]},
   {ic: "💾", t: "Sicherung und Löschen", k: "⚙ → Sicherung", p: ["**Sicherung speichern** erzeugt eine Datei mit allen Daten. Bewahre sie sicher auf.", "**Sicherung laden** stellt alles wieder her, z. B. auf einem neuen Handy.", "**Alle Daten löschen** entfernt alles. Vorher sichern!"]},
   {ic: "♿", t: "Barrierefreiheit", k: "⚙ → App → Barrierefreiheit", p: ["Hoher Kontrast, größere Schrift bis „Riesig“ und weniger Bewegung.", "**Vorlesen**: Antippen liest vor, 🔊 liest die Startseite. Das funktioniert auch ohne VoiceOver.", "Die App ist für VoiceOver beschriftet (WCAG 2.1 AA)."]},
+  {ic: "🎨", t: "Aussehen anpassen", k: "Farben, Ecken, Schrift", p: ["**⚙ → App → Aussehen**.", "**Farbbalken:** am Balken ziehen ändert die Akzentfarbe (Orange) bzw. die Hauptfarbe (Marineblau). Oder einen Vorschlag antippen.", "**Ecken:** Rund, Leicht oder Eckig. **Schriftstärke:** Dünn, Normal, Fett. **Schriftart:** Standard, Schmal, Serifen, Rund.", "**↺ Alles auf Standard** stellt das Original wieder her."], tipp: "Die App rechnet Textfarben automatisch so, dass sie gut lesbar bleiben – auch im Dunkelmodus."},
   {ic: "🔒", t: "Datenschutz", k: "alles bleibt bei dir", p: ["Deine Eingaben bleiben auf deinem Gerät (in Claude zusätzlich in deinem Claude-Konto).", "Kein Tracking, keine Werbung, keine Weitergabe.", "Die App ist privat und ohne Betreiber. Du nutzt sie **in eigener Verantwortung**, auch für alles, was du teilst."]}];
 document.addEventListener("click", e => { if (e.target.closest("[data-anl]")) { e.preventDefault(); if (window.anleitungZeigen) window.anleitungZeigen(ANLEITUNG, {intro: "Hier findest du alles zur Bedienung. Tippe ein Thema an oder suche oben.", fuss: "Pensionsrechner " + APP_VERSION}); } });
 
 // ---------- Was ist neu?
 document.addEventListener("click", e => { if (e.target.closest("[data-neu]")) { e.preventDefault(); zeigeNeu(true); } });
 const NEU = [
+  ["2.46", ["Neu: ⚙ → App → 🎨 Aussehen – Farbbalken für Akzent- und Hauptfarbe, Ecken rund/leicht/eckig, Schrift dünn/normal/fett und Schriftart (Schmal, Serifen, Rund). Textfarben bleiben immer gut lesbar.", "Info-Knöpfe in „Meine Daten“ (z. B. PKV-Beitrag) öffnen wieder ihre Erklärung.", "Hinterbliebene: neues ⓘ bei „Heirat“ – was passiert, wenn die neue Ehe scheitert, mit Beispiel aus deinen Zahlen (§§ 21, 61 BeamtVG)."]],
   ["2.45", ["Langzeitkonto genauer erklärt: was erlaubt ist (bis 1.400 Std. insgesamt), wie Zeit aufs Konto kommt (§ 7a AZV, Zoll-Schichtdienst bis 196 Std. je Jahr) und wie sie genommen wird (§ 7b). Im ⓘ mit Rechenbeispiel."]],
   ["2.44", ["Anleitung und Passwort-Dialog lassen sich am iPhone wieder wischen (scrollen).", "Felder, deren Inhalt nicht passt, nehmen automatisch die ganze Breite – nichts mehr abgeschnitten.", "Große Schrift (Groß bis Riesig): Kacheln untereinander, Beträge und Kopfzeile passen, lange Texte brechen um."]],
   ["2.43", ["Neu: 📖 Anleitung direkt in der App – ⚙ → App → Anleitung, mit Suche. Sie wird bei jeder Änderung mitgepflegt.", "Datenschutz: private App ohne Betreiber, Nutzung in eigener Verantwortung."]],
@@ -983,7 +985,7 @@ document.querySelector("main.wrap").addEventListener("change", e => {
   if (i.dataset.d === "renteBetrag" && num(i.value) > 0) state.daten.renteOn = "Ja"; // Gegenrechnung: Betrag eingetragen = Rente einrechnen
   persist(); render();
 });
-document.querySelector("main.wrap").addEventListener("click", e => { const ib = e.target.closest(".ab [data-info]"); if (ib) { e.preventDefault(); const p = $("info-" + ib.dataset.info); if (p) p.hidden = !p.hidden; } });
+document.querySelector("main.wrap").addEventListener("click", e => { const ib = e.target.closest(".ab [data-info]"); if (ib) { e.preventDefault(); const p = infoZiel(ib); if (p) p.hidden = !p.hidden; } });
 $("meilenD").open = !!(state.offen && state.offen.meilen0); $("meilenD").addEventListener("toggle", () => { state.offen.meilen0 = $("meilenD").open; persist(); });
 document.querySelectorAll("details.acc[data-acc]").forEach(el => {
   if (!state.offen) state.offen = {};
@@ -1135,6 +1137,11 @@ function uebergangBox(gj) {
   const t = uebTab(gj).replace(/^<table class="ueb"><tr><th>Jahrgang<\/th><th>Altersgrenze<\/th><\/tr>/, "").replace(/<\/table>$/, "");
   return `<div class="info" id="info-uebergang" hidden><b>Was ist die Übergangsregel?</b><br>Früher gingen Bundesbeamte mit 65 in Pension. Seit 2012 steigt die Grenze Schritt für Schritt auf 67 – je nachdem, wann du geboren bist: bis Jahrgang 1958 je Jahrgang 1 Monat mehr, ab 1959 je Jahrgang 2 Monate mehr. Wer 1964 oder später geboren ist, geht glatt mit 67 – für ihn gibt es keine Übergangsregel mehr (§ 51 BBG).<table class="ueb"><tr><th>Jahrgang</th><th>Altersgrenze</th></tr>${t}</table></div>`;
 }
+// Heirat und Scheitern der neuen Ehe (§§ 21, 61 BeamtVG) – Erklärung mit Beispiel aus den eigenen Zahlen
+function heiratBox(H, w) {
+  const m = num(w.abfindung) || 24, wg = H.witwe, abf = H.abfindung, nach = 12, rest = Math.max(0, m - nach) * wg, unt = 500, rate = Math.min(wg / 2, Math.max(200, Math.round(rest / 48 / 10) * 10));
+  return `<div class="info" id="info-heirat" hidden><b>Heiraten – was passiert mit dem Witwengeld?</b><br>Das Witwengeld endet mit Ablauf des Monats der Heirat (§ 61 Abs. 1 Nr. 2 BeamtVG). Dafür gibt es einmalig eine Abfindung: das ${de(m, 0)}-Fache des Monatsbetrags, in einer Summe (§ 21 Abs. 1, 2). Bei dir: ${eur(abf)}.<br><br><b>Die neue Ehe scheitert</b><br>Wird die neue Ehe <b>aufgelöst</b> – durch Scheidung, Aufhebung oder Tod des neuen Partners – oder für nichtig erklärt, lebt das Witwengeld wieder auf (§ 61 Abs. 3). Beantragen bei der Versorgungsstelle, Urteil oder Sterbeurkunde beilegen.<br>• <b>Nur getrennt leben reicht nicht:</b> Solange die Ehe besteht, gibt es kein Witwengeld zurück.<br>• <b>Neue Ansprüche werden angerechnet:</b> Unterhalt vom geschiedenen Partner, eine Witwenrente oder Versorgung aus der neuen Ehe mindern das Witwengeld. Auch wenn du auf Unterhalt verzichtest oder dich abfinden lässt, wird der Betrag angerechnet, der sonst zu zahlen wäre (§ 61 Abs. 3 Satz 2, 3).<br>• <b>Abfindung teilweise zurück:</b> Lebt das Witwengeld innerhalb der ${de(m, 0)} Monate wieder auf, wird der Teil der Abfindung, der auf die Zeit danach entfällt, in angemessenen Monatsraten einbehalten (§ 21 Abs. 3).<br><br><b>Beispiel mit deinen Zahlen</b><br>Witwengeld ${eur(wg)} → Heirat → Abfindung ${eur(abf)}.<br>Die neue Ehe wird nach ${nach} Monaten geschieden. Der Ex-Partner zahlt z. B. ${eur(unt)} Unterhalt.<br>Witwengeld lebt wieder auf: ${eur(wg)} − ${eur(unt)} Unterhalt = <b>${eur(Math.max(0, wg - unt))}</b> im Monat.<br>Von der Abfindung sind ${de(Math.max(0, m - nach), 0)} Monate „zu viel“ gezahlt = ${eur(rest)}. Das wird in Raten einbehalten, z. B. ${eur(rate)} im Monat – dann kommen anfangs ${eur(Math.max(0, wg - unt - rate))} an.<br>Nach ${de(m, 0)} Monaten oder mehr Ehe wird nichts von der Abfindung einbehalten.<br><br><small>Quelle: §§ 21, 61 BeamtVG (gesetze-im-internet.de/beamtvg). Höhe der Raten legt die Versorgungsstelle fest; Beispielwerte (12 Monate, ${eur(unt)} Unterhalt) frei angenommen.</small></div>`;
+}
 // Langzeitkonto (§§ 7a–7c AZV): Vorschriften und Rechenbeispiel im ⓘ
 function lzkBox(w) {
   const max = num(w.lzkMax), wo = num(w.lzkWoche), ma = num(w.lzkMehrarbeit), zj = num(w.lzkZollJahr), ws = num(w.wochenStd) || 41, bm = num(w.lzkBlockMon) || 3;
@@ -1157,7 +1164,7 @@ function renderWege(r) {
   h += li(`<b>Gesetzliche Rente</b> füllt einen Abschlag meist nicht auf`, "§ 55 BeamtVG – die Grenze sinkt mit dem Abschlag. Details in „Gegenrechnung mit der Rente“");
   el.innerHTML = h + `</ul>`;
 }
-$("wege").addEventListener("click", e => { const ib = e.target.closest("[data-info]"); if (ib) { e.preventDefault(); const p = $("info-" + ib.dataset.info); if (p) { p.hidden = !p.hidden; ib.setAttribute("aria-expanded", String(!p.hidden)); } } });
+$("wege").addEventListener("click", e => { const ib = e.target.closest("[data-info]"); if (ib) { e.preventDefault(); const p = infoZiel(ib); if (p) { p.hidden = !p.hidden; ib.setAttribute("aria-expanded", String(!p.hidden)); } } });
 $("wegeD").addEventListener("toggle", () => { if ($("wegeD").open) { const r = aktuell(); if (r.ok) renderWege(r); } });
 // ---------- Gegenrechnung: Pension mit Abschlag + gesetzliche Rente nach § 55 BeamtVG
 function renderGegen(r) {
@@ -1414,7 +1421,7 @@ function fillChk() {
   if ($("c45pdfA")) { $("c45pdfA").onclick = pdf("a45"); $("c45pdfP").onclick = pdf("p45"); }
 }
 $("chkBody").addEventListener("change", e => { const i = e.target.closest("[data-z45]"); if (!i) return; const [k, f] = i.dataset.z45.split("|"); state.daten.z45[+k][f] = i.value; persist(); fillChk(); render(); });
-$("chkBody").addEventListener("click", e => { const b = e.target.closest("[data-z45del]"); if (b) { state.daten.z45.splice(+b.dataset.z45del, 1); persist(); fillChk(); render(); return; } const ib = e.target.closest("[data-info]"); if (ib) { const p = $("info-" + ib.dataset.info); if (p) p.hidden = !p.hidden; } });
+$("chkBody").addEventListener("click", e => { const b = e.target.closest("[data-z45del]"); if (b) { state.daten.z45.splice(+b.dataset.z45del, 1); persist(); fillChk(); render(); return; } const ib = e.target.closest("[data-info]"); if (ib) { const p = infoZiel(ib); if (p) p.hidden = !p.hidden; } });
 
 // ---------- Blätter
 // Hintergrund sperren, solange ein Blatt oder Dialog offen ist (auch iOS: body fixieren, Position merken)
@@ -1455,6 +1462,12 @@ function startVorlesen() {
   const T = id => ($(id) && $(id).innerText || "").replace(/\s+/g, " ").trim();
   sag(["Resttage bis zur Pension: " + T("cTage") + ".", T("cRuh"), T("cDatum"), "Ruhegehalt brutto im Monat: " + T("eBrutto") + ".", T("eNetto"), "Ruhegehaltssatz " + T("eSatz") + "."].filter(Boolean).join(" "));
 }
+// Aussehen (aussehen.js, gleich in beiden Apps): Farbbalken, Ecken, Schriftstärke, Schriftart
+function ausHtml() {
+  if (!window.aussehen) return "";
+  const a = aussehen.get(), sub = [a.akzent || a.haupt ? "eigene Farben" : "", a.ecken !== "rund" ? "Ecken " + a.ecken : "", a.staerke !== "normal" ? (a.staerke === "fett" ? "fett" : "dünn") : "", a.art !== "standard" ? "Schrift " + a.art : ""].filter(Boolean).join(" · ");
+  return wAcc("Aussehen", sub || "Farben, Ecken, Schrift – nach deinem Geschmack") + `<p class="note" style="margin:0 0 10px">Am Farbbalken ziehen oder einen Vorschlag antippen. Textfarben passt die App so an, dass sie immer gut lesbar bleiben.</p>` + aussehen.html() + `</div></details>`;
+}
 function a11yHtml() {
   const a = state.a11y || {}, sw = (k, t, sub) => `<label class="sw"><input type="checkbox" class="zchk" data-a11y="${k}"${a[k] === "Ja" ? " checked" : ""}><span><b>${t}</b><small>${sub}</small></span></label>`;
   return wAcc("Barrierefreiheit", [a.kontrast === "Ja" ? "hoher Kontrast" : "", a.schrift ? "große Schrift" : "", a.bewegung === "Ja" ? "ohne Animation" : "", a.vorlesen === "Ja" ? "Vorlesen an" : ""].filter(Boolean).join(" · ") || "Kontrast, Schrift, Vorlesen, VoiceOver")
@@ -1470,7 +1483,7 @@ document.addEventListener("click", e => {
   if ((state.a11y || {}).vorlesen !== "Ja") return;
   const ib = e.target.closest("[data-info], [data-erinfo], [data-ki], [data-artinfo]");
   if (ib) setTimeout(() => { const id = ib.dataset.info ? "info-" + ib.dataset.info : ib.dataset.erinfo ? "erinfo-" + ib.dataset.erinfo : ib.dataset.ki ? "kInfo" : null;
-    const p = id ? $(id) : ($("dlg").classList.contains("open") ? $("dlgT") : null); if (p && !p.hidden) sag(p.innerText); else speechSynthesis.cancel(); }, 80);
+    const p = ib.dataset.info ? infoZiel(ib) : id ? $(id) : ($("dlg").classList.contains("open") ? $("dlgT") : null); if (p && !p.hidden) sag(p.innerText); else speechSynthesis.cancel(); }, 80);
 });
 a11yAnwenden();
 
@@ -1610,6 +1623,8 @@ Object.assign(INFO, {
 });
 // Platzhalter in festen Texten: {kez}, {kist8}, {kist9}, {name} = aktueller Wert aus WERTE (zieht „Werte aktualisieren“ mit)
 function wtxt(t) { const w = W(); return String(t).replace(/\{(\w+)\}/g, (m, k) => k === "kez" ? de(num(w.kezEP) * num(w.rentenwert) * 36, 0) : k === "kist8" ? de(w.kistSatz8, 0) : k === "kist9" ? de(w.kistSatz9, 0) : w[k] !== undefined ? de(num(w[k]), Number.isInteger(num(w[k])) ? 0 : 2) : m); }
+// gleiche ⓘ kann in Startseite und Blatt stehen: immer die Box im selben Blatt öffnen
+function infoZiel(ib) { const id = "info-" + ib.dataset.info, c = ib.closest(".sheet, .sb, .dlg"); return (c && c.querySelector("#" + CSS.escape(id))) || $(id); }
 const infoBtn = k => INFO[k] ? `<button class="ib" data-info="${k}" aria-label="Erklärung">i</button>` : "";
 const infoBox = k => INFO[k] ? `<p class="info" id="info-${k}" hidden>${esc(wtxt(INFO[k]))}</p>` : "";
 function kidsHtml() {
@@ -1760,7 +1775,7 @@ $("datBody").addEventListener("change", e => {
 $("datBody").addEventListener("click", e => {
   const dt = e.target.closest("[data-dtab]"); if (dt) { state.dTab = dt.dataset.dtab; persist(); fillDaten(); $("datBody").scrollTop = 0; return; }
   const kdel = e.target.closest("[data-kiddel]"); if (kdel) { state.daten.kids.splice(+kdel.dataset.kiddel, 1); persist(); fillDaten(); render(); return; }
-  const ib = e.target.closest("[data-info]"); if (ib) { e.preventDefault(); const p = $("info-" + ib.dataset.info); if (p) p.hidden = !p.hidden; return; } const b = e.target.closest("[data-tzdel]"); if (b) { state.daten.teilzeit.splice(+b.dataset.tzdel, 1); persist(); fillDaten(); } });
+  const ib = e.target.closest("[data-info]"); if (ib) { e.preventDefault(); const p = infoZiel(ib); if (p) p.hidden = !p.hidden; return; } const b = e.target.closest("[data-tzdel]"); if (b) { state.daten.teilzeit.splice(+b.dataset.tzdel, 1); persist(); fillDaten(); } });
 const openDaten = () => { fillDaten(); openSheet("datS"); };
 $("datBtn").onclick = openDaten; $("datBtnTop").onclick = openDaten; $("startBtn").onclick = openDaten;
 
@@ -1814,7 +1829,7 @@ const QUELLEN = [
   ["EStG § 32a (Tarif 2026) und § 19 Abs. 2 (Versorgungsfreibetrag)", "https://www.gesetze-im-internet.de/estg/__19.html"],
   ["Tarifformeln 2026 und Soli-Freigrenze", "https://meinrechner.eu/ratgeber/einkommensteuer-tabelle-2026/"],
   ["Dienstjubiläumsverordnung (DJubV)", "https://www.gesetze-im-internet.de/djubv/BJNR226700014.html"]];
-const W_ICON = [[/^Besoldungstabelle/, "📊"], [/^Besoldung/, "💶"], [/^Ruhegehalt/, "🏛️"], [/^Hinterbliebene/, "❤️"], [/^Beihilfe/, "🩺"], [/^Dienstunfall/, "🚑"], [/^Hinzuverdienst/, "💼"], [/^Länger/, "⏩"], [/^Nebentätigkeit/, "🧰"], [/^Dienstjubiläum/, "🎉"], [/^Private Kranken/, "🏥"], [/^Fristen/, "⏰"], [/^Vorzeitiger/, "⏪"], [/^Altersgrenzen/, "🎂"], [/^Zulagen/, "➕"], [/^Polizeizulage/, "👮"], [/^Steuern/, "🧾"], [/^Arbeitszeit/, "🕒"], [/^Gesetzliche Rente/, "🌱"], [/^Nicht ruhegehalt/, "🚫"], [/^Quellen/, "📚"], [/^Barrierefreiheit/, "♿"]];
+const W_ICON = [[/^Besoldungstabelle/, "📊"], [/^Besoldung/, "💶"], [/^Ruhegehalt/, "🏛️"], [/^Hinterbliebene/, "❤️"], [/^Beihilfe/, "🩺"], [/^Dienstunfall/, "🚑"], [/^Hinzuverdienst/, "💼"], [/^Länger/, "⏩"], [/^Nebentätigkeit/, "🧰"], [/^Dienstjubiläum/, "🎉"], [/^Private Kranken/, "🏥"], [/^Fristen/, "⏰"], [/^Vorzeitiger/, "⏪"], [/^Altersgrenzen/, "🎂"], [/^Zulagen/, "➕"], [/^Polizeizulage/, "👮"], [/^Steuern/, "🧾"], [/^Arbeitszeit/, "🕒"], [/^Gesetzliche Rente/, "🌱"], [/^Nicht ruhegehalt/, "🚫"], [/^Quellen/, "📚"], [/^Barrierefreiheit/, "♿"], [/^Aussehen/, "🎨"]];
 const wAcc = (t, sub) => { const ic = (W_ICON.find(([re]) => re.test(t)) || [, ""])[1]; return `<details class="acc dacc" data-wg="${esc(t)}"${state.wOffen && state.wOffen[t] ? " open" : ""}><summary>${ic ? `<span class="ai" aria-hidden="true">${ic}</span>` : ""}<span class="at"><b>${esc(t)}</b><small>${esc(sub)}</small></span></summary><div class="ab">`; };
 function fillWerte() {
   const w = W(), base = baseWerte(), u = state.update;
@@ -1823,7 +1838,7 @@ function fillWerte() {
     + `<div class="pltab stb" role="tablist" aria-label="Einstellungen">${STABS.map(([k, ic, l, lang]) => `<button role="tab" data-stab="${k}" class="${k === T ? "on" : ""}" aria-selected="${k === T}" tabindex="${k === T ? 0 : -1}" aria-label="${lang}"><i aria-hidden="true">${ic}</i>${l}</button>`).join("")}</div>`;
   h += `<div data-st="app"${T === "app" ? "" : " hidden"}>`
     + `<div class="kach">${[["viewBtn3", "🧭", "Ansicht", "Einfach/Experte, Bereiche"], ["dsBtn2", "🔒", "Datenschutz", "Was mit deinen Daten passiert"], ["neuBtn2", "✨", "Was ist neu?", APP_VERSION], ["anlBtn", "📖", "Anleitung", "So funktioniert die App"]].map(([id, ic, t, sub]) => `<button class="kb" id="${id}"${id === "dsBtn2" ? " data-ds" : id === "neuBtn2" ? " data-neu" : id === "anlBtn" ? " data-anl" : ""}><i aria-hidden="true">${ic}</i><span><b>${t}</b><small>${esc(sub)}</small></span><em aria-hidden="true">›</em></button>`).join("")}</div>`
-    + a11yHtml() + `</div><div data-st="werte"${T === "werte" ? "" : " hidden"}>`;
+    + a11yHtml() + ausHtml() + `</div><div data-st="werte"${T === "werte" ? "" : " hidden"}>`;
   h += `<div class="sec"><h3>🔄 Werte aktualisieren${infoBtnT("upHolt", "Holt die aktuelle Werte-Datei (Besoldungstabelle, Zulagen, Gesetzeswerte) aus dem GitHub-Repo. Deine eigenen Änderungen (orange umrandet) bleiben erhalten.")}</h3>
     <button class="btn pri" id="upNow" style="width:100%">Werte jetzt aktualisieren</button>
     <div class="set"><div class="lt">Beim Start automatisch prüfen<small>höchstens einmal am Tag</small></div><select id="upAuto">${JN.slice().reverse().map(o => `<option${o === (u.auto || "Ja") ? " selected" : ""}>${o}</option>`).join("")}</select></div>
@@ -1877,7 +1892,7 @@ $("setBody").addEventListener("change", e => {
     persist(); fillWerte(); render();
   }
 });
-$("setBody").addEventListener("click", e => { const ib = e.target.closest("[data-info]"); if (ib) { e.preventDefault(); const p = $("info-" + ib.dataset.info); if (p) p.hidden = !p.hidden; } });
+$("setBody").addEventListener("click", e => { const ib = e.target.closest("[data-info]"); if (ib) { e.preventDefault(); const p = infoZiel(ib); if (p) p.hidden = !p.hidden; } });
 const openWerte = () => { fillWerte(); openSheet("setS"); };
 $("setBtn").onclick = openWerte; $("setBtnTop").onclick = () => openView(); // 2.42: oben 👁 = Ansicht (wie Arbeitszeit-App), ⚙ unten = Einstellungen
 
